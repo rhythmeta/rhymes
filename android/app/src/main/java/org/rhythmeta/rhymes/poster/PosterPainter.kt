@@ -1,6 +1,8 @@
 package org.rhythmeta.rhymes
 
 import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -189,4 +191,19 @@ internal fun centerCropSource(width: Int, height: Int): Rect {
     val left = (width - size) / 2
     val top = (height - size) / 2
     return Rect(left, top, left + size, top + size)
+}
+
+internal fun decodePosterCover(path: String, target: Float): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sampleSize = 1
+    while (
+        bounds.outWidth / (sampleSize * 2) >= target &&
+        bounds.outHeight / (sampleSize * 2) >= target
+    ) sampleSize *= 2
+    return BitmapFactory.decodeFile(
+        path,
+        BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    )
 }

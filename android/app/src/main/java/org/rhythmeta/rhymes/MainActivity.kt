@@ -214,7 +214,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, DAN, DAN_DETAIL, RECOMMEND, PLATE, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
 internal fun Rhymes(
@@ -331,7 +331,9 @@ internal fun Rhymes(
                 openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
                 openRecommendations = { open(if (profile == null) Page.CREATE else Page.RECOMMEND, Page.RECOMMEND.name) },
                 openDan = { open(if (profile == null) Page.CREATE else Page.DAN, Page.DAN.name) },
+                openCollectibles = { open(if (profile == null) Page.CREATE else Page.COLLECTIBLES, Page.COLLECTIBLES.name) },
                 openPlate = { open(if (profile == null) Page.CREATE else Page.PLATE, Page.PLATE.name) },
+                openConstants = { open(if (profile == null) Page.CREATE else Page.CONSTANTS, Page.CONSTANTS.name) },
                 openRandom = { open(if (profile == null) Page.CREATE else Page.RANDOM, Page.RANDOM.name) },
                 openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
@@ -382,6 +384,33 @@ internal fun Rhymes(
                 }
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
+            Page.COLLECTIBLES, Page.COLLECTIBLE, Page.UNLISTED -> {
+                if (profile == null || profile.game != Game.MAIMAI) LaunchedEffect(route) { back() }
+                else {
+                    fun showItem(item: Collectible, from: String?) {
+                        if (nav.current == route) {
+                            keyboard?.hide()
+                            nav.push("COLLECTIBLE:${item.key}", from = from)
+                        }
+                    }
+                    val items = catalog?.collectibles.orEmpty()
+                    if (page == Page.COLLECTIBLES) {
+                        CollectiblesPage(items, ::back, { open(Page.STATIC_DATA) }, ::showItem)
+                    } else if (page == Page.UNLISTED) {
+                        val args = remember(route) { route.split(':', limit = 3) }
+                        val ref = remember(route) { CollectibleSong(args[1].toIntOrNull(), Uri.decode(args[2])) }
+                        UnlistedSongPage(ref, items, ::back, ::showItem)
+                    } else {
+                        val item = remember(route, catalog) { items.find { it.key == route.substringAfter(':') } }
+                        if (catalog == null || item == null) LaunchedEffect(route) { back() }
+                        else CollectibleDetailPage(item, catalog, profile, history, save, ::back, ::showItem,
+                            showSong = { source, from, chart -> open(Page.SONG, from, source, chart) },
+                            unlisted = { ref ->
+                                if (nav.current == route) nav.push("UNLISTED:${ref.id ?: ""}:${Uri.encode(ref.title)}")
+                            })
+                    }
+                }
+            }
             Page.DAN -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else DanPage(profile.game, catalog, ::back, { open(Page.STATIC_DATA) }) { version, id ->
@@ -411,6 +440,14 @@ internal fun Rhymes(
                 if (profile == null) LaunchedEffect(route) { back() }
                 else key(profile.id) {
                     PlatePage(profile, catalog, history, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
+                        open(Page.SONG, from, source, chart)
+                    }
+                }
+            }
+            Page.CONSTANTS -> {
+                if (profile == null) LaunchedEffect(route) { back() }
+                else key(profile.id) {
+                    ConstantTablePage(profile, catalog, history, favorites, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
                         open(Page.SONG, from, source, chart)
                     }
                 }

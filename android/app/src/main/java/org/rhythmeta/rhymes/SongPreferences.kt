@@ -60,6 +60,4 @@ internal class SongPreferences(context: Context, val game: Game) {
     }
 
     fun reset() = update(defaults)
-
-    fun clearFilters() = update(defaults.copy(playableOnly = false))
 }

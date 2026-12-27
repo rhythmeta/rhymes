@@ -24,12 +24,12 @@ private data class Tool(val id: String, val icon: String, val title: String, val
 private fun tools(mai: Boolean) = buildList {
     add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
     add(Tool("recommend", "trending-up", "吃分推荐", if (mai) "定数拟合分析" else "查看推分目标与预计增益"))
-    add(Tool("constants", if (mai) "share" else "grid-2x2", "定数表",
+    add(Tool("constants", "grid-2x2", "定数表",
         if (mai) "生成并分享定数表图片" else "按定数查看全部谱面"))
     if (!mai) add(Tool("overpower", "zap", "OVER POWER", "查看全曲与新曲进度"))
     add(Tool("plate", "list-checks", "牌子进度", if (mai) "查看各版本牌子获取进度" else "查看各版本牌子达成情况"))
     if (mai) add(Tool("dan", "medal", "段位认定", "查看各版本段位考核曲目"))
-    add(Tool("aliases", "users", if (mai) "社区别名" else "社区别名投票", "浏览公示中的别名并支持/反对"))
+    add(Tool("aliases", "users", "社区别名", "浏览公示中的别名并支持/反对"))
     add(Tool("collections", "folder-heart", "收藏夹", if (mai) "按谱面整理自定义收藏" else "整理喜爱的歌曲谱面"))
     if (mai) add(Tool("collectibles", "library", "收藏品查询", "按名称或 ID 查找称号、头像、姓名框等"))
     else add(Tool("dan", "medal", "段位认定", "历代课程与曲目"))
@@ -56,8 +56,8 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit,
-    openRecommendations: () -> Unit, openDan: () -> Unit, open: (String) -> Unit,
+    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, openConstants: () -> Unit,
+    openRecommendations: () -> Unit, openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -143,7 +143,9 @@ internal fun HomePage(
                     "aliases" -> openAliases()
                     "random" -> openRandom()
                     "plate" -> openPlate()
+                    "constants" -> openConstants()
                     "dan" -> openDan()
+                    "collectibles" -> openCollectibles()
                     "recommend" -> openRecommendations()
                     else -> open(tool.title)
                 }
@@ -158,7 +160,9 @@ internal fun HomePage(
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
                         "recommend" -> Modifier.mochiNavSource(Page.RECOMMEND.name, 24.dp, container)
                         "dan" -> Modifier.mochiNavSource(Page.DAN.name, 24.dp, container)
+                        "collectibles" -> Modifier.mochiNavSource(Page.COLLECTIBLES.name, 24.dp, container)
                         "plate" -> Modifier.mochiNavSource(Page.PLATE.name, 24.dp, container)
+                        "constants" -> Modifier.mochiNavSource(Page.CONSTANTS.name, 24.dp, container)
                         "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
                         else -> Modifier
                     })

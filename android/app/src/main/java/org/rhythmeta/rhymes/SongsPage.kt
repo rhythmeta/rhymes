@@ -184,7 +184,7 @@ internal fun SongsPage(
                 message = if (songs.isEmpty()) "请在静态数据中下载曲库。" else "试试其他曲名或筛选条件。",
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
-                        if (songs.isEmpty()) staticData() else { query = ""; preferences?.clearFilters() }
+                        if (songs.isEmpty()) staticData() else { query = ""; preferences?.reset() }
                     }) { Text(if (songs.isEmpty()) "静态数据" else "清除筛选") }
                 })
         }

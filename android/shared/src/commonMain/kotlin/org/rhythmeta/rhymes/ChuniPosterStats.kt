@@ -21,8 +21,10 @@ object ChuniPosterStats {
         )
     }
 
-    fun rankBuckets(entries: List<BestPosterEntry>): List<Bucket> {
-        val counts = entries.groupingBy { it.rank }.eachCount()
+    fun rankBuckets(entries: List<BestPosterEntry>): List<Bucket> = rankBucketsFor(entries) { it.rank }
+
+    fun <T> rankBucketsFor(entries: List<T>, rankOf: (T) -> String?): List<Bucket> {
+        val counts = entries.groupingBy(rankOf).eachCount()
         return RANK_ORDER.mapIndexedNotNull { index, rank ->
             counts[rank]?.let { count -> Bucket(rank, count, RANK_COLORS[index]) }
         }

@@ -18,6 +18,10 @@ import ui.feice.mochi.theme.MochiTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
+internal const val FAVORITES_ONLY_LABEL = "仅显示喜爱歌曲"
+internal const val SHOW_UNPLAYABLE_LABEL = "显示不可玩歌曲"
+internal const val HIDE_DELETED_LABEL = "隐藏删除曲"
+
 private val commonDifficulties = listOf("basic", "advanced", "expert", "master")
 private val maiDifficulties = commonDifficulties + "remaster"
 private val chuniDifficulties = commonDifficulties + listOf("ultima", "world's end")
@@ -36,7 +40,7 @@ private val chartColors = mapOf(
 @Composable
 internal fun CatalogFilterSheet(
     catalog: InstalledCatalog?, game: Game, filter: CatalogFilters,
-    update: (CatalogFilters) -> Unit, reset: () -> Unit, done: () -> Unit,
+    update: (CatalogFilters) -> Unit, reset: () -> Unit, includeChartFilters: Boolean = true, done: () -> Unit,
 ) {
     val mai = game == Game.MAIMAI
     val colors = MochiTheme.colorScheme
@@ -61,22 +65,22 @@ internal fun CatalogFilterSheet(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         MochiListSection(header = "快速筛选") {
-            FilterSwitch("heart", "仅显示喜爱歌曲", filter.favoritesOnly) {
+            FilterSwitch("heart", FAVORITES_ONLY_LABEL, filter.favoritesOnly) {
                 update(filter.copy(favoritesOnly = it))
             }
-            FilterSwitch("eye-off", "隐藏删除曲", filter.hideDeleted) {
+            FilterSwitch("eye-off", HIDE_DELETED_LABEL, filter.hideDeleted) {
                 update(filter.copy(hideDeleted = it))
             }
-            FilterSwitch("circle-play", "仅显示可玩歌曲", filter.playableOnly) {
-                update(filter.copy(playableOnly = it))
+            FilterSwitch("circle-play", SHOW_UNPLAYABLE_LABEL, !filter.playableOnly) {
+                update(filter.copy(playableOnly = !it))
             }
         }
-        MochiListSection(header = "难度", footer = "选择难度后，按该难度的定数范围筛选。") {
+        if (includeChartFilters) MochiListSection(header = "难度", footer = "选择难度后，按该难度的定数范围筛选。") {
             FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,
                 gradients = difficultyGradients,
                 label = { if (!mai) it.uppercase() else if (it == "remaster") "Re:Master" else it.replaceFirstChar(Char::uppercase) }
             ) { update(filter.copy(difficulties = it)) }
-            LevelRange(filter, CatalogFilters.defaults(game).maxLevel, update)
+            LevelRange(filter, CatalogFilters.defaults(game).maxLevel, change = update)
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) {
             MochiListSection(header = "分类") {
@@ -87,12 +91,13 @@ internal fun CatalogFilterSheet(
         }
         if (catalog != null && catalog.filterVersions.isNotEmpty()) {
             MochiListSection(header = "版本") {
-                FilterChoices(catalog.filterVersions, filter.versions) {
+                FilterChoices(catalog.filterVersions, filter.versions,
+                    label = { catalog.versions.badge(game, it) }) {
                     update(filter.copy(versions = it))
                 }
             }
         }
-        if (mai) MochiListSection(header = "类型") {
+        if (mai && includeChartFilters) MochiListSection(header = "类型") {
             FilterChoices(chartTypes, filter.types, chartColors, label = { it.uppercase() }) {
                 update(filter.copy(types = it))
             }
@@ -141,9 +146,6 @@ internal fun FilterChoices(
 internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogFilters) -> Unit) {
     val enabled = filter.difficulties.any { it != "world's end" }
     val theme = MochiTheme.colorScheme
-    val sliderColors = MochiSliderDefaults.colors(tick = Color.Transparent)
-    val steps = ((upper - 1) * 10).toInt() - 1
-    val range = 1f..upper.toFloat()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -155,20 +157,31 @@ internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogF
                 color = if (enabled) theme.primary else theme.onSurfaceVariant,
                 style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum"))
         }
-        LevelSliderRow(
-            label = "最低", value = filter.minLevel, enabled = enabled,
-            valueRange = range, steps = steps, colors = sliderColors,
-        ) { value ->
-            val rounded = (value * 10).roundToInt() / 10.0
-            change(filter.copy(minLevel = rounded, maxLevel = maxOf(filter.maxLevel, rounded)))
+        LevelSliders(filter, upper, enabled, change)
+    }
+}
+
+@Composable
+internal fun LevelSliders(
+    filter: CatalogFilters, upper: Double, enabled: Boolean, change: (CatalogFilters) -> Unit,
+    settingsLayout: Boolean = false,
+) {
+    val steps = ((upper - 1) * 10).roundToInt() - 1
+    val range = 1f..upper.toFloat()
+    @Composable
+    fun slider(label: String, level: Double, modifier: Modifier, update: (Double) -> Unit) {
+        val onChange: (Float) -> Unit = { update((it * 10).roundToInt() / 10.0) }
+        if (settingsLayout) {
+            SettingsSliderRow(label, level.toFloat(), formatLevel(level), range, steps, enabled, modifier, onChange)
+        } else {
+            LevelSliderRow(label, level, enabled, range, steps, MochiSliderDefaults.colors(tick = Color.Transparent), onChange)
         }
-        LevelSliderRow(
-            label = "最高", value = filter.maxLevel, enabled = enabled,
-            valueRange = range, steps = steps, colors = sliderColors,
-        ) { value ->
-            val rounded = (value * 10).roundToInt() / 10.0
-            change(filter.copy(maxLevel = rounded, minLevel = minOf(filter.minLevel, rounded)))
-        }
+    }
+    slider("最低", filter.minLevel, Modifier.padding(top = 6.dp)) {
+        change(filter.copy(minLevel = it, maxLevel = maxOf(filter.maxLevel, it)))
+    }
+    slider("最高", filter.maxLevel, Modifier.padding(bottom = 6.dp)) {
+        change(filter.copy(maxLevel = it, minLevel = minOf(filter.minLevel, it)))
     }
 }
 

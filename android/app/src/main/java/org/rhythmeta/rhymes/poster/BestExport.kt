@@ -88,16 +88,16 @@ private suspend fun renderPoster(
 }
 
 // Keep one immutable URI per share. Both the gallery and Sharesheet use the original bytes.
-internal suspend fun encodePoster(context: Context, bitmap: Bitmap): File = try {
+internal suspend fun encodePoster(context: Context, bitmap: Bitmap, prefix: String = "rhymes-best-", quality: Int = 90): File = try {
     withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "best-posters").apply { mkdirs() }
         val cutoff = System.currentTimeMillis() - 86_400_000L
         dir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
         @Suppress("DEPRECATION")
         val format = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-        val file = File.createTempFile("rhymes-best-", ".webp", dir)
+        val file = File.createTempFile(prefix, ".webp", dir)
         try {
-            file.outputStream().use { check(bitmap.compress(format, 90, it)) }
+            file.outputStream().use { check(bitmap.compress(format, quality, it)) }
             file
         } catch (failure: Throwable) {
             file.delete()

@@ -13,7 +13,6 @@ import org.rhythmeta.rhymes.BestPosterGrid.sectionHeight
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -642,7 +641,7 @@ internal object Best50ImageExporter {
 
         private fun drawJacket(canvas: Canvas, entry: BestPosterEntry, left: Float, top: Float) {
             val destination = RectF(left, top, left + JACKET_SIZE, top + JACKET_SIZE)
-            val jacket = entry.jacketPath?.let(::File)?.let(::decodeSampledBitmap)
+            val jacket = entry.jacketPath?.let { decodePosterCover(it, JACKET_SIZE * OUTPUT_SCALE) }
             try {
                 canvas.withClip(
                     Path().apply {
@@ -914,22 +913,6 @@ internal object Best50ImageExporter {
         val line = color(if (dark) "#2c3139" else "#e0e0e0")
         val accent = color(if (dark) "#b0bbc6" else "#777777")
         val wash = color(if (dark) "#242931" else "#e9e9e9")
-    }
-
-    private fun decodeSampledBitmap(file: File): Bitmap? {
-        val target = JACKET_SIZE * OUTPUT_SCALE
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sampleSize = 1
-        while (
-            bounds.outWidth / (sampleSize * 2) >= target &&
-            bounds.outHeight / (sampleSize * 2) >= target
-        ) sampleSize *= 2
-        return BitmapFactory.decodeFile(
-            file.path,
-            BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        )
     }
 
     private fun format(value: Double, decimals: Int): String = String.format(

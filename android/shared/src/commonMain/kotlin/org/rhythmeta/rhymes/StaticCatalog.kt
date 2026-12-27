@@ -63,7 +63,6 @@ internal class BundlePayload(
         @SerialName("lxns_aliases") val aliases: AliasList? = null,
     )
     @Serializable class Collectibles(val items: List<Collectible> = emptyList())
-    @Serializable class Collectible(val kind: String, val name: String = "", val image: String? = null)
     @Serializable class FitData(val charts: Map<String, List<ChartFit>> = emptyMap())
     @Serializable class SongId(val id: Int, val name: String)
     @Serializable class AliasList(val aliases: List<Alias> = emptyList())
@@ -244,15 +243,14 @@ internal class RawCatalog(
                 .mapNotNull { it.version }
             Game.CHUNITHM -> versions.map { it.version }
         }
-        val platePath = Regex("plate/[0-9]+[.]webp")
-        val plates = resources?.collectibles?.items.orEmpty().mapNotNull { item ->
-            val image = item.image ?: return@mapNotNull null
-            if (item.kind == "plate" && platePath.matches(image)) item.name to "$MAI_ASSETS/collections/$image" else null
+        val collectibles = if (game == Game.MAIMAI) resources?.collectibles?.items.orEmpty() else emptyList()
+        val plates = collectibles.mapNotNull { item ->
+            if (item.kind == "plate") item.imageUrl?.let { item.name to it } else null
         }.toMap()
         return InstalledCatalog(manifest, index, byServer, songs.size, songs.sumOf { it.sheets.size },
             covers(game, manifest.assets), filterCategories, filterVersions,
             if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases, plates,
-            if (game == Game.MAIMAI) resources?.danInfo?.maimaiDan(index) else dan, danVersions, danArchive)
+            if (game == Game.MAIMAI) resources?.danInfo?.maimaiDan(index) else dan, danVersions, danArchive, collectibles)
     }
 }
 
@@ -282,6 +280,7 @@ class InstalledCatalog(
     val plateImages: Map<String, String> = emptyMap(),
     val dan: DanCatalog? = null, val danVersions: List<String> = emptyList(),
     val danArchive: List<ArchivedDanChart> = emptyList(),
+    val collectibles: List<Collectible> = emptyList(),
 ) {
     // All regions share song IDs, titles and chart types. Only availability and levels vary.
     val aliasIndex = CatalogAliasIndex(songs.values.firstOrNull().orEmpty())

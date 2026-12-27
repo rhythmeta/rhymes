@@ -66,9 +66,10 @@ internal class AvatarFiles(private val context: Context) {
         }
     }
 
-    suspend fun write(bitmap: Bitmap): String = withContext(Dispatchers.IO) {
+    suspend fun write(bitmap: Bitmap, iconId: Int? = null): String = withContext(Dispatchers.IO) {
         directory.mkdirs()
-        val target = file("${UUID.randomUUID()}.png")
+        val prefix = iconId?.let { "icon-$it-" }.orEmpty()
+        val target = file("$prefix${UUID.randomUUID()}.png")
         try {
             target.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             target.name

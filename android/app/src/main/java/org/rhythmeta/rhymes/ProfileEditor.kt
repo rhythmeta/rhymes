@@ -147,10 +147,13 @@ internal fun ProfileEditor(
 }
 
 @Composable
-internal fun OptionRow(label: String, icon: String, options: List<String>, index: Int, select: (Int) -> Unit) {
+internal fun OptionRow(
+    label: String, icon: String?, options: List<String>, index: Int,
+    subtitle: String? = null, select: (Int) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val items = remember(options) { options.map { MochiItem(it) }.toImmutableList() }
-    MochiListRow(label, leading = { Symbol(icon) }, onClick = { expanded = true }, trailing = {
+    MochiListRow(label, subtitle = subtitle, leading = icon?.let { { Symbol(it) } }, onClick = { expanded = true }, trailing = {
         MochiDropdown(expanded, { expanded = it }, items, {
             expanded = false
             select(it)

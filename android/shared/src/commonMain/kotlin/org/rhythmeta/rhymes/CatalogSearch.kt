@@ -22,7 +22,7 @@ object CatalogSearch {
         if (query.normalized.isEmpty()) return true
         val fields = buildList {
             add(song.title)
-            song.searchDisplayTitle()?.let { if (it != song.title) add(it) }
+            song.titleWithWorldsEndMarkers().let { if (it != song.title) add(it) }
             add(song.artist)
             if (song.id != song.title) add(song.id)
             aliases.forEach { if (it.isNotBlank()) add(it) }
@@ -58,16 +58,16 @@ object CatalogSearch {
         }
         return compact.contains(query.compact)
     }
+}
 
-    private fun CatalogSong.searchDisplayTitle(): String? {
-        val markers = charts.filter { it.type.equals("we", ignoreCase = true) }
-            .map { it.difficulty.trim().removeSurrounding("【", "】").trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-        if (markers.isEmpty()) return null
-        val prefix = markers.joinToString(separator = "][", prefix = "[", postfix = "]")
-        return if (title.startsWith(prefix)) title else "$prefix $title"
-    }
+internal fun CatalogSong.titleWithWorldsEndMarkers(): String {
+    val markers = charts.filter { it.type.equals("we", ignoreCase = true) }
+        .map { it.difficulty.trim().removeSurrounding("【", "】").trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+    if (markers.isEmpty()) return title
+    val prefix = markers.joinToString(separator = "][", prefix = "[", postfix = "]")
+    return if (title.startsWith(prefix)) title else "$prefix $title"
 }
 
 /** Resolve chart relationships once, independently of changing community aliases. */

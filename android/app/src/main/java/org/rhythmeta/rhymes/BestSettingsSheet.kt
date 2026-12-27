@@ -112,11 +112,22 @@ internal fun BestSettingsSheet(
 
 @Composable
 private fun CapacitySlider(label: String, count: Int, change: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    SettingsSliderRow(label, count.toFloat(), "$count 首", 1f..99f, 97) { change(it.roundToInt()) }
+}
+
+@Composable
+internal fun SettingsSliderRow(
+    label: String, value: Float, display: String, range: ClosedFloatingPointRange<Float>,
+    steps: Int, enabled: Boolean = true, modifier: Modifier = Modifier, change: (Float) -> Unit,
+) {
+    val style = MochiTheme.textStyles.subhead
+    val textStyle = if (enabled) style else style.copy(color = MochiTheme.colorScheme.onSurfaceVariant)
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MochiTheme.textStyles.subhead)
-        MochiSlider(value = count.toFloat(), onValueChange = { change(it.roundToInt()) }, modifier = Modifier.weight(1f),
-            valueRange = 1f..99f, steps = 97, colors = MochiSliderDefaults.colors(tick = androidx.compose.ui.graphics.Color.Transparent))
-        Text("$count 首", modifier = Modifier.width(48.dp), style = MochiTheme.textStyles.subhead)
+        Text(label, style = textStyle)
+        MochiSlider(value = value, onValueChange = change, modifier = Modifier.weight(1f),
+            valueRange = range, steps = steps, enabled = enabled,
+            colors = MochiSliderDefaults.colors(tick = androidx.compose.ui.graphics.Color.Transparent))
+        Text(display, modifier = Modifier.width(48.dp), style = textStyle)
     }
 }
