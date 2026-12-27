@@ -3,6 +3,9 @@ package org.rhythmeta.rhymes
 /** One normalized search query; prepare once and reuse for every song. */
 data class SearchQuery(val normalized: String, val compact: String)
 
+private val utagePrefix = Regex("^\\s*(?:\\[[^\\]]+\\]|【[^】]+】|［[^］]+］)\\s*")
+private val worldsEndPrefix = Regex("^\\s*\\(WE\\)\\s*", RegexOption.IGNORE_CASE)
+
 /**
  * Song search matching modes shared by both clients:
  * normalized variant matching (traditional / simplified / JP variants / full-width),
@@ -64,5 +67,58 @@ object CatalogSearch {
         if (markers.isEmpty()) return null
         val prefix = markers.joinToString(separator = "][", prefix = "[", postfix = "]")
         return if (title.startsWith(prefix)) title else "$prefix $title"
+    }
+}
+
+/**
+ * Shared alias lookup for catalog search. WORLD'S END and UTAGE charts are separate catalog
+ * rows in the old clients; their base song's aliases must also match the special chart.
+ */
+class CatalogSearchIndex(
+    songs: Iterable<CatalogSong>,
+    aliases: Map<String, List<String>>,
+) {
+    private val aliasesBySongId: Map<String, List<String>>
+
+    init {
+        val rows = songs.distinctBy { it.id }
+        val aliasesByBaseTitle = mutableMapOf<String, MutableList<String>>()
+        for (song in rows) {
+            val values = aliases[song.id].orEmpty()
+            if (values.isEmpty()) continue
+            val target = aliasesByBaseTitle.getOrPut(song.baseTitleKey()) { mutableListOf() }
+            values.forEach { alias -> if (target.none { it.equals(alias, ignoreCase = true) }) target.add(alias) }
+        }
+        aliasesBySongId = rows.associate { song ->
+            val own = aliases[song.id].orEmpty()
+            if (!song.isSpecialChart()) {
+                song.id to own
+            } else {
+                val merged = own.toMutableList()
+                aliasesByBaseTitle[song.baseTitleKey()].orEmpty().forEach { alias ->
+                    if (merged.none { it.equals(alias, ignoreCase = true) }) merged.add(alias)
+                }
+                song.id to merged
+            }
+        }
+    }
+
+    fun aliasesFor(song: CatalogSong): List<String> = aliasesBySongId[song.id].orEmpty()
+
+    fun matches(song: CatalogSong, query: SearchQuery): Boolean =
+        CatalogSearch.matches(song, aliasesFor(song), query)
+
+    private fun CatalogSong.isSpecialChart(): Boolean = charts.any {
+        it.type.equals("we", ignoreCase = true) || it.type.contains("utage", ignoreCase = true)
+    }
+
+    private fun CatalogSong.baseTitleKey(): String {
+        val special = isSpecialChart()
+        val stripped = when {
+            !special -> title
+            charts.any { it.type.equals("we", ignoreCase = true) } -> worldsEndPrefix.replace(title, "")
+            else -> utagePrefix.replace(title, "")
+        }
+        return SearchTextNormalizer.normalize(stripped).trim()
     }
 }

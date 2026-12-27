@@ -105,11 +105,10 @@ private fun SongDetailContent(
     }
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
     var folderChart by remember { mutableStateOf<CatalogChart?>(null) }
-    var maxDx by remember { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf<Play?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var preset by remember { mutableStateOf<Play?>(null) }
+    var scoreEntry by remember { mutableStateOf<ScoreEntryTarget?>(null) }
     val colors = MochiTheme.colorScheme
     val model = row.jacket?.model?.collectAsState()?.value
     val toast = rememberMochiToastState()
@@ -178,10 +177,26 @@ private fun SongDetailContent(
                 }
                 ChartDetails(chart, game, scores, detail, mainVersion, versions ?: VersionIndex.bundled,
                     collect = if (song == null) null else ({ folderChart = chart; sheet.show() }),
-                    delete = { pending = it; confirm = true }) { constant ->
-                    maxDx = (chart.notes?.total ?: 0) * 3
-                    preset = Play(profile.id, row.title, chart.level(), chartType, constant, row.isNew,
-                        if (game == Game.MAIMAI) ResultValue.Mai(0.0) else ResultValue.Chuni(0), 0, song?.id, chartKey = key)
+                    delete = { pending = it; confirm = true }) { constant, best ->
+                    val level = chart.level()
+                    scoreEntry = ScoreEntryTarget(
+                        key = key ?: "${row.source}:${chart.type}:${chart.difficulty}",
+                        title = row.title,
+                        displayTitle = row.displayTitle,
+                        artist = song?.artist?.takeIf { it.isNotBlank() } ?: "未知艺术家",
+                        difficulty = level,
+                        difficultyLabel = difficultyNames[level]
+                            ?: chart.difficulty.uppercase().takeIf { it.isNotBlank() }
+                            ?: level.uppercase(),
+                        chartType = chartType,
+                        constant = constant,
+                        isNew = row.isNew,
+                        songId = song?.id,
+                        chartKey = key,
+                        best = best,
+                        maxDx = (chart.notes?.total ?: 0) * 3,
+                        levelLabel = chart.levelLabel,
+                    )
                     sheet.show()
                 }
             }
@@ -209,33 +224,17 @@ private fun SongDetailContent(
     }
     MochiDialog(visible = failed, onDismissRequest = { failed = false }, title = "保存失败", message = "请重试。",
         actions = persistentListOf(MochiDialogAction("好") { failed = false }))
-    MochiSheet(state = sheet, onDismiss = { preset = null; folderChart = null }) {
+    MochiSheet(state = sheet, onDismiss = { scoreEntry = null; folderChart = null }) {
         folderChart?.let { chart ->
             if (song != null) ChartFolders(game, song.id, chart, library, { sheet.hide() }, save)
         }
-        preset?.let { play ->
-            var busy by remember { mutableStateOf(false) }
-            var error by remember { mutableStateOf(false) }
-            val scope = rememberCoroutineScope()
-            ProfileSheetLayout("录入成绩", { sheet.hide() }, busy) {
-                if (error) Text("保存失败，请重试。", color = colors.error)
-                PlayForm(profile, !busy, play, maxDx) { score ->
-                    if (!busy) {
-                        busy = true
-                        scope.launch {
-                            try {
-                                save { it.record(score) }
-                                sheet.hide()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                error = true
-                                busy = false
-                            }
-                        }
-                    }
-                }
-            }
+        scoreEntry?.let { target ->
+            RecordScoreSheet(
+                profile = profile,
+                target = target,
+                close = { sheet.hide() },
+                record = { play -> save { it.record(play) } },
+            )
         }
     }
     if (model != null) {
@@ -282,7 +281,8 @@ private fun ChartTypes(
 @Composable
 private fun ChartDetails(
     chart: CatalogChart, game: Game, scores: List<Play>, colors: DetailColors,
-    mainVersion: String?, versions: VersionIndex, collect: (() -> Unit)?, delete: (Play) -> Unit, record: (Double) -> Unit,
+    mainVersion: String?, versions: VersionIndex, collect: (() -> Unit)?, delete: (Play) -> Unit,
+    record: (Double, Play?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = MochiTheme.colorScheme
@@ -363,7 +363,7 @@ private fun ChartDetails(
                 ScoreHistory(scores, game, colors, maxDx, delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (constant != null || level in listOf("WE", "宴"))
-                        ChartAction("记录成绩", "square-pen") { record(constant ?: 0.0) }
+                        ChartAction("记录成绩", "square-pen") { record(constant ?: 0.0, best) }
                     if (collect != null) ChartAction("加入收藏夹", "folder", collect)
                 }
             }

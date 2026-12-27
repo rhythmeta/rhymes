@@ -26,6 +26,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -39,6 +42,15 @@ internal val Context.store by preferencesDataStore("rhymes")
 internal val libraryKey = stringPreferencesKey("manual_library_v1")
 
 class MainActivity : ComponentActivity() {
+    // Reuse the immutable snapshot only when it matches the exact DataStore payload.
+    @Volatile private var snapshot: Pair<String, Library>? = null
+
+    private fun readLibrary(raw: String?): Library {
+        if (raw == null) return Library()
+        snapshot?.let { if (it.first == raw) return it.second }
+        return Library.decode(raw).also { snapshot = raw to it }
+    }
+
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshNotificationState()
     }
@@ -108,8 +120,8 @@ class MainActivity : ComponentActivity() {
                 var failed by remember { mutableStateOf(false) }
                 val data by remember {
                     store.data.map { prefs ->
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            prefs[libraryKey]?.let(Library::decode) ?: Library()
+                        withContext(Dispatchers.Default) {
+                            readLibrary(prefs[libraryKey])
                         }
                     }
                         .catch { failed = true }
@@ -119,9 +131,13 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
                         Rhymes(library) { update ->
-                            store.edit { prefs ->
-                                val current = prefs[libraryKey]?.let(Library::decode) ?: Library()
-                                prefs[libraryKey] = update(current).encode()
+                            withContext(Dispatchers.Default) {
+                                store.edit { prefs ->
+                                    val next = update(readLibrary(prefs[libraryKey]))
+                                    val encoded = next.encode()
+                                    snapshot = encoded to next
+                                    prefs[libraryKey] = encoded
+                                }
                             }
                         }
                     }
@@ -131,10 +147,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private class BestCache {
+    val values = mutableMapOf<Pair<Profile, String?>, Best>()
+}
+
 internal enum class Page { HOME, BEST, HISTORY, PROFILES, CREATE, RECORD, PHOTO, STATIC_DATA, SONG, ACCOUNT }
 
 @Composable
-internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Unit) {
+internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Unit) {
     val tabs = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator(Page.HOME.name)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
@@ -161,18 +181,65 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
             cloud.openAccount = false
         }
     }
+    val switchScope = rememberCoroutineScope()
+    // Show the selection immediately, until the persisted active profile changes.
+    var pendingId by remember(stored.activeId) { mutableStateOf<String?>(null) }
+    val library = remember(stored, pendingId) {
+        val id = pendingId
+        if (id != null && id != stored.activeId && stored.profiles.any { it.id == id }) {
+            stored.select(id)
+        } else stored
+    }
     val profile = library.active
     val favorites = library.favorites[profile?.game] ?: app.songPreferences[profile?.game]?.favorites.orEmpty()
     val catalog = LocalCatalogs.current[profile?.game]
     val tracks = catalog?.songs?.get(profile?.server).orEmpty()
-    val resolved = remember(library, tracks) { library.resolveSongs(tracks) }
-    val best = remember(resolved) { profile?.let(resolved::best) }
-    val history = remember(resolved) { resolved.plays.filter { it.profileId == profile?.id }.asReversed() }
+    val resolved = remember(library.plays, profile, catalog) {
+        val activePlays = library.plays.filter { it.profileId == profile?.id }
+        library.copy(plays = activePlays).resolveSongs(tracks)
+    }
+    val automaticVersion = remember(profile, catalog) {
+        profile?.takeIf { it.game == Game.MAIMAI }
+            ?.automaticVersion(catalog?.versions ?: VersionIndex.bundled)
+    }
+    // Selecting a profile preserves plays. Reuse its Best until scores or catalogs change.
+    val bestCache = remember(library.plays, library.profiles, LocalCatalogs.current) { BestCache() }
+    val best = profile?.let { player ->
+        val cacheKey = player to automaticVersion
+        key(bestCache, cacheKey) {
+            val result by produceState(bestCache.values[cacheKey]) {
+                if (value == null) {
+                    val computed = withContext(Dispatchers.Default) {
+                        resolved.best(player, catalog, automaticVersion)
+                    }
+                    bestCache.values[cacheKey] = computed
+                    value = computed
+                }
+            }
+            result
+        }
+    }
+    val history = remember(resolved) { resolved.plays.asReversed() }
     var songSource by rememberSaveable { mutableStateOf<String?>(null) }
     var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
+        pendingId = id
+        switchScope.async {
+            try {
+                save { it.select(id) }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (pendingId == id) pendingId = null
+                false
+            }
+        }.await()
+    }
 
     // Only the root owns tab back handling. MochiNavHost drives child back gestures.
     BackHandler(!nav.canPop && tabs.selectedIndex != 0) { tabs.select(0) }
+    Box(Modifier.fillMaxSize()) {
     MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { route ->
         val page = Page.valueOf(route)
         fun open(target: Page, from: String? = null) {
@@ -187,6 +254,9 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
         when (page) {
             Page.HOME -> RootPages(
                 tabs, profile, best, history,
+                allProfiles = library.profiles,
+                activateProfile = activateSwitcherProfile,
+                saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
                 scores = { historyTab ->
                     val destination = if (historyTab) Page.HISTORY else Page.BEST
@@ -233,7 +303,7 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
             Page.BEST, Page.HISTORY, Page.RECORD -> {
-                if (profile == null || best == null) {
+                if (profile == null) {
                     LaunchedEffect(route) { back() }
                 } else key(profile.id) {
                     ScorePage(page, profile, best, history.filterNot { it.bestOnly }, save, ::back,
@@ -242,11 +312,12 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
             }
         }
     }
+    }
 }
 
 @Composable
 private fun ScorePage(
-    page: Page, profile: Profile, best: Best, history: List<Play>,
+    page: Page, profile: Profile, best: Best?, history: List<Play>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit,
     profiles: () -> Unit, record: () -> Unit,
 ) {
@@ -279,6 +350,8 @@ private fun ScorePage(
                     }
                 }
             }
+        } else if (best == null) {
+            item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
         } else dashboard(profile, best, history, tab, { tab = it }, profiles, record)
     }
 }

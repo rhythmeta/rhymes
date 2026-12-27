@@ -144,6 +144,17 @@ data class Library(
         return Best(old, recent, if (profile.game == Game.MAIMAI) sum else displayedPlayerRating(sum, 50))
     }
 
+    /**
+     * Catalog-aware rating. maimaid 的 Best 50 需要按当前曲库定数、当前版本和
+     * 新曲/旧曲规则重新计算，不能直接采用录入成绩那一刻保存的定数和 isNew。
+     */
+    fun best(profile: Profile, catalog: InstalledCatalog?, automaticVersion: String?): Best {
+        if (profile.game == Game.MAIMAI && catalog != null && !automaticVersion.isNullOrBlank()) {
+            return maimaiBest(profile, catalog, automaticVersion)
+        }
+        return best(profile)
+    }
+
     fun encode() = Json.encodeToString(serializer(), this)
 
     companion object {

@@ -20,6 +20,10 @@ import ui.feice.mochi.theme.MochiTheme
 import java.io.File
 import java.util.UUID
 
+private val avatarCache = object : android.util.LruCache<String, Bitmap>(12 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+}
+
 internal class AvatarFiles(private val context: Context) {
     private val directory = File(context.filesDir, "profile-avatars")
 
@@ -46,7 +50,7 @@ internal class AvatarFiles(private val context: Context) {
     }
 
     suspend fun read(name: String): Bitmap? = withContext(Dispatchers.IO) {
-        BitmapFactory.decodeFile(file(name).path)
+        avatarCache.get(name) ?: BitmapFactory.decodeFile(file(name).path)?.also { avatarCache.put(name, it) }
     }
 
     suspend fun decodePhoto(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
@@ -75,7 +79,10 @@ internal class AvatarFiles(private val context: Context) {
     }
 
     suspend fun remove(name: String?) = withContext(Dispatchers.IO) {
-        if (name != null) file(name).delete()
+        if (name != null) {
+            avatarCache.remove(name)
+            file(name).delete()
+        }
     }
 }
 
@@ -83,8 +90,8 @@ internal class AvatarFiles(private val context: Context) {
 internal fun PlayerAvatar(name: String?, size: Dp, preview: Bitmap? = null) {
     val context = LocalContext.current
     key(name, preview) {
-        val bitmap by produceState(preview) {
-            if (preview == null && name != null) value = AvatarFiles(context).read(name)
+        val bitmap by produceState(preview ?: name?.let { avatarCache.get(it) }) {
+            if (value == null && name != null) value = AvatarFiles(context).read(name)
         }
         val colors = MochiTheme.colorScheme
         MochiAvatar(size = size) {

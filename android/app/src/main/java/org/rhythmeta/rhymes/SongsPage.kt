@@ -80,13 +80,25 @@ internal fun SongsPage(
     val sort = preferences?.sort ?: SongSort.TIME
     val ascending = preferences?.ascending ?: false
     var sorting by remember { mutableStateOf(false) }
-    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game, communityAliases, catalog) {
+    val searchIndex = remember(songs, catalog, communityAliases) {
+        val ids = buildSet {
+            addAll(catalog?.aliases?.keys.orEmpty())
+            addAll(communityAliases.keys)
+        }
+        val aliases = buildMap {
+            ids.forEach { id ->
+                val merged = (catalog?.aliases?.get(id).orEmpty() + communityAliases[id].orEmpty())
+                    .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+                if (merged.isNotEmpty()) put(id, merged)
+            }
+        }
+        CatalogSearchIndex(songs.mapNotNull { it.song }, aliases)
+    }
+    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game, searchIndex) {
         val search = CatalogSearch.prepare(query)
         val filtered = songs.filter { row ->
             val matchesText = if (row.song != null) {
-                val song = row.song
-                val aliases = catalog?.aliases?.get(song.id).orEmpty() + communityAliases[song.id].orEmpty()
-                CatalogSearch.matches(song, aliases, search)
+                searchIndex.matches(row.song, search)
             } else {
                 CatalogSearch.matchesFields(listOf(row.title, row.subtitle), search)
             }

@@ -5,17 +5,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private val commonDifficulties = listOf("basic", "advanced", "expert", "master")
@@ -138,28 +138,72 @@ private fun FilterChoices(
 @Composable
 private fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogFilters) -> Unit) {
     val enabled = filter.difficulties.any { it != "world's end" }
-    val colors = MochiTheme.colorScheme
-    val inactive = colors.onSurfaceVariant.copy(alpha = 0.15f)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+    val theme = MochiTheme.colorScheme
+    val sliderColors = MochiSliderDefaults.colors(tick = Color.Transparent)
+    val steps = ((upper - 1) * 10).toInt() - 1
+    val range = 1f..upper.toFloat()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("定数区间", modifier = Modifier.weight(1f), style = MochiTheme.textStyles.footnote,
-                color = colors.onSurfaceVariant)
-            Text("${filter.minLevel} – ${filter.maxLevel}", color = if (enabled) colors.primary else colors.onSurfaceVariant)
+                color = theme.onSurfaceVariant)
+            Text("${formatLevel(filter.minLevel)} – ${formatLevel(filter.maxLevel)}",
+                color = if (enabled) theme.primary else theme.onSurfaceVariant,
+                style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum"))
         }
-        RangeSlider(
-            value = filter.minLevel.toFloat()..filter.maxLevel.toFloat(),
-            onValueChange = { range ->
-                change(filter.copy(minLevel = (range.start * 10).roundToInt() / 10.0,
-                    maxLevel = (range.endInclusive * 10).roundToInt() / 10.0))
-            },
-            enabled = enabled, valueRange = 1f..upper.toFloat(), steps = (upper.toInt() - 1) * 10 - 1,
-            colors = SliderDefaults.colors(
-                thumbColor = colors.primary, activeTrackColor = colors.primary, inactiveTrackColor = inactive,
-                disabledThumbColor = colors.onSurfaceVariant, disabledActiveTrackColor = inactive,
-                disabledInactiveTrackColor = inactive, activeTickColor = Color.Transparent,
-                inactiveTickColor = Color.Transparent, disabledActiveTickColor = Color.Transparent,
-                disabledInactiveTickColor = Color.Transparent,
-            ),
+        LevelSliderRow(
+            label = "最低", value = filter.minLevel, enabled = enabled,
+            valueRange = range, steps = steps, colors = sliderColors,
+        ) { value ->
+            val rounded = (value * 10).roundToInt() / 10.0
+            change(filter.copy(minLevel = rounded, maxLevel = maxOf(filter.maxLevel, rounded)))
+        }
+        LevelSliderRow(
+            label = "最高", value = filter.maxLevel, enabled = enabled,
+            valueRange = range, steps = steps, colors = sliderColors,
+        ) { value ->
+            val rounded = (value * 10).roundToInt() / 10.0
+            change(filter.copy(maxLevel = rounded, minLevel = minOf(filter.minLevel, rounded)))
+        }
+    }
+}
+
+@Composable
+private fun LevelSliderRow(
+    label: String, value: Double, enabled: Boolean,
+    valueRange: ClosedFloatingPointRange<Float>, steps: Int, colors: MochiSliderColors,
+    change: (Float) -> Unit,
+) {
+    val theme = MochiTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            style = MochiTheme.textStyles.footnote,
+            color = if (enabled) theme.onSurfaceVariant else theme.onSurfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.width(28.dp),
+        )
+        MochiSlider(
+            value = value.toFloat(),
+            onValueChange = change,
+            modifier = Modifier.weight(1f),
+            enabled = enabled,
+            valueRange = valueRange,
+            steps = steps,
+            colors = colors,
+        )
+        Text(
+            formatLevel(value),
+            style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum", textAlign = TextAlign.End),
+            color = if (enabled) theme.primary else theme.onSurfaceVariant,
+            modifier = Modifier.width(34.dp),
         )
     }
 }
+
+private fun formatLevel(value: Double) = String.format(Locale.ROOT, "%.1f", value)

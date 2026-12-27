@@ -1,102 +1,178 @@
 package org.rhythmeta.rhymes
 
+import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.MochiLargeTitleScaffold
 import ui.feice.mochi.navigation.mochiNavSource
-import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
-private data class Tool(val icon: String, val title: String, val subtitle: String, val color: Color)
+private data class Tool(val id: String, val icon: String, val title: String, val subtitle: String)
 
 private fun tools(mai: Boolean) = buildList {
-    add(Tool("dices", "随机歌曲", "老虎机式随机抽曲", Color(0xFF3686E8)))
-    add(Tool("trending-up", "吃分推荐", "定数拟合分析", Color(0xFF15A07E)))
-    add(Tool("list-music", "成绩查询", if (mai) "浏览全部成绩" else "查询歌曲成绩", Color(0xFF8265DE)))
-    add(Tool(if (mai) "share" else "grid-2x2", "定数表",
-        if (mai) "生成并分享定数表图片" else "按定数查看全部谱面", Color(0xFFE77C30)))
-    val dan = Tool("medal", "段位认定", if (mai) "查看各版本段位考核曲目" else "历代课程与曲目", Color(0xFFDF9041))
-    if (!mai) add(Tool("zap", "OVER POWER", "查看全曲与新曲进度", Color(0xFFDD9734)))
-    add(Tool("list-checks", "牌子进度", if (mai) "查看各版本牌子获取进度" else "查看各版本牌子达成情况", Color(0xFFD95C91)))
-    if (mai) add(dan)
-    add(Tool("users", if (mai) "社区别名" else "社区别名投票", "浏览公示中的别名并支持/反对", Color(0xFF468AC9)))
-    add(Tool("folder-heart", "收藏夹", if (mai) "按谱面整理自定义收藏" else "整理喜爱的歌曲谱面", Color(0xFFDD6375)))
-    if (mai) add(Tool("library", "收藏品查询", "按名称或 ID 查找称号、头像、姓名框等", Color(0xFF9782D7)))
-    else add(dan)
+    add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
+    add(Tool("recommend", "trending-up", "吃分推荐", "定数拟合分析"))
+    add(Tool("scores", "list-music", "成绩查询", if (mai) "浏览全部成绩" else "查询歌曲成绩"))
+    add(Tool("constants", if (mai) "share" else "grid-2x2", "定数表",
+        if (mai) "生成并分享定数表图片" else "按定数查看全部谱面"))
+    if (!mai) add(Tool("overpower", "zap", "OVER POWER", "查看全曲与新曲进度"))
+    add(Tool("plate", "list-checks", "牌子进度", if (mai) "查看各版本牌子获取进度" else "查看各版本牌子达成情况"))
+    if (mai) add(Tool("dan", "medal", "段位认定", "查看各版本段位考核曲目"))
+    add(Tool("aliases", "users", if (mai) "社区别名" else "社区别名投票", "浏览公示中的别名并支持/反对"))
+    add(Tool("collections", "folder-heart", "收藏夹", if (mai) "按谱面整理自定义收藏" else "整理喜爱的歌曲谱面"))
+    if (mai) add(Tool("collectibles", "library", "收藏品查询", "按名称或 ID 查找称号、头像、姓名框等"))
+    else add(Tool("dan", "medal", "段位认定", "历代课程与曲目"))
 }
+
+private fun decodeOrder(raw: String?): List<String> =
+    raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+
+private fun decodeSpans(raw: String?): Map<String, Int> =
+    raw?.split(',')?.mapNotNull { entry ->
+        val pieces = entry.split(':', limit = 2)
+        if (pieces.size != 2) return@mapNotNull null
+        val id = pieces[0].trim().takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val span = pieces[1].trim().toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+        id to span
+    }?.toMap().orEmpty()
+
+private fun encodeSpans(spans: Map<String, Int>): String =
+    spans.entries.joinToString(",") { "${it.key}:${it.value}" }
 
 @Composable
 internal fun HomePage(
-    profile: Profile?, best: Best?, profiles: () -> Unit,
-    scores: (Boolean) -> Unit, record: () -> Unit, open: (String) -> Unit,
+    profile: Profile?, best: Best?, allProfiles: List<Profile>,
+    activateProfile: suspend (String) -> Boolean,
+    saveProfile: suspend (Profile) -> Unit,
+    profiles: () -> Unit,
+    scores: (Boolean) -> Unit, open: (String) -> Unit,
 ) {
-    val mai = profile?.game != Game.CHUNITHM
+    val game = profile?.game ?: Game.MAIMAI
+    val mai = game == Game.MAIMAI
     val colors = MochiTheme.colorScheme
     val type = MochiTheme.textStyles
     val container = MochiDefaults.groupedContainer()
-    MochiLargeTitleScaffold(title = "主页", contentSpacing = 14.dp,
-        actions = if (profile == null) null else ({
-            MochiBarIconButton(onClick = record) { Symbol("plus", label = "录入成绩") }
-        })) {
-        MochiSurface(Modifier.fillMaxWidth().mochiNavSource(Page.PROFILES.name, 16.dp, container),
-            color = container, onClick = profiles) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(60.dp)) {
-                    PlayerAvatar(profile?.avatarFile, 56.dp)
-                    if (profile != null && best != null) {
-                        MochiBadge(profile.game.format(best.rating), Modifier.align(Alignment.BottomEnd),
-                            colors.primary, colors.onPrimary)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(profile?.name ?: "未绑定用户", style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(profile?.description ?: "创建档案", style = type.subhead,
-                        color = if (profile == null) colors.onSurfaceVariant else colors.primary)
-                    if (!profile?.title.isNullOrBlank()) {
-                        Text(profile.title, style = type.footnote, color = colors.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Symbol(if (profile == null) "chevron-right" else "arrow-up-down",
-                    label = if (profile == null) null else "切换档案")
-            }
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    val gridRowHeight = with(LocalDensity.current) {
+        val bodyLine = type.body.lineHeight
+        val footnoteLine = type.footnote.lineHeight
+        if (bodyLine.isSp && footnoteLine.isSp) {
+            maxOf(128.dp, 26.dp + 10.dp + bodyLine.toDp() + 2.dp + footnoteLine.toDp() * 2 + 32.dp)
+        } else {
+            128.dp
         }
+    }
+    val defaults = remember(mai) { tools(mai) }
+    val store = remember(game) {
+        context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)
+    }
+    var order by remember(game) { mutableStateOf(decodeOrder(store.getString("order", null))) }
+    var spans by remember(game) { mutableStateOf(decodeSpans(store.getString("spans", null))) }
+    var editing by rememberSaveable(game) { mutableStateOf(false) }
+    val orderedTools = remember(defaults, order) {
+        val byId = defaults.associateBy { it.id }
+        val seen = hashSetOf<String>()
+        buildList {
+            for (id in order) {
+                val tool = byId[id] ?: continue
+                if (seen.add(id)) add(tool)
+            }
+            for (tool in defaults) if (seen.add(tool.id)) add(tool)
+        }
+    }
+
+    MochiLargeTitleScaffold(
+        title = "主页",
+        scrollState = scrollState,
+        contentSpacing = 14.dp,
+        actions = {
+            MochiBarIconButton(onClick = { editing = !editing }) {
+                Symbol(if (editing) "check" else "pencil",
+                    label = if (editing) "完成" else "整理功能卡片")
+            }
+        },
+    ) {
+        HomeProfileCard(
+            profile = profile,
+            best = best,
+            profiles = allProfiles,
+            activateProfile = activateProfile,
+            onOpenProfiles = profiles,
+            saveProfile = saveProfile,
+        )
         MochiListSection(Modifier.mochiNavSource(Page.BEST.name, 24.dp, container)) {
             MochiListRow(title = "查看 Best 50 成绩表", onClick = { scores(false) }, chevron = true,
                 subtitle = if (mai) "基于 B35 + B15 计算的 DX Rating" else "基于 B30 + N20 计算的玩家 Rating",
-                leadingStyle = MochiListLeadingStyle.Tile,
-                leading = { MochiListIconTile(Color(0xFFEA9425)) { Symbol("trophy", Color.White, 19) } })
+                leading = { Symbol("trophy") })
         }
-        tools(mai).chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-                pair.forEach { tool ->
-                    val card = Modifier.weight(1f).fillMaxHeight()
-                    val source = if (tool.icon == "list-music") {
-                        card.mochiNavSource(Page.HISTORY.name, 16.dp, container)
-                    } else card
-                    MochiSurface(source, color = container, onClick = {
-                        if (tool.icon == "list-music") scores(true) else open(tool.title)
-                    }) {
-                        Column(Modifier.padding(16.dp).heightIn(min = 108.dp)) {
-                            MochiListIconTile(tool.color, size = 34.dp) { Symbol(tool.icon, Color.White, 21) }
-                            Spacer(Modifier.height(12.dp))
-                            Text(tool.title, style = type.body.copy(fontWeight = FontWeight.SemiBold))
-                            Spacer(Modifier.height(3.dp))
-                            Text(tool.subtitle, style = type.footnote, color = colors.onSurfaceVariant)
-                        }
-                    }
+        MochiEditableGrid(
+            items = orderedTools.toImmutableList(),
+            key = { it.id },
+            onMove = { from, to ->
+                if (from != to && from in orderedTools.indices && to in orderedTools.indices) {
+                    val next = orderedTools.toMutableList().apply { add(to, removeAt(from)) }
+                    order = next.map { it.id }
+                    store.edit().putString("order", order.joinToString(",")).apply()
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            },
+            editing = editing,
+            span = { spans[it.id] ?: 1 },
+            onSpanChange = { tool, count ->
+                val value = count.coerceAtLeast(1)
+                if (spans[tool.id] != value) {
+                    spans = spans + (tool.id to value)
+                    store.edit().putString("spans", encodeSpans(spans)).apply()
+                }
+            },
+            onItemClick = if (editing) null else { tool: Tool ->
+                if (tool.id == "scores") scores(true) else open(tool.title)
+            },
+            scrollState = scrollState,
+            rowHeight = gridRowHeight,
+            actionLabels = MochiGridActionLabels("向前移动", "向后移动", "加宽一列", "缩窄一列"),
+        ) { tool, _ ->
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .then(
+                        if (tool.id == "scores") {
+                            Modifier.mochiNavSource(Page.HISTORY.name, MochiListDefaults.SectionCorner, container)
+                        } else Modifier,
+                    )
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Symbol(tool.icon, size = 26)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(end = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = tool.title,
+                        style = type.body.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = tool.subtitle,
+                        style = type.footnote,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

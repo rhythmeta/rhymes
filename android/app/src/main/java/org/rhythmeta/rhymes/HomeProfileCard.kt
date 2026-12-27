@@ -1,0 +1,382 @@
+package org.rhythmeta.rhymes
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.collections.immutable.toPersistentList
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
+import java.util.Locale
+import ui.feice.mochi.basic.*
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.glow.mochiPressIndication
+import ui.feice.mochi.list.*
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.shape.mochiFocusRing
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
+
+@Composable
+internal fun HomeProfileCard(
+    profile: Profile?,
+    best: Best?,
+    profiles: List<Profile>,
+    activateProfile: suspend (String) -> Boolean,
+    onOpenProfiles: () -> Unit,
+    saveProfile: suspend (Profile) -> Unit,
+) {
+    val colors = MochiTheme.colorScheme
+    val cardShape = MochiRoundedRectangle(MochiListDefaults.SectionCorner)
+    val container = MochiDefaults.groupedContainer()
+    val others = remember(profiles, profile?.id) { profiles.filter { it.id != profile?.id } }
+    val canSwitch = profile != null && others.isNotEmpty()
+    val context = LocalContext.current.applicationContext
+    val avatars = remember(context) { AvatarFiles(context) }
+    LaunchedEffect(others) {
+        others.mapNotNull { it.avatarFile }.distinct().forEach { avatars.read(it) }
+    }
+    val editSheet = rememberMochiSheetState()
+    var editing by remember { mutableStateOf<Profile?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun edit() {
+        val current = profile
+        if (current == null) {
+            onOpenProfiles()
+            return
+        }
+        editing = current
+        saveFailed = false
+        editSheet.show()
+    }
+
+    fun store(draft: Profile, cropped: Bitmap?) {
+        if (saving) return
+        val original = editing ?: return
+        saving = true
+        saveFailed = false
+        scope.launch {
+            var newFile: String? = null
+            try {
+                withContext(NonCancellable) {
+                    newFile = cropped?.let { avatars.write(it) }
+                    val updated = draft.copy(avatarFile = newFile ?: draft.avatarFile)
+                    saveProfile(updated)
+                    if (original.avatarFile != updated.avatarFile) avatars.remove(original.avatarFile)
+                    editSheet.hide()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                newFile?.let { avatars.remove(it) }
+                saveFailed = true
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    if (profile != null && canSwitch) {
+        val cards = remember(profile, others) { (listOf(profile) + others).withIndex().toPersistentList() }
+        var expanded by remember { mutableStateOf(false) }
+        var switching by remember { mutableStateOf(false) }
+        var switchFailed by remember { mutableStateOf(false) }
+        BackHandler(expanded && editing == null) { expanded = false }
+
+        fun expand() {
+            if (switching) return
+            expanded = true
+        }
+
+        Box(Modifier.fillMaxWidth()) {
+            MochiCardStack(
+                items = cards,
+                key = { it.index },
+                title = "切换档案",
+                cornerRadius = MochiListDefaults.SectionCorner,
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
+                expanded = expanded,
+                enabled = expanded && !switching,
+                onExpandedChange = {
+                    expanded = it
+                },
+                onCardClick = { (_, target) ->
+                    if (target.id == profile.id) {
+                        edit()
+                    } else if (!switching) {
+                        switching = true
+                        expanded = false
+                        scope.launch {
+                            try {
+                                switchFailed = !activateProfile(target.id)
+                            } finally {
+                                switching = false
+                            }
+                        }
+                    }
+                },
+            ) { (index, item) ->
+                // Keep the front slot composed so Mochi can animate each changed value.
+                HomeProfileCardContent(item, if (index == 0) best?.rating else null) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        if (index != 0) {
+                            Symbol("chevron-right", tint = colors.onSurfaceVariant, label = "切换到此档案")
+                        } else if (expanded) {
+                            Symbol("pencil", label = "编辑当前档案")
+                        }
+                    }
+                }
+            }
+            if (!expanded) {
+                Box(
+                    Modifier.matchParentSize()
+                        .mochiFocusRing(cardShape)
+                        .combinedClickable(
+                            enabled = !switching,
+                            interactionSource = null,
+                            indication = mochiPressIndication(cardShape),
+                            role = Role.Button,
+                            onClickLabel = "编辑档案",
+                            onLongClickLabel = "切换档案",
+                            onLongClick = { expand() },
+                            onClick = { edit() },
+                        )
+                        .padding(end = 16.dp, top = 22.dp),
+                    contentAlignment = Alignment.TopEnd,
+                ) {
+                    MochiIconButton(onClick = { expand() }) {
+                        Symbol("arrow-up-down", label = "切换档案")
+                    }
+                }
+            }
+        }
+        MochiDialog(
+            visible = switchFailed,
+            onDismissRequest = { switchFailed = false },
+            title = "档案切换失败",
+            message = "请稍后重试。",
+            actions = persistentListOf(MochiDialogAction("好") { switchFailed = false }),
+        )
+    } else {
+        Box(
+            Modifier.fillMaxWidth().clip(cardShape).background(container)
+                .mochiFocusRing(cardShape)
+                .combinedClickable(
+                    interactionSource = null,
+                    indication = mochiPressIndication(cardShape),
+                    role = Role.Button,
+                    onClickLabel = if (profile == null) "创建档案" else "编辑档案",
+                    onClick = { edit() },
+                ),
+        ) {
+            HomeProfileCardContent(profile, best?.rating) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Symbol("chevron-right", tint = colors.onSurfaceVariant, size = 20)
+                }
+            }
+        }
+    }
+
+    MochiSheet(state = editSheet, onDismiss = {
+        editing = null
+        saveFailed = false
+    }) {
+        key(editing?.id) {
+            editing?.let { original ->
+                ProfileEditor(
+                    original = original,
+                    avatars = avatars,
+                    busy = saving,
+                    cancel = { editSheet.hide() },
+                    save = ::store,
+                )
+            }
+        }
+    }
+    MochiDialog(
+        visible = saveFailed,
+        onDismissRequest = { saveFailed = false },
+        title = "档案保存失败",
+        message = "请检查可用存储空间后重试。",
+        actions = persistentListOf(MochiDialogAction("好") { saveFailed = false }),
+    )
+}
+
+@Composable
+internal fun HomeProfileCardContent(
+    profile: Profile?,
+    rating: Double?,
+    trailing: @Composable () -> Unit,
+) {
+    val colors = MochiTheme.colorScheme
+    val type = MochiTheme.textStyles
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(60.dp)) {
+            PlayerAvatar(profile?.avatarFile, 56.dp)
+            if (profile != null && rating != null) {
+                ProfileRatingBadge(
+                    game = profile.game,
+                    rating = rating,
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MochiBlurText(
+                    text = profile?.name ?: "未绑定用户",
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (profile != null) {
+                    val tint = serverBadgeTint(profile.server)
+                    MochiBadge(
+                        text = profile.server.displayName,
+                        color = tint.copy(alpha = 0.14f),
+                        contentColor = tint,
+                    )
+                    val gameTint = gameBadgeTint(profile.game)
+                    MochiBadge(
+                        text = games[profile.game.ordinal],
+                        color = gameTint.copy(alpha = 0.14f),
+                        contentColor = gameTint,
+                    )
+                }
+            }
+            if (profile == null) {
+                Text(
+                    text = "创建档案",
+                    style = type.subhead,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            } else if (!profile.title.isNullOrBlank()) {
+                MochiBlurText(
+                    text = profile.title,
+                    style = type.footnote,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        trailing()
+    }
+}
+
+@Composable
+private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = Modifier) {
+    val colors = MochiTheme.colorScheme
+    val gradient = if (game == Game.MAIMAI) {
+        RatingBadgeColors.maimai(rating.toInt(), dimOnLightSurface = !colors.isDark)
+    } else {
+        RatingBadgeColors.chunithm(rating, darkTheme = colors.isDark)
+    }
+    val palette = gradient.colors.map { Color(it) }
+    val brush = if (gradient.vertical) {
+        Brush.verticalGradient(palette)
+    } else {
+        Brush.linearGradient(palette, start = Offset.Zero, end = Offset.Infinite)
+    }
+    val style = MochiTheme.textStyles.footnote.copy(
+        fontSize = 12.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        textMotion = TextMotion.Animated,
+    )
+    val value: Long
+    val format: (Long) -> String
+    if (game == Game.MAIMAI) {
+        value = rating.roundToLong()
+        format = { it.toString() }
+    } else {
+        value = (rating * 100).roundToLong()
+        format = { "%d.%02d".format(Locale.ROOT, it / 100, it % 100) }
+    }
+    Box(
+        modifier = modifier
+            .height(MochiBadgeDefaults.Height)
+            .widthIn(min = MochiBadgeDefaults.Height)
+            .background(if (colors.isDark) Color(0xFF121212) else Color(0xFFF2F2F2), MochiCapsule)
+            .border(1.dp, if (colors.isDark) Color(0x52FFFFFF) else Color(0x38000000), MochiCapsule)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = brush, blendMode = BlendMode.SrcIn)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            MochiCounterText(
+                value = value,
+                color = Color.White,
+                style = style,
+                format = format,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun serverBadgeTint(server: Server): Color {
+    val colors = MochiTheme.colorScheme
+    return when (server) {
+        Server.JP -> if (colors.isDark) Color(0xFFFF98A5) else Color(0xFFAB2845)
+        Server.INTL -> if (colors.isDark) Color(0xFF91BEFF) else Color(0xFF245BAA)
+        Server.CN -> if (colors.isDark) Color(0xFFFFB577) else Color(0xFF964509)
+    }
+}
+
+@Composable
+internal fun gameBadgeTint(game: Game): Color {
+    val dark = MochiTheme.colorScheme.isDark
+    return when (game) {
+        Game.MAIMAI -> if (dark) Color(0xFF8EC5FF) else Color(0xFF11469E)
+        Game.CHUNITHM -> if (dark) Color(0xFFD6BCFF) else Color(0xFF51268F)
+    }
+}

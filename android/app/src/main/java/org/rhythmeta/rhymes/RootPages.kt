@@ -27,6 +27,9 @@ internal fun RootPages(
     profile: Profile?,
     best: Best?,
     history: List<Play>,
+    allProfiles: List<Profile>,
+    activateProfile: suspend (String) -> Boolean,
+    saveProfile: suspend (Profile) -> Unit,
     profiles: (String?) -> Unit,
     scores: (Boolean) -> Unit,
     record: () -> Unit,
@@ -46,7 +49,8 @@ internal fun RootPages(
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
     ) { index ->
         when (index) {
-            0 -> HomePage(profile, best, { profiles(Page.PROFILES.name) }, scores, record) { title ->
+            0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
+                { profiles(Page.PROFILES.name) }, scores) { title ->
                 if (title == "随机歌曲" && history.isNotEmpty()) {
                     notice = title to history.distinctBy { it.title }.random().title
                 } else pending(title)

@@ -11,7 +11,10 @@ object MaiRating {
         99.9999 to 21.4, 100.0 to 21.6, 100.4999 to 22.2, 100.5 to 22.4,
     )
     fun coefficient(achievement: Double): Double = coefficients.lastOrNull { achievement >= it.first }?.second ?: 0.0
-    fun isAp(fc: String?): Boolean = fc?.lowercase()?.let { it == "ap" || it == "app" } == true
+    fun isAp(fc: String?): Boolean = when (fc?.trim()?.lowercase()) {
+        "ap", "ap+", "app" -> true
+        else -> false
+    }
 
     fun calculate(internalLevel: Double, achievement: Double, fc: String? = null, afterCircle: Boolean = false): Int {
         if (internalLevel <= 0.0 || achievement <= 0.0) return 0
