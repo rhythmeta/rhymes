@@ -78,7 +78,7 @@ fun NoteCounts.tolerance(game: Game, rank: ChartRank): List<Int> {
     return listOf(10000, 510000, 1010000).map { (budget / it).coerceAtMost(size.toLong()).toInt() }
 }
 
-private val dxThresholds = listOf(0, 85, 90, 93, 95, 97, 99)
+internal val dxThresholds = listOf(0, 85, 90, 93, 95, 97, 99)
 
 fun dxMinimum(maximum: Int, stars: Int) = dxThresholds.getOrNull(stars)?.let { (maximum * it + 99) / 100 }
 

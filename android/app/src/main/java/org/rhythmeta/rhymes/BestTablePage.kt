@@ -29,21 +29,15 @@ import java.util.Locale
 
 private data class BestEntry(val position: Int, val play: Play, val row: SongRow, val maxDx: Int)
 
-private fun entries(profile: Profile, catalog: InstalledCatalog?, best: Best): List<BestEntry> {
-    val ids = (best.recent + best.old).mapNotNullTo(hashSetOf()) { it.songId }
-    val songs = catalog?.songs?.get(profile.server).orEmpty().filter { it.id in ids }.associateBy { it.id }
+private fun entries(profile: Profile, catalog: InstalledCatalog?, poster: BestPoster): List<BestEntry> {
     val latest = catalog?.let { profile.versionLabel(it.versions) }
-    fun group(plays: List<Play>) = plays.mapIndexed { index, play ->
-        val song = songs[play.songId]
+    fun group(entries: List<BestPosterEntry>) = entries.mapIndexed { index, entry ->
+        val song = entry.song
         val row = if (song != null && catalog != null && latest != null) song.asRow(profile, catalog, latest)
-            else play.asRow()
-        val chart = song?.charts?.firstOrNull {
-            it.key(song.id, profile.game) == play.chartKey ||
-                it.level() == play.difficulty && it.scoreType(profile.game) == play.chartType
-        }
-        BestEntry(index + 1, play, row, (chart?.notes?.total ?: 0) * 3)
+            else entry.play.asRow()
+        BestEntry(index + 1, entry.play, row, entry.maxDxScore)
     }
-    return group(best.recent) + group(best.old)
+    return group(poster.recent) + group(poster.old)
 }
 
 @Composable
@@ -67,7 +61,8 @@ internal fun BestTablePage(
         }
         result
     }
-    val all = remember(profile, catalog, best) { best?.let { entries(profile, catalog, it) }.orEmpty() }
+    val poster = remember(profile, catalog, best) { best?.poster(profile, catalog) }
+    val all = remember(poster) { poster?.let { entries(profile, catalog, it) }.orEmpty() }
     val recent = all.take(best?.recent?.size ?: 0)
     val old = all.drop(recent.size)
     val newLabel = (if (mai) "B" else "N") + settings.recent
@@ -76,6 +71,7 @@ internal fun BestTablePage(
     val newList = rememberLazyListState()
     val oldList = rememberLazyListState()
     val sheet = rememberMochiSheetState()
+    val toast = rememberMochiToastState()
     val group = if (tab == 0) recent else old
     val label = if (tab == 0) newLabel else oldLabel
     MochiLazyLargeTitleScaffold(
@@ -85,6 +81,7 @@ internal fun BestTablePage(
             MochiBarIconButton({ sheet.show() }) {
                 Symbol(if (custom) "filter" else "sliders-horizontal", label = "Best 表设置")
             }
+            BestExportMenu(profile, catalog, poster, settings) { toast.show(it) }
         },
     ) {
         item("groups") {
@@ -110,6 +107,7 @@ internal fun BestTablePage(
             BestEntryCard(entry, game, from) { showSong(entry.row.source, from, entry.play.chartType) }
         }
     }
+    MochiToastHost(toast)
     MochiSheet(state = sheet, onDismiss = {}) {
         BestSettingsSheet(profile, catalog, settings) {
             version = it.version

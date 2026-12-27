@@ -27,7 +27,7 @@ private val avatarCache = object : android.util.LruCache<String, Bitmap>(12 * 10
 internal class AvatarFiles(private val context: Context) {
     private val directory = File(context.filesDir, "profile-avatars")
 
-    private fun file(name: String): File {
+    internal fun file(name: String): File {
         require(name == File(name).name && name.endsWith(".png"))
         return File(directory, name)
     }

@@ -1,0 +1,24 @@
+<resources>
+    <string name="best50_empty">暂无数据</string>
+    <string name="best50_export_configuration_title">计算配置</string>
+    <string name="best50_export_constant_default">默认定数</string>
+    <string name="best50_export_constant_fitted">拟合定数</string>
+    <string name="best50_export_constant_version">版本定数</string>
+    <string name="best50_export_dx_star_distribution">DX 星级分布</string>
+    <string name="best50_export_empty_description">调整收录数量或记录成绩，生成你的 Best。</string>
+    <string name="best50_export_filter_category">分类</string>
+    <string name="best50_export_filter_difficulty">难度</string>
+    <string name="best50_export_filter_dx_stars">DX 星</string>
+    <string name="best50_export_filter_fc">FC</string>
+    <string name="best50_export_filter_fs">FS</string>
+    <string name="best50_export_filter_level">定数</string>
+    <string name="best50_export_filter_rank">评级</string>
+    <string name="best50_export_filter_title">筛选成绩</string>
+    <string name="best50_export_filter_type">类型</string>
+    <string name="best50_export_new_title">新曲</string>
+    <string name="best50_export_no_scores">暂无成绩</string>
+    <string name="best50_export_old_title">旧曲</string>
+    <string name="best50_export_rank_distribution">RANK 分布</string>
+    <string name="best50_theoretical">理论 B50</string>
+    <string name="default_profile_name">玩家</string>
+</resources>
