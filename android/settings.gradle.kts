@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "rhymes"
 include(":app")
- 
+include(":shared")

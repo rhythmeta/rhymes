@@ -1,0 +1,167 @@
+package org.rhythmeta.rhymes
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+enum class Game(val oldSlots: Int, val newSlots: Int) {
+    MAIMAI(35, 15), CHUNITHM(30, 20)
+}
+
+@Serializable
+enum class Server { CN, INTL, JP }
+
+@Serializable
+data class Profile(
+    val id: String,
+    val name: String,
+    val game: Game,
+    val server: Server,
+    val title: String = "",
+    val gameVersion: String? = null,
+    val avatarFile: String? = null,
+    val sourceId: String? = null,
+    val createdAt: Long = 0,
+) {
+    init { require(id.isNotBlank() && name.isNotBlank()) }
+}
+
+@Serializable
+sealed interface ResultValue {
+    @Serializable
+    data class Mai(val achievement: Double, val circleAp: Boolean = false) : ResultValue {
+        init { require(achievement in 0.0..101.0) }
+    }
+    @Serializable
+    data class Chuni(val score: Int) : ResultValue {
+        init { require(score in 0..1_010_000) }
+    }
+}
+
+@Serializable
+data class Play(
+    val profileId: String,
+    val title: String,
+    val difficulty: String,
+    val chartType: String,
+    val constant: Double,
+    val isNew: Boolean,
+    val result: ResultValue,
+    val playedAt: Long,
+    val songId: String? = null,
+    val dxScore: Int? = null,
+    val combo: String? = null,
+    val sync: String? = null,
+    val clear: String? = null,
+    val playCount: Int? = null,
+    val recordId: String? = null,
+    val chartKey: String? = null,
+    val bestOnly: Boolean = false,
+) {
+    init {
+        // The x0o0x_ track in maimai has a single ideographic space as both title and ID.
+        require(title.isNotBlank() || (!songId.isNullOrEmpty() && title.isNotEmpty()))
+        require(difficulty.isNotBlank() && (constant in 1.0..20.0 || constant == 0.0 && chartKey != null))
+    }
+    val rating get() = if (constant == 0.0 || difficulty in setOf("WE", "宴")) 0.0 else when (result) {
+        is ResultValue.Mai -> MaiRating.calculate(constant, result.achievement,
+            if (result.circleAp) "ap" else null, result.circleAp).toDouble()
+        is ResultValue.Chuni -> calculateSingleRating(constant, result.score)
+    }
+    val chart get() = Triple(if (chartKey != null && difficulty in listOf("WE", "宴")) "key:$chartKey" else songId?.let { "id:$it" } ?: "title:${title.trim().lowercase()}", difficulty, chartType)
+}
+
+internal val bestScoreOrder = compareBy<Play>({ it.result.pointsValue }, { it.playCount ?: 0 }, { it.bestOnly }, { it.playedAt })
+
+// Lamps and DX scores are independent personal bests, even when earned on different plays.
+fun List<Play>.chartSummary(): Play? {
+    val best = maxWithOrNull(bestScoreOrder) ?: return null
+    fun strongest(order: List<String>, value: (Play) -> String?) =
+        order.firstOrNull { lamp -> any { value(it) == lamp } } ?: value(best)
+    return if (best.result is ResultValue.Mai) best.copy(
+        dxScore = maxOfOrNull { it.dxScore ?: 0 }?.takeIf { it > 0 },
+        playCount = maxOfOrNull { it.playCount ?: 0 }?.takeIf { it > 0 },
+        combo = strongest(listOf("AP+", "AP", "FC+", "FC")) { it.combo },
+        sync = strongest(listOf("FDX+", "FDX", "FS+", "FS", "SYNC")) { it.sync },
+    ) else best.copy(
+        clear = strongest(listOf("CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED")) { it.clear },
+        combo = strongest(listOf("AJC", "AJ", "FC")) { it.combo },
+        sync = strongest(listOf("彩 FC", "铂 FC", "金 FC")) { it.sync },
+    )
+}
+
+data class Best(val old: List<Play>, val recent: List<Play>, val rating: Double)
+
+@Serializable
+data class Library(
+    val profiles: List<Profile> = emptyList(),
+    val activeId: String? = null,
+    val plays: List<Play> = emptyList(),
+    val favorites: Map<Game, Set<String>> = emptyMap(),
+    val collections: Map<Game, List<BackupCollection>> = emptyMap(),
+    val collectionItems: Map<Game, List<BackupCollectionItem>> = emptyMap(),
+) {
+    val active get() = profiles.firstOrNull { it.id == activeId }
+
+    fun add(profile: Profile): Library {
+        require(profiles.none { it.id == profile.id })
+        return copy(profiles = profiles + profile, activeId = profile.id)
+    }
+
+    fun edit(profile: Profile): Library {
+        val original = profiles.single { it.id == profile.id }
+        require(profile.game == original.game)
+        return copy(profiles = profiles.map { if (it.id == profile.id) profile.copy(sourceId = it.sourceId, createdAt = it.createdAt) else it })
+    }
+
+    fun delete(id: String): Library {
+        require(id != activeId && profiles.any { it.id == id })
+        return copy(profiles = profiles.filterNot { it.id == id }, plays = plays.filterNot { it.profileId == id })
+    }
+
+    fun select(id: String): Library {
+        require(profiles.any { it.id == id })
+        return copy(activeId = id)
+    }
+
+    fun record(play: Play): Library {
+        val owner = profiles.single { it.id == play.profileId }
+        require((owner.game == Game.MAIMAI) == (play.result is ResultValue.Mai))
+        return copy(plays = plays + play)
+    }
+
+    fun best(profile: Profile): Best {
+        val ranked = plays.filter { it.profileId == profile.id && it.rating > 0 }
+            .sortedWith(compareByDescending<Play> { it.rating }.thenByDescending {
+                when (val result = it.result) {
+                    is ResultValue.Mai -> result.achievement
+                    is ResultValue.Chuni -> result.score.toDouble()
+                }
+            }).distinctBy { it.chart }
+        val old = ranked.filterNot { it.isNew }.take(profile.game.oldSlots)
+        val recent = ranked.filter { it.isNew }.take(profile.game.newSlots)
+        val sum = (old + recent).sumOf { it.rating }
+        return Best(old, recent, if (profile.game == Game.MAIMAI) sum else displayedPlayerRating(sum, 50))
+    }
+
+    fun encode() = Json.encodeToString(serializer(), this)
+
+    companion object {
+        fun decode(value: String) = Json.decodeFromString(serializer(), value)
+    }
+}
+
+// Resolve old manual scores for display and Best calculations without rewriting saved history.
+fun Library.resolveSongs(tracks: List<CatalogSong>): Library {
+    if (tracks.isEmpty() || plays.none { it.profileId == activeId && it.songId == null }) return this
+    val game = active?.game ?: return this
+    val byTitle = tracks.groupBy { it.title.trim().lowercase() }
+    return copy(plays = plays.map { play ->
+        if (play.profileId != activeId || play.songId != null) play else {
+            val match = byTitle[play.title.trim().lowercase()]?.singleOrNull()
+            if (match != null && match.charts.any {
+                it.level() == play.difficulty && it.scoreType(game) == play.chartType
+            }) play.copy(songId = match.id) else play
+        }
+    })
+}

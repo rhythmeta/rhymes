@@ -1,0 +1,51 @@
+package org.rhythmeta.rhymes
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+internal enum class SongSort(val label: String) {
+    DEFAULT("默认顺序"), TIME("时间"), TITLE("曲名"), CONSTANT("最高定数")
+}
+
+internal class SongPreferences(context: Context, val game: Game) {
+    private val store = context.getSharedPreferences("songs_${game.name}", Context.MODE_PRIVATE)
+    private val defaults = CatalogFilters.defaults(game)
+    var sort by mutableStateOf(SongSort.entries.firstOrNull { it.name == store.getString("sort", null) } ?: SongSort.TIME)
+        private set
+    var ascending by mutableStateOf(store.getBoolean("ascending", false))
+        private set
+    var grid by mutableStateOf(store.getBoolean("grid", false))
+        private set
+    var filter by mutableStateOf(CatalogFilters.restore(game, store.getString("filters", null)))
+        private set
+    var favorites by mutableStateOf(store.getStringSet("favorites", emptySet()).orEmpty().toSet())
+        private set
+    val active get() = filter != defaults
+
+    fun setOrder(value: SongSort) {
+        sort = value
+        store.edit().putString("sort", value.name).apply()
+    }
+
+    fun reverseOrder() {
+        ascending = !ascending
+        store.edit().putBoolean("ascending", ascending).apply()
+    }
+
+    fun toggleGrid() {
+        grid = !grid
+        store.edit().putBoolean("grid", grid).apply()
+    }
+
+    fun update(value: CatalogFilters) {
+        if (value == filter) return
+        filter = value
+        store.edit().putString("filters", value.encode()).apply()
+    }
+
+    fun reset() = update(defaults)
+
+    fun clearFilters() = update(defaults.copy(playableOnly = false))
+}

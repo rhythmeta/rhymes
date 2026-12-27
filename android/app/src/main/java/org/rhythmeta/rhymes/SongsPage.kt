@@ -1,0 +1,180 @@
+package org.rhythmeta.rhymes
+
+import androidx.compose.foundation.layout.*
+import coil.compose.AsyncImage
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.basic.*
+import ui.feice.mochi.list.*
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.mochiNavSource
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.MochiDefaults
+
+private fun List<SongRow>.byRelease(game: Game?, ascending: Boolean): List<SongRow> {
+    val (known, unknown) = partition { it.song?.versionOrder != null }
+    val byDate = compareBy<SongRow>({ it.song?.versionOrder }, { it.song?.releaseDate.orEmpty() })
+    val comparator = if (game == Game.CHUNITHM) byDate.thenBy { it.title } else byDate
+    val ordered = known.sortedWith(if (ascending) comparator else comparator.reversed())
+    return if (game == Game.CHUNITHM && ascending) unknown + ordered else ordered + unknown
+}
+
+internal fun CatalogSong.asRow(profile: Profile, catalog: InstalledCatalog, latest: String = profile.versionLabel(catalog.versions)): SongRow {
+    val versionLabel = version?.let { catalog.versions.badge(profile.game, it) }
+    val summary = listOfNotNull(artist.takeIf { it.isNotBlank() }, versionLabel).joinToString(" · ")
+    return SongRow(title, summary, charts.mapNotNull { it.constant }.maxOrNull(),
+        versionLabel != null && versionLabel == latest, imageName?.let { catalog.covers[it] },
+        song = this, badge = versionLabel)
+}
+
+@Composable
+internal fun SongsPage(
+    profile: Profile?, history: List<Play>, record: () -> Unit, staticData: () -> Unit,
+    showSong: (String) -> Unit, favorites: Set<String>, profiles: () -> Unit,
+) {
+    val catalog = LocalCatalogs.current[profile?.game]
+    val tracks = remember(catalog, profile) {
+        if (catalog == null || profile == null) emptyList()
+        else {
+            val latest = profile.versionLabel(catalog.versions)
+            catalog.songs[profile.server].orEmpty().map { it.asRow(profile, catalog, latest) }
+        }
+    }
+    val songs = remember(tracks, history) {
+        tracks + history.filter { it.songId == null }.distinctBy { it.chart }.map { it.asRow() }
+    }
+    val bestScores = remember(history) {
+        history.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val app = LocalContext.current.applicationContext as RhymesApplication
+    val preferences = profile?.let { app.songPreferences.getValue(it.game) }
+    val filter = preferences?.filter
+    val sheet = rememberMochiSheetState()
+    val grid = preferences?.grid ?: false
+    val sort = preferences?.sort ?: SongSort.TIME
+    val ascending = preferences?.ascending ?: false
+    var sorting by remember { mutableStateOf(false) }
+    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game) {
+        val term = query.trim()
+        val filtered = songs.filter { row ->
+            val matchesText = row.title.contains(term, true) || row.subtitle.contains(term, true)
+            matchesText && when {
+                filter == null -> true
+                row.song != null -> filter.matches(row.song, favorites)
+                else -> filter.matchesManual(requireNotNull(row.play))
+            }
+        }
+        when (sort) {
+            SongSort.TIME -> filtered.byRelease(profile?.game, ascending)
+            SongSort.TITLE -> if (ascending) filtered.sortedBy { it.title.lowercase() }
+                else filtered.sortedByDescending { it.title.lowercase() }
+            SongSort.CONSTANT -> if (ascending) filtered.sortedBy { it.constant ?: Double.POSITIVE_INFINITY }
+                else filtered.sortedByDescending { it.constant }
+            SongSort.DEFAULT -> if (ascending) filtered else filtered.asReversed()
+        }
+    }
+    val colors = MochiTheme.colorScheme
+    MochiLazyLargeTitleScaffold("歌曲", contentSpacing = if (grid) 2.dp else 8.dp, actions = {
+        MochiBarIconButton({ preferences?.toggleGrid() }, enabled = preferences != null) { Symbol(if (grid) "list" else "grid-2x2", label = "切换布局") }
+        MochiBarIconDropdown(
+            expanded = sorting,
+            onExpandedChange = { sorting = it },
+            items = SongSort.entries.map { MochiItem(it.label, checked = sort == it) }
+                .toPersistentList().add(MochiItem(if (ascending) "↑ 升序" else "↓ 降序", divider = true)),
+            onItemClick = { index ->
+                val option = SongSort.entries.getOrNull(index)
+                if (option == null) preferences?.reverseOrder() else preferences?.setOrder(option)
+                sorting = false
+            },
+        ) {
+            Symbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序")
+        }
+        MochiBarIconButton({ sheet.show() }, enabled = profile != null) {
+            Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = "筛选")
+        }
+    }, searchBar = {
+        MochiSearchBar(query, { query = it }, placeholder = "搜索歌曲或艺术家", cancelText = "取消")
+    }) {
+        if (profile == null) {
+            item {
+                MochiEmptyState("请先创建档案",
+                    Modifier.fillMaxWidth().padding(top = 52.dp),
+                    icon = { Symbol("music", size = 42) },
+                    action = { MochiButton(onClick = profiles) { Text("前往玩家档案") } })
+            }
+            return@MochiLazyLargeTitleScaffold
+        }
+        if (catalog == null) item {
+            MochiListSection {
+                MochiListRow("下载 ${games[profile.game.ordinal]} 曲库", onClick = staticData,
+                    leading = { Symbol("download") }, chevron = true, subtitle = "在静态数据中管理 Bundle")
+            }
+        }
+        if (entries.isEmpty()) item {
+            MochiEmptyState(if (songs.isEmpty()) "暂无歌曲" else "没有匹配的歌曲",
+                Modifier.fillMaxWidth().padding(top = 52.dp),
+                message = if (songs.isEmpty()) "录入成绩后，歌曲会显示在这里。" else "试试其他曲名或筛选条件。",
+                icon = { Symbol("music", size = 42) }, action = {
+                    MochiButton(onClick = {
+                        if (songs.isEmpty()) record() else { query = ""; preferences?.clearFilters() }
+                    }) { Text(if (songs.isEmpty()) "录入成绩" else "清除筛选") }
+                })
+        }
+        if (grid) items(entries.chunked(5)) { group ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                group.forEach { row ->
+                    MochiSurface(Modifier.weight(1f).aspectRatio(1f)
+                        .mochiNavSource(row.source, 0.dp, MochiDefaults.groupedContainer()), shape = RectangleShape,
+                        color = MochiDefaults.groupedContainer(), onClick = { showSong(row.source) }) {
+                        Jacket(row, Modifier.fillMaxSize())
+                    }
+                }
+                repeat(5 - group.size) { Spacer(Modifier.weight(1f)) }
+            }
+        } else items(entries) { row ->
+            SongCard(row, profile.game, bestScores) { showSong(row.source) }
+        }
+    }
+    if (preferences != null) {
+        MochiSheet(state = sheet, onDismiss = {}) {
+            CatalogFilterSheet(catalog, preferences, done = { sheet.hide() })
+        }
+    }
+}
+
+internal class SongRow(
+    val title: String, val subtitle: String, val constant: Double?, val isNew: Boolean,
+    val jacket: CatalogCover? = null, val song: CatalogSong? = null, val play: Play? = null, val badge: String? = null,
+) {
+    val source = song?.let { "catalog:${it.id}" } ?: "manual:${requireNotNull(play).chart}"
+}
+
+internal fun Play.asRow() = SongRow(title,
+    listOf("手动录入", chartType, difficulty, if (isNew) "新曲" else "旧曲")
+        .filter(String::isNotEmpty).joinToString(" · "), constant, isNew, play = this)
+
+@Composable
+internal fun Jacket(row: SongRow, modifier: Modifier) {
+    val model = row.jacket?.model?.collectAsState()?.value
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (model == null && row.play != null) {
+            Text(row.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
+        } else if (model == null) Symbol("disc-3", size = 28, label = row.title)
+        else AsyncImage(model = model, contentDescription = row.title,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+internal fun ResultValue.points() = when (this) {
+    is ResultValue.Mai -> achievement
+    is ResultValue.Chuni -> score.toDouble()
+}

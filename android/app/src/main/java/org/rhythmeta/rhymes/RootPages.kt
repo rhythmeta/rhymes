@@ -1,0 +1,65 @@
+package org.rhythmeta.rhymes
+
+import android.net.Uri
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.*
+import ui.feice.mochi.icons.*
+import ui.feice.mochi.navigation.MochiTabScaffold
+import ui.feice.mochi.navigation.MochiTabScaffoldState
+import ui.feice.mochi.theme.MochiTheme
+
+private fun tab(label: String, name: String) = MochiTabItem(
+    label,
+    selectedIcon = { MochiIonicon(name, style = MochiIconStyle.Filled, size = 22.dp, tint = it) },
+) { MochiIonicon(name, size = 22.dp, tint = it) }
+
+private val destinations = persistentListOf(
+    tab("主页", "home"), tab("扫描", "scan"), tab("歌曲", "musical-notes"), tab("设置", "settings")
+)
+
+@Composable
+internal fun RootPages(
+    tabs: MochiTabScaffoldState,
+    profile: Profile?,
+    best: Best?,
+    history: List<Play>,
+    profiles: (String?) -> Unit,
+    scores: (Boolean) -> Unit,
+    record: () -> Unit,
+    staticData: () -> Unit,
+    showSong: (String) -> Unit,
+    account: () -> Unit,
+    favorites: Set<String>,
+    preview: (Uri) -> Unit,
+    active: Boolean,
+) {
+    var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun pending(title: String) { notice = title to "此功能尚未接入 rhymes。" }
+    MochiTabScaffold(
+        items = destinations, state = tabs, collapseOnScroll = false,
+        behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
+    ) { index ->
+        when (index) {
+            0 -> HomePage(profile, best, { profiles(Page.PROFILES.name) }, scores, record) { title ->
+                if (title == "随机歌曲" && history.isNotEmpty()) {
+                    notice = title to history.distinctBy { it.title }.random().title
+                } else pending(title)
+            }
+            1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview)
+            2 -> key(profile?.id) { SongsPage(profile, history, record, staticData, showSong, favorites) { profiles(null) } }
+            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, ::pending)
+        }
+    }
+    MochiDialog(visible = notice != null, onDismissRequest = { notice = null },
+        title = notice?.first.orEmpty(), message = notice?.second,
+        actions = persistentListOf(MochiDialogAction("好") { notice = null }))
+}
+
+@Composable
+internal fun Symbol(name: String, tint: Color = MochiTheme.colorScheme.primary, size: Int = 22, label: String? = null) {
+    MochiLucideIcon(name, tint = tint, size = size.dp, contentDescription = label)
+}
