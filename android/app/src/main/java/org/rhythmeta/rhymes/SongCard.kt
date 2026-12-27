@@ -62,6 +62,7 @@ internal fun SongCard(
     row: SongRow,
     game: Game,
     scores: Map<Triple<String, String, String>, ResultValue>,
+    source: String = row.source,
     onClick: () -> Unit,
 ) {
     val colors = MochiTheme.colorScheme
@@ -74,7 +75,7 @@ internal fun SongCard(
     val title = remember(row) { row.displayTitle }
     val background = surface.copy(alpha = if (dark) 0.82f else 0.88f)
     MochiSurface(
-        Modifier.fillMaxWidth().height(76.dp).mochiNavSource(row.source, 14.dp, background)
+        Modifier.fillMaxWidth().height(76.dp).mochiNavSource(source, 14.dp, background)
             .border(1.dp, accent.copy(alpha = 0.12f), shape),
         shape = shape, color = background, onClick = onClick,
     ) {

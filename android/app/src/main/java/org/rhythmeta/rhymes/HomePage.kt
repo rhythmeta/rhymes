@@ -56,7 +56,7 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    openBest: () -> Unit, openAliases: () -> Unit, open: (String) -> Unit,
+    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -138,7 +138,11 @@ internal fun HomePage(
                 }
             },
             onItemClick = if (editing) null else { tool: Tool ->
-                if (tool.id == "aliases") openAliases() else open(tool.title)
+                when (tool.id) {
+                    "aliases" -> openAliases()
+                    "random" -> openRandom()
+                    else -> open(tool.title)
+                }
             },
             scrollState = scrollState,
             rowHeight = gridRowHeight,
@@ -146,7 +150,11 @@ internal fun HomePage(
         ) { tool, _ ->
             Column(
                 modifier = Modifier.fillMaxSize()
-                    .then(if (tool.id == "aliases") Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container) else Modifier)
+                    .then(when (tool.id) {
+                        "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
+                        "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
+                        else -> Modifier
+                    })
                     .padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {

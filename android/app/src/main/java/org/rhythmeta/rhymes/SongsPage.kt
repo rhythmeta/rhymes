@@ -198,7 +198,8 @@ internal fun SongsPage(
     }
     if (preferences != null) {
         MochiSheet(state = sheet, onDismiss = {}) {
-            CatalogFilterSheet(catalog, preferences, done = { sheet.hide() })
+            CatalogFilterSheet(catalog, preferences.game, preferences.filter,
+                preferences::update, preferences::reset) { sheet.hide() }
         }
     }
 }

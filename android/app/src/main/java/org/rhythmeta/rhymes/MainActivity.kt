@@ -214,7 +214,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
 internal fun Rhymes(
@@ -306,6 +306,7 @@ internal fun Rhymes(
 
     // Only the root owns tab back handling. MochiNavHost drives child back gestures.
     BackHandler(!nav.canPop && tabs.selectedIndex != 0) { tabs.select(0) }
+    val randomSession = remember(profile?.id) { RandomSongSession(app.songPreferences.getValue(profile?.game ?: Game.MAIMAI)) }
     val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
     CompositionLocalProvider(LocalBestPreferences provides bestPreferences) {
     MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) { route ->
@@ -328,6 +329,7 @@ internal fun Rhymes(
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
                 openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
+                openRandom = { open(if (profile == null) Page.CREATE else Page.RANDOM, Page.RANDOM.name) },
                 openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
                 showSong = { source ->
@@ -377,6 +379,12 @@ internal fun Rhymes(
                 }
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
+            Page.RANDOM -> {
+                if (profile == null) LaunchedEffect(route) { back() }
+                else RandomSongPage(profile, randomSession, history, favorites, ::back) { source, from ->
+                    open(Page.SONG, from, source)
+                }
+            }
             Page.ALIASES -> CommunityAliasPage(
                 profile, cloud.api, app.communityAliases, ::back,
                 login = { open(Page.ACCOUNT) },

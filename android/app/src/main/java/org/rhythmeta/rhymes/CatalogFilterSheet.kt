@@ -34,9 +34,11 @@ private val chartColors = mapOf(
 )
 
 @Composable
-internal fun CatalogFilterSheet(catalog: InstalledCatalog?, preferences: SongPreferences, done: () -> Unit) {
-    val mai = preferences.game == Game.MAIMAI
-    val filter = preferences.filter
+internal fun CatalogFilterSheet(
+    catalog: InstalledCatalog?, game: Game, filter: CatalogFilters,
+    update: (CatalogFilters) -> Unit, reset: () -> Unit, done: () -> Unit,
+) {
+    val mai = game == Game.MAIMAI
     val colors = MochiTheme.colorScheme
     MochiSheetScaffold(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
@@ -44,7 +46,7 @@ internal fun CatalogFilterSheet(catalog: InstalledCatalog?, preferences: SongPre
             MochiSheetHeader(
                 title = "筛选",
                 navigationIcon = {
-                    MochiBarIconButton(onClick = preferences::reset) {
+                    MochiBarIconButton(onClick = reset) {
                         Symbol("rotate-ccw", colors.onSurface, label = "重置筛选")
                     }
                 },
@@ -60,39 +62,39 @@ internal fun CatalogFilterSheet(catalog: InstalledCatalog?, preferences: SongPre
     ) {
         MochiListSection(header = "快速筛选") {
             FilterSwitch("heart", "仅显示喜爱歌曲", filter.favoritesOnly) {
-                preferences.update(filter.copy(favoritesOnly = it))
+                update(filter.copy(favoritesOnly = it))
             }
             FilterSwitch("eye-off", "隐藏删除曲", filter.hideDeleted) {
-                preferences.update(filter.copy(hideDeleted = it))
+                update(filter.copy(hideDeleted = it))
             }
             FilterSwitch("circle-play", "仅显示可玩歌曲", filter.playableOnly) {
-                preferences.update(filter.copy(playableOnly = it))
+                update(filter.copy(playableOnly = it))
             }
         }
         MochiListSection(header = "难度", footer = "选择难度后，按该难度的定数范围筛选。") {
             FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,
                 gradients = difficultyGradients,
                 label = { if (!mai) it.uppercase() else if (it == "remaster") "Re:Master" else it.replaceFirstChar(Char::uppercase) }
-            ) { preferences.update(filter.copy(difficulties = it)) }
-            LevelRange(filter, CatalogFilters.defaults(preferences.game).maxLevel, preferences::update)
+            ) { update(filter.copy(difficulties = it)) }
+            LevelRange(filter, CatalogFilters.defaults(game).maxLevel, update)
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) {
             MochiListSection(header = "分类") {
                 FilterChoices(catalog.filterCategories, filter.categories) {
-                    preferences.update(filter.copy(categories = it))
+                    update(filter.copy(categories = it))
                 }
             }
         }
         if (catalog != null && catalog.filterVersions.isNotEmpty()) {
             MochiListSection(header = "版本") {
                 FilterChoices(catalog.filterVersions, filter.versions) {
-                    preferences.update(filter.copy(versions = it))
+                    update(filter.copy(versions = it))
                 }
             }
         }
         if (mai) MochiListSection(header = "类型") {
             FilterChoices(chartTypes, filter.types, chartColors, label = { it.uppercase() }) {
-                preferences.update(filter.copy(types = it))
+                update(filter.copy(types = it))
             }
         }
     }

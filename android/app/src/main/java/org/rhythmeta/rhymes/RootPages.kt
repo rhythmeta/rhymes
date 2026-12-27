@@ -33,6 +33,7 @@ internal fun RootPages(
     profiles: (String?) -> Unit,
     openBest: () -> Unit,
     openAliases: () -> Unit,
+    openRandom: () -> Unit,
     staticData: () -> Unit,
     showSong: (String) -> Unit,
     account: () -> Unit,
@@ -51,11 +52,7 @@ internal fun RootPages(
     ) { index ->
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
-                { profiles(Page.PROFILES.name) }, openBest, openAliases) { title ->
-                if (title == "随机歌曲" && history.isNotEmpty()) {
-                    notice = title to history.distinctBy { it.title }.random().title
-                } else pending(title)
-            }
+                { profiles(Page.PROFILES.name) }, openBest, openAliases, openRandom, ::pending)
             1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview)
             2 -> key(profile?.id) {
                 SongsPage(profile, history, staticData, showSong, favorites,
