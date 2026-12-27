@@ -10,7 +10,7 @@ internal data class MaiRelease(
 )
 
 class VersionIndex internal constructor(
-    private val maiReleases: List<MaiRelease> = org.rhythmeta.rhymes.maiReleases,
+    internal val maiReleases: List<MaiRelease> = org.rhythmeta.rhymes.maiReleases,
     private val chuniVersions: List<String> = org.rhythmeta.rhymes.chuniVersions,
     private val chuniCurrent: Map<Server, String> = org.rhythmeta.rhymes.chuniCurrent,
 ) {

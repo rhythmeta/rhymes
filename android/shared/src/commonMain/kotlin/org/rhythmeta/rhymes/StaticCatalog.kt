@@ -53,12 +53,15 @@ internal class BundlePayload(
 ) {
     @Serializable class Payload(val resources: Resources)
     @Serializable class Resources(
+        @SerialName("collectible_index") val collectibles: Collectibles? = null,
         @SerialName("data_json") val data: RawCatalog,
         @SerialName("songid_json") val songIds: List<SongId>? = null,
         @SerialName("chart_fit") val fit: FitData? = null,
         @SerialName("df_chart_fit") val legacyFit: FitData? = null,
         @SerialName("lxns_aliases") val aliases: AliasList? = null,
     )
+    @Serializable class Collectibles(val items: List<Collectible> = emptyList())
+    @Serializable class Collectible(val kind: String, val name: String = "", val image: String? = null)
     @Serializable class FitData(val charts: Map<String, List<ChartFit>> = emptyMap())
     @Serializable class SongId(val id: Int, val name: String)
     @Serializable class AliasList(val aliases: List<Alias> = emptyList())
@@ -237,9 +240,14 @@ internal class RawCatalog(
                 .mapNotNull { it.version }
             Game.CHUNITHM -> versions.map { it.version }
         }
+        val platePath = Regex("plate/[0-9]+[.]webp")
+        val plates = resources?.collectibles?.items.orEmpty().mapNotNull { item ->
+            val image = item.image ?: return@mapNotNull null
+            if (item.kind == "plate" && platePath.matches(image)) item.name to "$MAI_ASSETS/collections/$image" else null
+        }.toMap()
         return InstalledCatalog(manifest, index, byServer, songs.size, songs.sumOf { it.sheets.size },
             covers(game, manifest.assets), filterCategories, filterVersions,
-            if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases)
+            if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases, plates)
     }
 }
 
@@ -265,6 +273,7 @@ class InstalledCatalog(
     val covers: Map<String, CatalogCover>,
     val filterCategories: List<String>, val filterVersions: List<String>,
     val aliases: Map<String, List<String>>,
+    val plateImages: Map<String, String> = emptyMap(),
 ) {
     // All regions share song IDs, titles and chart types. Only availability and levels vary.
     val aliasIndex = CatalogAliasIndex(songs.values.firstOrNull().orEmpty())

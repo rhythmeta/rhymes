@@ -101,7 +101,7 @@ internal fun CatalogFilterSheet(
 }
 
 @Composable
-private fun FilterSwitch(icon: String, title: String, checked: Boolean, change: (Boolean) -> Unit) {
+internal fun FilterSwitch(icon: String, title: String, checked: Boolean, change: (Boolean) -> Unit) {
     MochiListRow(title, onClick = { change(!checked) },
         leading = { Symbol(icon) }, trailing = { MochiSwitch(checked, onCheckedChange = null) })
 }

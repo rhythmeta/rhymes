@@ -214,7 +214,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, PLATE, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
 internal fun Rhymes(
@@ -329,6 +329,7 @@ internal fun Rhymes(
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
                 openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
+                openPlate = { open(if (profile == null) Page.CREATE else Page.PLATE, Page.PLATE.name) },
                 openRandom = { open(if (profile == null) Page.CREATE else Page.RANDOM, Page.RANDOM.name) },
                 openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
@@ -379,6 +380,14 @@ internal fun Rhymes(
                 }
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
+            Page.PLATE -> {
+                if (profile == null) LaunchedEffect(route) { back() }
+                else key(profile.id) {
+                    PlatePage(profile, catalog, history, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
+                        open(Page.SONG, from, source, chart)
+                    }
+                }
+            }
             Page.RANDOM -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else RandomSongPage(profile, randomSession, history, favorites, ::back) { source, from ->

@@ -1,0 +1,335 @@
+package org.rhythmeta.rhymes
+
+import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ui.feice.mochi.basic.*
+import ui.feice.mochi.list.*
+import ui.feice.mochi.navigation.*
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
+
+private data class PlateSelection(
+    val version: String?, val goal: PlateGoal, val difficulty: String,
+    val remaining: Boolean = false, val ranked: Boolean = true,
+)
+
+private data class PlateSection(val level: String, val done: Int, val total: Int, val charts: List<PlateChart>)
+
+private val difficultyLabels = mapOf("" to "全部难度", "BAS" to "BASIC", "ADV" to "ADVANCED",
+    "EXP" to "EXPERT", "MAS" to "MASTER", "Re:M" to "Re:MASTER")
+
+@Composable
+internal fun PlatePage(
+    profile: Profile, catalog: InstalledCatalog?, history: List<Play>, back: () -> Unit,
+    staticData: () -> Unit, showSong: (String, String, String) -> Unit,
+) {
+    val mai = profile.game == Game.MAIMAI
+    val context = LocalContext.current
+    val store = remember(profile.id) {
+        context.getSharedPreferences("plate_${profile.game}_${profile.id}", Context.MODE_PRIVATE)
+    }
+    val defaults = if (mai) PlateSelection(null, PlateGoal.SHO, "MAS") else PlateSelection(null, PlateGoal.SPIRIT, "")
+    var selection by remember(store) {
+        val goal = PlateGoal.entries.find { it.name == store.getString("goal", null) } ?: defaults.goal
+        mutableStateOf(PlateSelection(store.getString("version", null), goal,
+            store.getString("difficulty", null) ?: defaults.difficulty,
+            store.getBoolean("remaining", false), store.getBoolean("ranked", true)))
+    }
+    val groups by produceState<List<PlateGroup>?>(null, catalog, history, profile) {
+        value = withContext(Dispatchers.Default) { catalog?.plateGroups(profile, history).orEmpty() }
+    }
+    val available = groups.orEmpty()
+    val group = available.find { it.name == selection.version && (mai || selection.goal in it.goals) }
+        ?: available.firstOrNull { mai || selection.goal in it.goals } ?: available.firstOrNull()
+    val goal = group?.supportedGoal(selection.goal) ?: defaults.goal
+    val difficulty = group?.supportedDifficulty(selection.difficulty) ?: defaults.difficulty
+    val current = selection.copy(version = group?.name, goal = goal, difficulty = difficulty)
+    val list = rememberLazyListState()
+    val sheet = rememberMochiSheetState()
+    fun update(value: PlateSelection) {
+        selection = value
+        store.edit().putString("version", value.version).putString("goal", value.goal.name)
+            .putString("difficulty", value.difficulty).putBoolean("remaining", value.remaining)
+            .putBoolean("ranked", value.ranked).apply()
+        if (value.copy(ranked = current.ranked) != current) list.requestScrollToItem(0)
+    }
+    val accent = when (goal) {
+        PlateGoal.KIWAMI -> Color(0xFF36BF63)
+        PlateGoal.SHO -> Color(0xFFFCA13B)
+        PlateGoal.SHIN -> Color(0xFFF7536A)
+        PlateGoal.MAIMAI -> Color(0xFFA34EE4)
+        PlateGoal.SPIRIT -> Color(0xFF39A66B)
+        PlateGoal.TRIBUTE -> Color(0xFFD49A2B)
+        PlateGoal.LEGEND -> Color(0xFFE45D7B)
+        PlateGoal.FOREVER -> Color(0xFFAA78CC)
+    }
+    val scope = remember(group, goal, difficulty) { group?.scope(goal, difficulty).orEmpty() }
+    val completed = remember(scope, goal) { scope.count { goal.marker(it.best) != null } }
+    val sections = remember(scope, difficulty) {
+        scope.filter { difficulty.isEmpty() || it.difficulty == difficulty }.groupBy { it.level }
+            .entries.sortedByDescending { it.key.replace("+", ".5").toDoubleOrNull() ?: 0.0 }
+    }
+    val visible = remember(sections, goal, current.remaining) {
+        sections.mapNotNull { (level, charts) ->
+            val done = charts.count { goal.marker(it.best) != null }
+            val shown = if (current.remaining) charts.filter { goal.marker(it.best) == null } else charts
+            if (shown.isEmpty()) null else PlateSection(level, done, charts.size, shown)
+        }
+    }
+    MochiLazyLargeTitleScaffold("牌子进度", listState = list, contentSpacing = 8.dp,
+        navigationIcon = { MochiBackButton(onClick = back) },
+        actions = {
+            if (group != null) MochiBarIconButton({ sheet.show() }) {
+                Symbol("list-filter", label = "筛选牌子")
+            }
+        },
+    ) {
+        if (catalog == null) item {
+            MochiEmptyState("请先下载曲库", Modifier.fillMaxWidth().padding(top = 48.dp),
+                action = { MochiButton(onClick = staticData) { Text("静态数据") } })
+        } else if (groups == null) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
+        else if (group == null) item { MochiEmptyState("当前服务器暂无可用谱面") }
+        else {
+            item("summary") {
+                val suffix = if (goal == PlateGoal.KIWAMI) "極" else goal.label
+                val image = catalog.plateImages[group.prefix + suffix]
+                val title = if (mai) group.prefix + goal.label else "${goal.label} of ${group.displayName}"
+                val range = if (goal == PlateGoal.FOREVER) "全部难度" else difficultyLabels.getValue(difficulty)
+                PlateSummary(title, listOfNotNull(group.displayName.takeIf { mai }, range, goal.requirement).joinToString(" · "),
+                    image, completed, scope.size, accent)
+            }
+            if (visible.isEmpty()) item {
+                MochiEmptyState(if (sections.isEmpty()) "当前难度暂无谱面" else "当前范围已全部完成",
+                    Modifier.fillMaxWidth().padding(top = 32.dp))
+            }
+            visible.forEach { (level, done, total, charts) ->
+                item("level-$level") {
+                    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Lv. $level", style = MochiTheme.textStyles.body.copy(fontWeight = FontWeight.Bold))
+                            Spacer(Modifier.weight(1f))
+                            Text("$done / $total 已完成", color = MochiTheme.colorScheme.onSurfaceVariant,
+                                style = MochiTheme.textStyles.footnote)
+                        }
+                        MochiProgressBar(done.toFloat() / total, color = accent,
+                            trackColor = accent.copy(alpha = 0.14f), height = 4.dp)
+                    }
+                }
+                items((charts.size + 4) / 5, contentType = { "plateRow" }) { index ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(5) { column ->
+                            val chart = charts.getOrNull(index * 5 + column)
+                            if (chart == null) Spacer(Modifier.weight(1f))
+                            else PlateCover(chart, profile.game, catalog, goal, accent, showSong)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (group != null) MochiSheet(state = sheet, onDismiss = {}) {
+        MochiSheetScaffold(
+            modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
+            header = {
+                MochiSheetHeader(title = "筛选牌子", navigationIcon = {
+                    MochiBarIconButton({ update(defaults) }) { Symbol("rotate-ccw", label = "重置筛选") }
+                }, actions = {
+                    MochiBarIconButton({ sheet.hide() }) { Symbol("check", label = "完成") }
+                })
+            }, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) { PlateOptions(available, group, current, profile.game, ::update) }
+    }
+}
+
+@Composable
+private fun PlateOptions(
+    groups: List<PlateGroup>, group: PlateGroup, current: PlateSelection, game: Game,
+    update: (PlateSelection) -> Unit,
+) {
+    val mai = game == Game.MAIMAI
+    val options = remember(groups, current.goal, current.difficulty, current.ranked) {
+        val available = groups.filter { mai || current.goal in it.goals }
+        if (current.ranked) {
+            available.map { it to it.progress(current.goal, current.difficulty) }
+                .sortedByDescending { it.second }.map { it.first }
+        } else {
+            // Keep the aggregate at the boundary between DX and classic releases.
+            val newest = available.asReversed()
+            newest.filter { !it.classic } + newest.filter { it.classic }
+        }
+    }
+    fun selectVersion(next: PlateGroup) {
+        update(current.copy(version = next.name, goal = next.supportedGoal(current.goal),
+            difficulty = next.supportedDifficulty(current.difficulty)))
+    }
+    MochiListSection(header = "快速筛选") {
+        FilterSwitch("eye-off", "只看未完成", current.remaining) { update(current.copy(remaining = it)) }
+        OptionRow("版本排序", "arrow-down-wide-narrow", listOf("完成度优先", "最新版本优先"),
+            if (current.ranked) 0 else 1) { update(current.copy(ranked = it == 0)) }
+    }
+    PlateChoices("版本", options, group, { it.displayName }, ::selectVersion)
+    PlateChoices("难度", group.difficulties, current.difficulty, { difficultyLabels.getValue(it) },
+        { update(current.copy(difficulty = it)) },
+        footer = if (current.goal == PlateGoal.FOREVER) "难度仅筛选下方谱面，Forever 进度按全部难度统计。" else null,
+        tint = { if (it.isEmpty()) null else chartColor(game, it, false) })
+    val goals = if (mai) group.goals else remember(groups) { groups.flatMap { it.goals }.distinct() }
+    PlateChoices("牌子类型", goals, current.goal, { it.label }, { goal ->
+        val version = if (goal in group.goals) group else groups.first { goal in it.goals }
+        update(current.copy(version = version.name, goal = goal))
+    }, footer = current.goal.requirement)
+}
+
+@Composable
+private fun <T> PlateChoices(
+    header: String, options: List<T>, selected: T, label: (T) -> String, select: (T) -> Unit,
+    footer: String? = null, tint: (T) -> Color? = { null },
+) {
+    val defaults = MochiChipDefaults.colors()
+    // MochiChipGroup already animates wrapped height. A second animation clips the last row.
+    MochiListSection(header = header, footer = footer, animateHeight = false) {
+        MochiChipGroup(Modifier.fillMaxWidth(), wrap = true, contentPadding = PaddingValues(14.dp)) {
+            options.forEach { option ->
+                key(option) {
+                    val color = tint(option)
+                    MochiChip(label = label(option), selected = option == selected, onClick = { select(option) },
+                        colors = if (color == null) defaults else defaults.copy(container = color.copy(alpha = 0.14f),
+                            selectedContainer = color, selectedContent = Color.White))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlateSummary(title: String, subtitle: String, image: String?, done: Int, total: Int, accent: Color) {
+    val type = MochiTheme.textStyles
+    val muted = MochiTheme.colorScheme.onSurfaceVariant
+    val fraction = if (total == 0) 0f else done.toFloat() / total
+    Column(Modifier.fillMaxWidth().background(MochiDefaults.groupedContainer(), MochiRoundedRectangle(20.dp))
+        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = type.navTitle.copy(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold))
+                Text(subtitle, style = type.footnote, color = muted)
+            }
+            Text("${(fraction * 100).toInt()}%", color = accent, style = type.navTitle,
+                modifier = Modifier.background(accent.copy(alpha = 0.12f), MochiCapsule)
+                    .padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        if (image != null) {
+            var failed by remember(image) { mutableStateOf(false) }
+            if (!failed) AsyncImage(image, title, modifier = Modifier.fillMaxWidth().aspectRatio(720f / 116f)
+                .clip(MochiRoundedRectangle(9.dp)), contentScale = ContentScale.Fit, onError = { failed = true })
+        }
+        MochiProgressBar(fraction, Modifier.fillMaxWidth(), height = 7.dp, color = accent)
+        Row {
+            listOf("已完成" to done, "未完成" to total - done, "总谱面" to total).forEachIndexed { i, (label, number) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(number.toString(), color = if (i == 0) accent else MochiTheme.colorScheme.onSurface,
+                        style = type.navTitle.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold))
+                    Text(label, style = type.footnote, color = muted)
+                }
+            }
+        }
+    }
+}
+
+private val unfinishedFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.08f) })
+
+@Composable
+private fun RowScope.PlateCover(
+    entry: PlateChart, game: Game, catalog: InstalledCatalog, goal: PlateGoal, accent: Color,
+    showSong: (String, String, String) -> Unit,
+) {
+    val song = entry.song
+    val marker = goal.marker(entry.best)
+    val surface = MochiDefaults.groupedContainer()
+    val mai = game == Game.MAIMAI
+    val radius = if (mai) 10.dp else 9.dp
+    val shape = MochiRoundedRectangle(radius)
+    val from = remember(entry) { "plate:${entry.chart.key(song.id, game)}" }
+    val model = song.imageName?.let { catalog.covers[it] }?.model?.collectAsState()?.value
+    val outline = when {
+        !mai -> accent
+        marker != null -> accent.copy(alpha = 0.75f)
+        else -> MochiTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    }
+    val width = if (mai) {
+        if (marker == null) 1.dp else 2.dp
+    } else key(from) {
+        animateDpAsState(if (marker == null) 0.dp else 2.dp, tween(350), label = "plateBorder").value
+    }
+    val opacity = if (mai) {
+        if (marker == null) 0.62f else 0.92f
+    } else if (marker == null) 0.55f else 1f
+    MochiSurface(
+        Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
+            .then(if (width > 0.dp) Modifier.border(width, outline, shape) else Modifier)
+            .semantics { contentDescription = "${song.title} ${entry.difficulty} ${marker ?: "未完成"}" },
+        shape = shape, color = surface,
+        onClick = { showSong("catalog:${song.id}", from, entry.chart.scoreType(game)) },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                colorFilter = if (marker == null) unfinishedFilter else null, alpha = opacity)
+            else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
+            Spacer(Modifier.align(Alignment.TopStart).padding(5.dp).size(8.dp)
+                .background(chartColor(game, entry.difficulty, false), MochiCapsule)
+                .border(1.dp, Color.White, MochiCapsule))
+            if (marker != null) {
+                val gradient = remember(accent) {
+                    Brush.verticalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.78f)))
+                }
+                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(gradient))
+                val tint = when {
+                    mai && marker.startsWith("FC") -> Color(0xFF33BF33)
+                    mai && marker.startsWith("AP") -> Color(0xFFFF9900)
+                    mai && marker.startsWith("FDX") -> Color(0xFFFFD700)
+                    mai -> Color(0xFFFFD900)
+                    marker == "彩 FC" -> Color(0xFFB47BE1)
+                    marker == "铂 FC" -> Color(0xFFB7C4D6)
+                    marker == "金 FC" -> Color(0xFFD4A72C)
+                    marker.startsWith("SSS") || marker.startsWith("AJ") -> Color(0xFFE2B93B)
+                    else -> Color(0xFFFF8F00)
+                }
+                val panel = tint.copy(alpha = 0.13f).compositeOver(surface.copy(alpha = 1f))
+                val ink = if (MochiTheme.colorScheme.isDark) tint
+                    else Color(tint.red * 0.6f, tint.green * 0.6f, tint.blue * 0.6f)
+                Text(marker, color = ink, maxLines = 1,
+                    style = MochiTheme.textStyles.footnote.copy(fontSize = 7.sp, lineHeight = 9.sp,
+                        fontWeight = if (mai) FontWeight.Bold else FontWeight.Black),
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .background(panel, RoundedCornerShape(topStart = 5.dp, bottomEnd = radius))
+                        .padding(start = 4.dp, end = 5.dp, top = 2.dp, bottom = 2.dp))
+            }
+        }
+    }
+}

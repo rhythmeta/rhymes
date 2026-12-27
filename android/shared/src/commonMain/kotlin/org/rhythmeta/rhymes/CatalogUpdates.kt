@@ -40,6 +40,8 @@ private const val MAX_BUNDLE = 64L * 1024 * 1024
 private const val MAX_MANIFEST = 256 * 1024
 private class TransferError(message: String) : Exception(message)
 
+internal const val MAI_ASSETS = "https://maimaid-assets.rhythmeta.org"
+
 /** One updater per application. Screen changes do not interrupt a transfer. */
 class CatalogUpdates(directory: String) {
     private val client = HttpClient {
@@ -75,7 +77,7 @@ private class GameStore(
     private val scope: CoroutineScope,
 ) {
     private val origin = when (game) {
-        Game.MAIMAI -> "https://maimaid-assets.rhythmeta.org"
+        Game.MAIMAI -> MAI_ASSETS
         Game.CHUNITHM -> "https://chunithmd-assets.rhythmeta.org"
     }
     private val fs = FileSystem.SYSTEM

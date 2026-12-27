@@ -56,7 +56,7 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, open: (String) -> Unit,
+    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -141,6 +141,7 @@ internal fun HomePage(
                 when (tool.id) {
                     "aliases" -> openAliases()
                     "random" -> openRandom()
+                    "plate" -> openPlate()
                     else -> open(tool.title)
                 }
             },
@@ -152,6 +153,7 @@ internal fun HomePage(
                 modifier = Modifier.fillMaxSize()
                     .then(when (tool.id) {
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
+                        "plate" -> Modifier.mochiNavSource(Page.PLATE.name, 24.dp, container)
                         "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
                         else -> Modifier
                     })
