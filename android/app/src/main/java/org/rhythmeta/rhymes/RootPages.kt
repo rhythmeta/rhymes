@@ -36,6 +36,8 @@ internal fun RootPages(
     favorites: Set<String>,
     preview: (Uri) -> Unit,
     active: Boolean,
+    restoreIme: Boolean = false,
+    onRestoreImeHandled: () -> Unit = {},
 ) {
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun pending(title: String) { notice = title to "此功能尚未接入 rhymes。" }
@@ -50,7 +52,11 @@ internal fun RootPages(
                 } else pending(title)
             }
             1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview)
-            2 -> key(profile?.id) { SongsPage(profile, history, record, staticData, showSong, favorites) { profiles(null) } }
+            2 -> key(profile?.id) {
+                SongsPage(profile, history, record, staticData, showSong, favorites,
+                    profiles = { profiles(null) },
+                    restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
+            }
             3 -> SettingsPage(profile, { profiles(null) }, staticData, account, ::pending)
         }
     }

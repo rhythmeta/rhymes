@@ -26,7 +26,7 @@ internal fun ResultValue.display() = when (this) {
 @Composable
 internal fun ScoreBadge(text: String, tint: Color) {
     Text(text, style = MochiTheme.textStyles.footnote.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold),
-        color = tint, maxLines = 1, modifier = Modifier.background(tint.copy(alpha = 0.13f), MochiRoundedRectangle(5.dp))
+        color = tint, maxLines = 1, modifier = Modifier.background(tint.copy(alpha = 0.14f), MochiRoundedRectangle(5.dp))
             .padding(horizontal = 4.dp, vertical = 2.dp))
 }
 
@@ -36,7 +36,7 @@ internal fun StatusBadges(play: Play, maxDx: Int, colors: DetailColors, rank: Bo
     val combo = play.combo ?: if ((play.result as? ResultValue.Mai)?.circleAp == true) "AP" else null
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (rank) ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
-        if (stars > 0) ScoreBadge("$stars★", rankTint("SSS"))
+        if (stars > 0) ScoreBadge("$stars★", dxStarTint(stars))
         if (rank || combo == null && play.sync == null) play.clear?.let { ScoreBadge(it, colors.accent) }
         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
         play.sync?.let { ScoreBadge(it, rankTint("AA")) }
@@ -107,7 +107,6 @@ internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, 
             val shape = MochiRoundedRectangle(8.dp)
             val highlight = when {
                 sorted.first() == play -> Modifier.background(colors.accent.copy(alpha = 0.1f), shape)
-                    .border(1.5.dp, colors.accent, shape)
                 index % 2 == 1 -> Modifier.background(theme.onSurface.copy(alpha = 0.03f))
                 else -> Modifier
             }

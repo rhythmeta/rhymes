@@ -25,6 +25,7 @@ import java.util.Locale
 
 class RhymesApplication : Application() {
     internal val cloud by lazy { CloudAccount(this) }
+    internal val communityAliases by lazy { CommunityAliases(this) }
     internal val songPreferences by lazy { Game.entries.associateWith { SongPreferences(this, it) } }
     val updates by lazy { CatalogUpdates(noBackupFilesDir.resolve("catalog").path) }
 }

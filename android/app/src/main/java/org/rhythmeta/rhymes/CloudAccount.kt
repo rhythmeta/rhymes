@@ -36,6 +36,15 @@ import java.time.format.FormatStyle
 
 private val clients = persistentListOf("rhymes", "maimaid", "chunithmd")
 
+internal sealed interface CloudTask {
+    data object Login : CloudTask
+    data object Register : CloudTask
+    data object Backup : CloudTask
+    data object Refresh : CloudTask
+    data object Logout : CloudTask
+    data class Restore(val backupId: String) : CloudTask
+}
+
 internal class CloudAccount(private val app: RhymesApplication) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val api by lazy { RhythmetaClient(AndroidSecretStore(app)) }
@@ -45,14 +54,20 @@ internal class CloudAccount(private val app: RhymesApplication) {
         private set
     var backups by mutableStateOf<Map<String, List<CloudBackup>>>(emptyMap())
         private set
-    var busy by mutableStateOf(false)
+    var active by mutableStateOf<CloudTask?>(null)
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    val busy get() = active != null
+    private var authTask: CloudTask = CloudTask.Login
 
-    private fun runTask(action: suspend () -> String?) {
+    fun clearMessage() {
+        message = null
+    }
+
+    private fun runTask(task: CloudTask, action: suspend () -> String?) {
         if (busy) return
-        busy = true
+        active = task
         message = null
         scope.launch {
             try {
@@ -73,7 +88,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             } finally {
                 user = api.session.value?.user
                 if (user == null) backups = emptyMap()
-                busy = false
+                active = null
             }
         }
     }
@@ -83,21 +98,25 @@ internal class CloudAccount(private val app: RhymesApplication) {
         withContext(Dispatchers.Main) { backups = lists }
     }
 
-    fun refresh() = runTask {
+    fun refresh() = runTask(CloudTask.Refresh) {
         api.checkSession()
         if (api.session.value != null) reload()
         null
     }
 
-    fun login(mode: String, open: (String) -> Unit) = runTask {
-        val link = api.loginUrl(mode)
-        withContext(Dispatchers.Main) { open(link) }
-        null
+    fun login(mode: String, open: (String) -> Unit) {
+        val task = if (mode == "register") CloudTask.Register else CloudTask.Login
+        authTask = task
+        runTask(task) {
+            val link = api.loginUrl(mode)
+            withContext(Dispatchers.Main) { open(link) }
+            null
+        }
     }
 
     fun callback(uri: String) {
         openAccount = true
-        runTask {
+        runTask(authTask) {
             try {
                 api.handleCallback(uri)
             } catch (_: IllegalArgumentException) {
@@ -108,14 +127,14 @@ internal class CloudAccount(private val app: RhymesApplication) {
         }
     }
 
-    fun logout() = runTask { api.logout(); "已退出登录" }
+    fun logout() = runTask(CloudTask.Logout) { api.logout(); "已退出登录" }
 
     private fun local(encoded: String?): Library {
         val data = encoded?.let(Library::decode) ?: Library()
         return data.copy(favorites = app.songPreferences.mapValues { it.value.favorites } + data.favorites)
     }
 
-    fun backup() = runTask {
+    fun backup() = runTask(CloudTask.Backup) {
         val data = local(app.store.data.first()[libraryKey])
         val images = data.profiles.mapNotNull { p -> p.avatarFile?.let { p.id to avatars.bytes(it) } }.toMap()
         api.backup(BackupCodec.encode(data, images), data.profiles.size, Build.MODEL.ifBlank { "Android" })
@@ -123,7 +142,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         "已创建 rhymes 备份"
     }
 
-    fun restore(backup: CloudBackup) = runTask {
+    fun restore(backup: CloudBackup) = runTask(CloudTask.Restore(backup.id)) {
         val replace = backup.game == "rhymes"
         val baseline = app.store.data.first()[libraryKey]
         val parts = api.download(backup)
@@ -192,10 +211,10 @@ private fun CloudAccountSummary(user: RhythmetaUser?) {
 }
 
 @Composable
-private fun CloudLoginActions(cloud: CloudAccount, footer: String?, openRegistration: (String) -> Unit) {
+private fun CloudLoginActions(cloud: CloudAccount, openRegistration: (String) -> Unit) {
     val context = LocalContext.current
-    MochiListSection(header = "Rhythmeta", footer = footer) {
-        CloudActionRow("登录", "log-in", !cloud.busy) {
+    MochiListSection(header = "Rhythmeta") {
+        CloudActionRow("登录", "log-in", !cloud.busy, loading = cloud.active == CloudTask.Login) {
             // Keep passkey sign-in and the MFA challenge in the same browser session.
             cloud.login("login") { url ->
                 CustomTabsIntent.Builder()
@@ -206,16 +225,24 @@ private fun CloudLoginActions(cloud: CloudAccount, footer: String?, openRegistra
                     .launchUrl(context, url.toUri())
             }
         }
-        CloudActionRow("注册", "circle-plus", !cloud.busy) { cloud.login("register", openRegistration) }
+        CloudActionRow("注册", "circle-plus", !cloud.busy, loading = cloud.active == CloudTask.Register) {
+            cloud.login("register", openRegistration)
+        }
     }
 }
 
 @Composable
-private fun CloudActionRow(title: String, icon: String, enabled: Boolean, onClick: () -> Unit) {
+private fun CloudActionRow(
+    title: String, icon: String, enabled: Boolean, loading: Boolean = false, onClick: () -> Unit,
+) {
     val tint = MochiTheme.colorScheme.onSurfaceVariant
-    MochiListRow(title, enabled = enabled, onClick = onClick,
+    val trailing: (@Composable () -> Unit)? = if (loading) null else {
+        { Symbol("refresh-cw", tint.copy(alpha = 0.55f), 18) }
+    }
+    MochiListRow(title, enabled = enabled || loading, onClick = if (loading) null else onClick,
         leading = { Symbol(icon, tint, 24) },
-        trailing = { Symbol("refresh-cw", tint.copy(alpha = 0.55f), 18) })
+        trailing = trailing,
+        loading = loading)
 }
 
 @Composable
@@ -247,7 +274,10 @@ private fun CloudSnapshots(
         }
         MochiListSection(header = date) {
             MochiListRow(entry.deviceName, value = "${entry.profileCount} 个档案")
-            CloudActionRow(if (legacy) "引继 $client 备份" else "从云端恢复", "cloud-download", !cloud.busy) {
+            CloudActionRow(
+                if (legacy) "引继 $client 备份" else "从云端恢复", "cloud-download", !cloud.busy,
+                loading = cloud.active == CloudTask.Restore(entry.id),
+            ) {
                 select(entry)
             }
         }
@@ -267,7 +297,8 @@ private fun CloudLogout(cloud: CloudAccount) {
         ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Symbol("log-out", red, 24)
+            if (cloud.active == CloudTask.Logout) MochiActivityIndicator(size = 24.dp, color = red)
+            else Symbol("log-out", red, 24)
             Text("退出登录")
         }
     }
@@ -285,12 +316,22 @@ private fun CloudLogout(cloud: CloudAccount) {
 @Composable
 internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () -> Unit, staticData: () -> Unit) {
     val user = cloud.user
+    val toast = rememberMochiToastState()
     var registrationUrl by remember { mutableStateOf<String?>(null) }
     val enabled = !cloud.busy
     var selected by remember { mutableStateOf<CloudBackup?>(null) }
     var confirm by remember { mutableStateOf(false) }
     LaunchedEffect(cloud) { if (!cloud.busy) cloud.refresh() }
-    val footer = if (!enabled) "正在处理，请稍候…" else cloud.message
+    LaunchedEffect(cloud.message) {
+        val message = cloud.message ?: return@LaunchedEffect
+        cloud.clearMessage()
+        val separator = message.indexOf('，')
+        if (separator > 0) {
+            toast.show(message.substring(0, separator), subtitle = message.substring(separator + 1).trimEnd('。'))
+        } else {
+            toast.show(message)
+        }
+    }
     MochiLargeTitleScaffold(
         title = "云端账户",
         navigationIcon = { MochiBackButton(onClick = back) },
@@ -298,16 +339,16 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
     ) {
         CloudAccountSummary(user)
         if (user == null) {
-            CloudLoginActions(cloud, footer) { registrationUrl = it }
+            CloudLoginActions(cloud) { registrationUrl = it }
             return@MochiLargeTitleScaffold
         }
         MochiListSection(header = "数据同步",
             footer = "手动创建 rhymes 备份，保留最近三份。持有下载链接的人可读取备份，请勿分享。") {
-            CloudActionRow("备份到云端", "cloud-upload", enabled && library.active != null, cloud::backup)
-            CloudActionRow("刷新备份列表", "refresh-cw", enabled, cloud::refresh)
-            if (cloud.busy) MochiProgressBar(modifier = Modifier.fillMaxWidth())
+            CloudActionRow("备份到云端", "cloud-upload", enabled && library.active != null,
+                loading = cloud.active == CloudTask.Backup, onClick = cloud::backup)
+            CloudActionRow("刷新备份列表", "refresh-cw", enabled,
+                loading = cloud.active == CloudTask.Refresh, onClick = cloud::refresh)
         }
-        if (enabled && cloud.message != null) MochiListSectionFooter(cloud.message.orEmpty())
         CloudSnapshots(cloud, staticData) { selected = it; confirm = true }
         CloudLogout(cloud)
     }
@@ -343,4 +384,5 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
                 },
             ))
     }
+    MochiToastHost(toast)
 }

@@ -29,6 +29,14 @@ interface RhythmetaSecretStore {
 @Serializable private data class PendingLogin(val state:String,val verifier:String,val createdAt:Long)
 @Serializable data class CloudBackup(val id:String,val game:String,val formatVersion:Int,val size:Long,val uncompressedSize:Long,val sha256:String,val deviceName:String,val clientVersion:String,val profileCount:Int,val committedAt:String,val downloadUrl:String)
 @Serializable private data class BackupList(val backups:List<CloudBackup>)
+@Serializable private data class CommunityAliasSyncRow(
+    val songIdentifier:String, val aliasText:String, val status:String="approved",
+)
+@Serializable private data class CommunityAliasSyncPage(
+    val rows:List<CommunityAliasSyncRow> = emptyList(),
+    val complete:Boolean = false,
+    val nextCursor:String? = null,
+)
 @Serializable private data class Upload(val id:String,val uploadUrl:String,val headers:Map<String,String>)
 class RhythmetaApiError(val status:Int, message:String):Exception(message)
 
@@ -108,6 +116,28 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
         require(clientId in listOf("rhymes", "maimaid", "chunithmd"))
         return json.decodeFromJsonElement<BackupList>(request("$clientId/v1/backups")).backups
             .onEach { require(it.game == clientId) }
+    }
+    suspend fun communityAliases(game: String): Map<String, List<String>> {
+        require(game in listOf("maimaid", "chunithmd"))
+        val rows = mutableListOf<CommunityAliasSyncRow>()
+        var cursor: String? = null
+        do {
+            val path = buildString {
+                append(game).append("/v1/community/aliases:sync?limit=200")
+                cursor?.let { append("&cursor=").append(it.encodeURLParameter()) }
+            }
+            val page = json.decodeFromJsonElement<CommunityAliasSyncPage>(request(path, authenticated = false))
+            rows += page.rows
+            cursor = page.nextCursor
+            if (!page.complete && cursor == null) break
+        } while (!page.complete)
+        return rows.filter { it.status == "approved" }
+            .mapNotNull { row ->
+                val alias = row.aliasText.trim()
+                if (alias.isEmpty()) null else row.songIdentifier to alias
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, values) -> values.distinctBy { it.lowercase() } }
     }
     suspend fun backup(raw: ByteArray, count: Int, deviceName: String) {
 

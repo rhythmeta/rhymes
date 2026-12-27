@@ -17,7 +17,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -135,6 +139,22 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
     val nav = rememberMochiNavigator(Page.HOME.name)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
     val cloud = app.cloud
+    val keyboard = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
+    fun imeVisible(): Boolean =
+        ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    var imeBeforeSong by remember { mutableStateOf(false) }
+    var previousRoute by remember { mutableStateOf(nav.current) }
+    var restoreSongsIme by remember { mutableStateOf(false) }
+    LaunchedEffect(nav.current) {
+        val route = nav.current
+        if (previousRoute == Page.SONG.name && route == Page.HOME.name && imeBeforeSong) {
+            imeBeforeSong = false
+            restoreSongsIme = true
+        }
+        if (route == Page.SONG.name && previousRoute != Page.SONG.name) keyboard?.hide()
+        previousRoute = route
+    }
     LaunchedEffect(cloud.openAccount) {
         if (cloud.openAccount) {
             if (nav.current != Page.ACCOUNT.name) nav.push(Page.ACCOUNT.name)
@@ -174,10 +194,18 @@ internal fun Rhymes(library: Library, save: suspend ((Library) -> Library) -> Un
                 },
                 record = { open(if (profile == null) Page.CREATE else Page.RECORD) },
                 staticData = { open(Page.STATIC_DATA) },
-                showSong = { source -> open(Page.SONG, source) },
+                showSong = { source ->
+                    if (nav.current != Page.SONG.name) {
+                        imeBeforeSong = imeVisible()
+                        if (imeBeforeSong) keyboard?.hide()
+                        open(Page.SONG, source)
+                    }
+                },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
                 preview = { uri -> photo = uri; open(Page.PHOTO) },
                 active = nav.current == route,
+                restoreIme = restoreSongsIme,
+                onRestoreImeHandled = { restoreSongsIme = false },
             )
             Page.PROFILES, Page.CREATE -> ProfileScreen(
                 library, createRequested = page == Page.CREATE, back = ::back, save = save,

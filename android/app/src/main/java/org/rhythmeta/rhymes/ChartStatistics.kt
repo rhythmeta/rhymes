@@ -1,6 +1,5 @@
 package org.rhythmeta.rhymes
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +13,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.MochiStat
+import ui.feice.mochi.basic.MochiStatRow
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiTheme
 import java.text.NumberFormat
@@ -36,7 +38,7 @@ internal fun ChartSection(
                 modifier = Modifier.padding(horizontal = 6.dp))
             Chevron(expanded, MochiTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f))
         }
-        AnimatedVisibility(expanded) {
+        MochiBlurVisibility(visible = expanded) {
             Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp), content = content)
         }
     }
@@ -58,18 +60,18 @@ internal fun RowScope.ChartOptions(
 }
 
 @Composable
-internal fun ChartFitStats(stat: ChartFit, colors: DetailColors) {
+internal fun ChartFitStats(stat: ChartFit) {
     val values = listOf("拟合难度" to stat.fitDifficulty?.let { "%.2f".format(Locale.ROOT, it) },
         "平均达成率" to stat.avg?.let { "%.4f%%".format(Locale.ROOT, it) },
         "样本人数" to (stat.cnt?.toInt() ?: 0).toString())
-    Row(Modifier.fillMaxWidth().background(MochiTheme.colorScheme.onSurface.copy(alpha = 0.04f), MochiRoundedRectangle(14.dp))
-        .padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        values.forEachIndexed { index, (label, value) ->
-            if (index > 0) Spacer(Modifier.width(1.dp).height(28.dp).background(colors.accent.copy(alpha = 0.12f)))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
-                Text(value ?: "暂无", style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-            }
+    MochiStatRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        values.forEach { (label, value) ->
+            MochiStat(
+                value = value ?: "暂无",
+                label = label,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                valueStyle = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }
@@ -128,6 +130,17 @@ internal fun rankTint(rank: String): Color {
         "AA" -> if (dark) Color(0xFF99CCFF) else Color(0xFF205D9F)
         "A" -> if (dark) Color(0xFF80E680) else Color(0xFF196839)
         else -> MochiTheme.colorScheme.onSurfaceVariant
+    }
+}
+
+@Composable
+internal fun dxStarTint(stars: Int): Color {
+    val dark = MochiTheme.colorScheme.isDark
+    return when (stars) {
+        in 1..2 -> if (dark) Color(0xFF33BF33) else Color(0xFF196839)
+        in 3..4 -> if (dark) Color(0xFFFF9900) else Color(0xFFA14600)
+        in 5..6 -> if (dark) Color(0xFFFFD700) else Color(0xFF715900)
+        else -> if (dark) Color(0xFFB0B3BA) else Color(0xFF61646B)
     }
 }
 

@@ -1,17 +1,12 @@
 package org.rhythmeta.rhymes
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -21,17 +16,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.toImmutableList
+import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.navigation.*
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.PaletteStyle
+import ui.feice.mochi.theme.animateMochiColorScheme
+import ui.feice.mochi.theme.darkColorScheme
+import ui.feice.mochi.theme.lightColorScheme
 import androidx.compose.foundation.combinedClickable
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.list.*
@@ -54,6 +57,29 @@ private val difficultyNames = mapOf(
 internal fun SongDetailPage(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit,
+) {
+    val baseColors = MochiTheme.colorScheme
+    var jacketAverage by remember { mutableStateOf<Int?>(null) }
+    val seed = remember(jacketAverage) {
+        jacketAverage?.let { Color(0xFF000000.toInt() or (it and 0xFFFFFF)) }
+    }
+    val scheme = remember(seed, baseColors.isDark) {
+        when {
+            seed == null -> baseColors
+            baseColors.isDark -> darkColorScheme(seed, PaletteStyle.TonalSpot)
+            else -> lightColorScheme(seed, PaletteStyle.TonalSpot)
+        }
+    }
+    val animated = animateMochiColorScheme(scheme)
+    MochiTheme(colors = animated, systemBarAppearance = false) {
+        SongDetailContent(row, profile, history, library, favorites, save, back) { jacketAverage = it }
+    }
+}
+
+@Composable
+private fun SongDetailContent(
+    row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, onJacketColor: (Int) -> Unit,
 ) {
     val song = row.song
     val game = profile.game
@@ -86,18 +112,18 @@ internal fun SongDetailPage(
     var preset by remember { mutableStateOf<Play?>(null) }
     val colors = MochiTheme.colorScheme
     val model = row.jacket?.model?.collectAsState()?.value
-    var average by remember(model) { mutableStateOf<Int?>(null) }
-    val palette = remember(average, colors.isDark) { average?.let { JacketColors.palette(it, colors.isDark) } }
-    val detail = palette?.let {
-        DetailColors(Color(it.background), Color(it.surface), Color(it.selectedSurface), Color(it.accent))
-    } ?: DetailColors(MochiDefaults.groupedBackground(), MochiDefaults.groupedContainer(),
-        colors.primary.copy(alpha = 0.14f), colors.primary)
+    val toast = rememberMochiToastState()
+    val lightbox = rememberMochiLightboxState()
+    val community = (LocalContext.current.applicationContext as RhymesApplication).communityAliases
+    LaunchedEffect(community) { community.sync() }
+    val communityAliases = community.aliases[game].orEmpty()
+    val detail = DetailColors(MochiDefaults.groupedBackground(), MochiDefaults.groupedContainer(),
+        colors.secondaryContainer, colors.primary)
     val versions = LocalCatalogs.current[game]?.versions
     val mainVersion = remember(visible, versions, song) {
         if (game == Game.MAIMAI) versions?.chartVersion(visible, song?.version) else song?.version
     }
     val version = if (game == Game.MAIMAI && mainVersion != null) versions?.formatVersionName(mainVersion) else row.badge
-    val typeVersion = mainVersion?.let { versions?.badge(game, it) }
     val list = rememberLazyListState()
     val titleBottom = with(LocalDensity.current) { 280.dp.roundToPx() }
     val collapsed by remember(list, titleBottom) {
@@ -127,11 +153,18 @@ internal fun SongDetailPage(
         },
         contentSpacing = 10.dp,
     ) {
-        item { SongHeader(row, game, detail, version, model) { average = it } }
+        item {
+            SongHeader(
+                row, game, detail, version, model,
+                communityAliases = communityAliases[song?.id].orEmpty(),
+                lightbox = lightbox,
+                showMessage = { toast.show(it) },
+            ) { onJacketColor(it) }
+        }
         if (song != null) item { SongRegions(song, game, detail) }
-        item { SongSearch(row.title, game, detail) }
-        if (types.size > 1 || (game == Game.MAIMAI && types.isNotEmpty())) item {
-            ChartTypes(types, type, typeVersion, game, detail) { selected = it }
+        item { SongSearch(row.title, game, detail) { toast.show(it) } }
+        if (types.size > 1) item {
+            ChartTypes(types, type) { selected = it }
         }
         if (visible.isEmpty()) item { Text("暂无谱面") }
         visible.forEachIndexed { index, chart ->
@@ -205,39 +238,45 @@ internal fun SongDetailPage(
             }
         }
     }
+    if (model != null) {
+        MochiLightbox(
+            state = lightbox,
+            targetAspectRatio = 1f,
+            colors = MochiLightboxDefaults.colors(
+                chromeContainerColor = Color.Transparent,
+                chromeContentColor = Color.Transparent,
+            ),
+        ) {
+            MochiContextMenu(
+                items = jacketMenuItems(model, row.displayTitle) { toast.show(it) },
+                shape = MochiTheme.shapes.extraLarge,
+                cornerRadius = 28.dp,
+            ) {
+                AsyncImage(
+                    model = model,
+                    contentDescription = row.displayTitle,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+    MochiToastHost(toast)
 }
 
 @Composable
 private fun ChartTypes(
-    types: List<String>, selected: String?, version: String?, game: Game, colors: DetailColors, select: (String) -> Unit,
+    types: List<String>, selected: String?, select: (String) -> Unit,
 ) {
-    val theme = MochiTheme.colorScheme
-    val mai = game == Game.MAIMAI
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        types.forEach { type ->
-            val active = type == selected
-            val color = when (type.typeLabel()) {
-                "STD" -> if (!mai) chartColor(game, "MAS", theme.isDark)
-                    else if (theme.isDark) Color(0xFF64B5F6) else Color(0xFF1976D2)
-                "DX" -> if (theme.isDark) Color(0xFFFFB74D) else Color(0xFFE87500)
-                "UTAGE" -> chartColor(game, "宴", theme.isDark)
-                else -> Color.Transparent
-            }
-            val title = if (mai && active && types.size > 1 && version != null) "${type.typeLabel()} / $version"
-                else type.typeLabel()
-            val width = if (mai) Modifier.weight(1f) else Modifier
-            Row(width.heightIn(min = 40.dp).clip(MochiRoundedRectangle(12.dp))
-                .background(if (active) colors.selected else colors.surface)
-                .clickable(enabled = types.size > 1) { select(type) }.padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = if (types.size == 1) Arrangement.Start else Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.size(9.dp).background(color, CircleShape))
-                Spacer(Modifier.width(7.dp))
-                Text(title, style = MochiTheme.textStyles.footnote.copy(fontSize = 14.sp),
-                    color = if (!active) theme.onSurface else if (mai) color else colors.accent, maxLines = 1)
-            }
-        }
+    val labels = remember(types) {
+        types.map { it.typeLabel() }.toImmutableList()
     }
+    MochiSegmentedControl(
+        selectedIndex = types.indexOf(selected).coerceAtLeast(0),
+        onSelect = { index -> types.getOrNull(index)?.let(select) },
+        items = labels,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -268,10 +307,19 @@ private fun ChartDetails(
         else -> chart.levelLabel ?: "—"
     }
     val textBrush = if (level == "WE") Brush.horizontalGradient(worldsEnd) else brush
-    val style = styles.navTitle.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold, brush = textBrush)
-    DetailCard(colors, accent) {
-        Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = collect, onClick = { expanded = !expanded }), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.width(5.dp).height(50.dp).offset(x = (-16).dp).background(brush, CircleShape))
+    val style = styles.titleMedium.copy(fontWeight = FontWeight.Bold, brush = textBrush)
+    DetailCard(colors) {
+        Row(
+            Modifier.fillMaxWidth().combinedClickable(
+                interactionSource = null,
+                indication = null,
+                onLongClick = collect,
+                onClick = { expanded = !expanded },
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.width(4.dp).height(44.dp).background(brush, CircleShape))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 chart.designer?.takeIf { it.isNotBlank() && level != "宴" }?.let {
@@ -289,14 +337,14 @@ private fun ChartDetails(
             Spacer(Modifier.width(6.dp))
             Chevron(expanded, theme.onSurfaceVariant.copy(alpha = 0.58f))
         }
-        AnimatedVisibility(expanded) {
+        MochiBlurVisibility(visible = expanded) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!chart.playable) Text("当前服务器不可玩", color = colors.accent, style = styles.footnote)
                 if (game == Game.MAIMAI) chart.version?.takeIf { it.isNotBlank() && it != mainVersion }?.let {
                     Text("追加版本  ${versions.badge(game, it)}", style = styles.subhead, color = colors.accent)
                 }
                 BestChartScore(best, chart, constant, game, colors)
-                chart.fit?.let { ChartFitStats(it, colors) }
+                chart.fit?.let { ChartFitStats(it) }
                 val changes = remember(chart, versions) { chart.changes(versions) }
                 if (changes.isNotEmpty()) ChartSection("定数变化历史", colors) {
                     changes.forEach { change ->
@@ -315,8 +363,8 @@ private fun ChartDetails(
                 ScoreHistory(scores, game, colors, maxDx, delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (constant != null || level in listOf("WE", "宴"))
-                        ChartAction("记录成绩", "square-pen", colors) { record(constant ?: 0.0) }
-                    if (collect != null) ChartAction("加入收藏夹", "folder", colors, collect)
+                        ChartAction("记录成绩", "square-pen") { record(constant ?: 0.0) }
+                    if (collect != null) ChartAction("加入收藏夹", "folder", collect)
                 }
             }
         }
@@ -324,19 +372,16 @@ private fun ChartDetails(
 }
 
 @Composable
-private fun RowScope.ChartAction(label: String, icon: String, colors: DetailColors, action: () -> Unit) {
-    Row(Modifier.weight(1f).height(42.dp).clip(MochiRoundedRectangle(12.dp))
-        .background(colors.selected).clickable(onClick = action),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically) {
-        Symbol(icon, colors.accent, 17)
-        Text(label, color = colors.accent, style = MochiTheme.textStyles.subhead)
+private fun RowScope.ChartAction(label: String, icon: String, action: () -> Unit) {
+    MochiButton(onClick = action, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) {
+        Symbol(icon, MochiTheme.colorScheme.primary, 17)
+        Text(label, style = MochiTheme.textStyles.subhead)
     }
 }
 
 @Composable
 internal fun Chevron(expanded: Boolean, color: Color) {
-    val rotation by animateFloatAsState(if (expanded) 90f else 0f, tween(180), label = "谱面展开")
+    val rotation by animateFloatAsState(if (expanded) 90f else 0f, MochiMotionTokens.Settle, label = "谱面展开")
     Box(Modifier.rotate(rotation)) { Symbol("chevron-right", color, 18, if (expanded) "收起" else "展开") }
 }
 

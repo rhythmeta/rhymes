@@ -7,7 +7,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -39,6 +42,7 @@ internal fun CatalogSong.asRow(profile: Profile, catalog: InstalledCatalog, late
 internal fun SongsPage(
     profile: Profile?, history: List<Play>, record: () -> Unit, staticData: () -> Unit,
     showSong: (String) -> Unit, favorites: Set<String>, profiles: () -> Unit,
+    restoreIme: Boolean = false, onRestoreImeHandled: () -> Unit = {},
 ) {
     val catalog = LocalCatalogs.current[profile?.game]
     val tracks = remember(catalog, profile) {
@@ -55,7 +59,20 @@ internal fun SongsPage(
         history.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
     }
     var query by rememberSaveable { mutableStateOf("") }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(restoreIme) {
+        if (!restoreIme) return@LaunchedEffect
+        withFrameNanos { }
+        searchFocus.requestFocus()
+        withFrameNanos { }
+        keyboard?.show()
+        onRestoreImeHandled()
+    }
     val app = LocalContext.current.applicationContext as RhymesApplication
+    val communityStore = app.communityAliases
+    LaunchedEffect(communityStore) { communityStore.sync() }
+    val communityAliases = communityStore.aliases[profile?.game].orEmpty()
     val preferences = profile?.let { app.songPreferences.getValue(it.game) }
     val filter = preferences?.filter
     val sheet = rememberMochiSheetState()
@@ -63,10 +80,16 @@ internal fun SongsPage(
     val sort = preferences?.sort ?: SongSort.TIME
     val ascending = preferences?.ascending ?: false
     var sorting by remember { mutableStateOf(false) }
-    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game) {
-        val term = query.trim()
+    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game, communityAliases, catalog) {
+        val search = CatalogSearch.prepare(query)
         val filtered = songs.filter { row ->
-            val matchesText = row.title.contains(term, true) || row.subtitle.contains(term, true)
+            val matchesText = if (row.song != null) {
+                val song = row.song
+                val aliases = catalog?.aliases?.get(song.id).orEmpty() + communityAliases[song.id].orEmpty()
+                CatalogSearch.matches(song, aliases, search)
+            } else {
+                CatalogSearch.matchesFields(listOf(row.title, row.subtitle), search)
+            }
             matchesText && when {
                 filter == null -> true
                 row.song != null -> filter.matches(row.song, favorites)
@@ -102,7 +125,11 @@ internal fun SongsPage(
             Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = "筛选")
         }
     }, searchBar = {
-        MochiSearchBar(query, { query = it }, placeholder = "搜索歌曲或艺术家", cancelText = "取消")
+        MochiSearchBar(
+            query, { query = it },
+            modifier = Modifier.focusRequester(searchFocus),
+            placeholder = "搜索歌曲、艺术家、别名…", cancelText = "取消",
+        )
     }) {
         if (profile == null) {
             item {
