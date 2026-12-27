@@ -14,6 +14,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,7 +33,7 @@ private val maiDark = listOf(0xFF2A974E, 0xFFC8802D, 0xFFC54153, 0xFF813DB4, 0xF
 private val chuni = listOf(0xFF65B94A, 0xFFE6BD31, 0xFFE34A47, 0xFF9A50C9, 0xFF5D5D66, 0xFFE32655, 0xFF4AA8C2)
 internal val worldsEnd = listOf(0, 1, 2, 3, 4, 6).map { Color(chuni[it]) }
 
-private fun SongRow.progressCharts(game: Game): List<CatalogChart> {
+internal fun SongRow.progressCharts(game: Game): List<CatalogChart> {
     val charts = song?.charts ?: return listOfNotNull(play?.let { CatalogChart(it.chartType, it.difficulty, it.constant) })
     val standard = charts.filter { it.type.lowercase() in listOf("std", "standard") }
     val preferred = when (game) {
@@ -94,13 +96,7 @@ internal fun SongCard(
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.badge?.let { VersionBadge(it, requireNotNull(row.song), game, dark) }
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    charts.forEach { chart ->
-                        val key = row.play?.chart ?: Triple("id:${row.song?.id}", chart.level(), chart.scoreType(game))
-                        val color = chartColor(game, chart.level(), dark)
-                        ScoreDot(chartBrush(chart.level(), color, true), scores[key])
-                    }
-                }
+                SongScoreDots(row, game, charts, scores, dark)
             }
         }
     }
@@ -143,21 +139,43 @@ private fun VersionBadge(text: String, song: CatalogSong, game: Game, dark: Bool
 }
 
 @Composable
-private fun ScoreDot(brush: Brush, score: ResultValue?) {
+internal fun SongScoreDots(
+    row: SongRow, game: Game, charts: List<CatalogChart>,
+    scores: Map<Triple<String, String, String>, ResultValue>, dark: Boolean,
+    compact: Boolean = false, onCover: Boolean = false,
+) {
+    val dots = remember(row, game, charts, scores, dark) {
+        charts.map { chart ->
+            val level = chart.level()
+            val key = row.play?.chart ?: Triple("id:${row.song?.id}", level, chart.scoreType(game))
+            chartBrush(level, chartColor(game, level, dark), true) to scores[key]
+        }
+    }
+    if (dots.isEmpty()) return
+    val diameter = if (compact) 7.dp else 8.dp
+    val gap = if (compact) 2.dp else 3.dp
+    Canvas(Modifier.size((diameter + gap) * dots.size - gap, diameter)) {
+        val step = (diameter + gap).toPx()
+        dots.forEachIndexed { index, (brush, score) ->
+            val x = index * step
+            inset(x, 0f, size.width - x - size.height, 0f) { drawScoreDot(brush, score, onCover) }
+        }
+    }
+}
+
+private fun DrawScope.drawScoreDot(brush: Brush, score: ResultValue?, onCover: Boolean) {
     val progress = when (score) {
         is ResultValue.Mai -> (score.achievement - 100).toFloat()
         is ResultValue.Chuni -> (score.score - 1_000_000) / 10_000f
         null -> -3f
     }
     val ring = (1f + progress / if (score is ResultValue.Chuni) 2.5f else 3f).coerceIn(0f, 1f)
-    Canvas(Modifier.size(8.dp)) {
-        val stroke = 1.2.dp.toPx()
-        val diameter = size.minDimension - stroke
-        drawCircle(brush, diameter / 2, alpha = 0.3f, style = Stroke(stroke))
-        if (ring > 0f) drawArc(brush, -90f, 360f * ring, false, Offset(stroke / 2, stroke / 2),
-            Size(diameter, diameter), style = Stroke(stroke))
-        if (progress > 0f) drawArc(brush, -90f, 360f * progress.coerceAtMost(1f), true)
-    }
+    val stroke = if (onCover) 1.4.dp.toPx() else 1.2.dp.toPx()
+    val diameter = size.minDimension - stroke
+    drawCircle(brush, diameter / 2, alpha = if (onCover) 0.5f else 0.3f, style = Stroke(stroke))
+    if (ring > 0f) drawArc(brush, -90f, 360f * ring, false, Offset(stroke / 2, stroke / 2),
+        Size(diameter, diameter), style = Stroke(stroke))
+    if (progress > 0f) drawArc(brush, -90f, 360f * progress.coerceAtMost(1f), true)
 }
 
 internal val SongRow.displayTitle: String

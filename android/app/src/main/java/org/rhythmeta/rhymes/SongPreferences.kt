@@ -2,6 +2,7 @@ package org.rhythmeta.rhymes
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -17,6 +18,8 @@ internal class SongPreferences(context: Context, val game: Game) {
     var ascending by mutableStateOf(store.getBoolean("ascending", false))
         private set
     var grid by mutableStateOf(store.getBoolean("grid", false))
+        private set
+    var gridColumns by mutableIntStateOf(if (store.getInt("gridColumns", 5) == 3) 3 else 5)
         private set
     var filter by mutableStateOf(CatalogFilters.restore(game, store.getString("filters", null)))
         private set
@@ -36,6 +39,13 @@ internal class SongPreferences(context: Context, val game: Game) {
     fun reverseOrder() {
         ascending = !ascending
         store.edit().putBoolean("ascending", ascending).apply()
+    }
+
+    fun selectGridColumns(columns: Int) {
+        require(columns == 3 || columns == 5)
+        if (gridColumns == columns) return
+        gridColumns = columns
+        store.edit().putInt("gridColumns", columns).apply()
     }
 
     fun toggleGrid() {

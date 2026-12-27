@@ -2,6 +2,7 @@ package org.rhythmeta.rhymes
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -244,6 +245,19 @@ private fun RegionFlag(flag: String, name: String, playable: Boolean, accent: Co
     }
 }
 
+private fun Context.openSongSearch(youtube: Boolean, query: String): Boolean {
+    fun open(url: String, packageName: String? = null) = runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(packageName))
+    }.isSuccess
+
+    if (youtube) return open("https://www.youtube.com/results?search_query=$query")
+    val search = "bilibili://search?keyword=$query"
+    return open(search, "tv.danmaku.bili") ||
+        open(search, "tv.danmaku.bilibilihd") ||
+        open(search) ||
+        open("https://search.bilibili.com/all?keyword=$query")
+}
+
 @Composable
 internal fun SongSearch(title: String, game: Game, colors: DetailColors, showMessage: (String) -> Unit) {
     val context = LocalContext.current
@@ -256,11 +270,9 @@ internal fun SongSearch(title: String, game: Game, colors: DetailColors, showMes
                 val fg = if (youtube) {
                     if (dark) Color(0xFFFFA0A9) else Color(0xFFC92D3B)
                 } else if (dark) Color(0xFF8BDCF7) else Color(0xFF007EAA)
-                val base = if (youtube) "https://www.youtube.com/results?search_query=" else "https://search.bilibili.com/all?keyword="
                 MochiButton(
                     onClick = {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(base + query))) }
-                            .onFailure { showMessage("无法打开搜索") }
+                        if (!context.openSongSearch(youtube, query)) showMessage("无法打开搜索")
                     },
                     modifier = Modifier.weight(1f),
                     style = MochiButtonStyle.Tonal,

@@ -11,16 +11,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
-import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.MochiDefaults
 
 private fun List<SongRow>.byRelease(game: Game?, ascending: Boolean): List<SongRow> {
     val (known, unknown) = partition { it.song?.versionOrder != null }
@@ -131,7 +129,16 @@ internal fun SongsPage(
         }
     }
     val colors = MochiTheme.colorScheme
-    MochiLazyLargeTitleScaffold("歌曲", contentSpacing = if (grid) 2.dp else 8.dp, actions = {
+    val listState = rememberLazyListState()
+    val zoom = remember(preferences, grid) { SongGridZoom(listState) }
+    val columns = zoom.previewColumns ?: preferences?.gridColumns ?: 5
+    // Mochi places the title and search bar in a single leading item.
+    val firstSong = if (catalog == null) 2 else 1
+    MochiLazyLargeTitleScaffold("歌曲",
+        modifier = if (grid && entries.isNotEmpty())
+            zoom.gestures(firstSong, entries.size, preferences) else Modifier,
+        listState = listState,
+        contentSpacing = if (grid) gridGap(columns) else 8.dp, actions = {
         MochiBarIconButton({ preferences?.toggleGrid() }, enabled = preferences != null) { Symbol(if (grid) "list" else "grid-2x2", label = "切换布局") }
         MochiBarIconDropdown(
             expanded = sorting,
@@ -181,17 +188,12 @@ internal fun SongsPage(
                     }) { Text(if (songs.isEmpty()) "静态数据" else "清除筛选") }
                 })
         }
-        if (grid) items(entries.chunked(5)) { group ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                group.forEach { row ->
-                    MochiSurface(Modifier.weight(1f).aspectRatio(1f)
-                        .mochiNavSource(row.source, 0.dp, MochiDefaults.groupedContainer()), shape = RectangleShape,
-                        color = MochiDefaults.groupedContainer(), onClick = { showSong(row.source) }) {
-                        Jacket(row, Modifier.fillMaxSize())
-                    }
-                }
-                repeat(5 - group.size) { Spacer(Modifier.weight(1f)) }
-            }
+        if (grid) items(
+            count = (entries.size + columns - 1) / columns,
+            contentType = { "covers" },
+        ) { index ->
+            SongGridRow(entries, index * columns, columns, profile.game, bestScores,
+                zoom, showSong)
         } else items(entries) { row ->
             SongCard(row, profile.game, bestScores) { showSong(row.source) }
         }
