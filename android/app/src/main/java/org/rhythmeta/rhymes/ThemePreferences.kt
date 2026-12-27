@@ -1,0 +1,78 @@
+package org.rhythmeta.rhymes
+
+import android.content.Context
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import kotlin.math.roundToInt
+import ui.feice.mochi.theme.ColorSchemeMode
+import ui.feice.mochi.theme.DefaultKeyColor
+import ui.feice.mochi.theme.MochiTopBarStyle
+import ui.feice.mochi.theme.PaletteStyle
+
+internal enum class ColorPreset(val label: String) { CUSTOM("自定义"), IOS("iOS"), NOTHING("Nothing") }
+
+internal data class ThemeSettings(
+    val fonts: AppFonts = AppFonts(WesternFont.Default, CjkFont.Default),
+    val preset: ColorPreset = ColorPreset.CUSTOM,
+    val mode: ColorSchemeMode = ColorSchemeMode.System,
+    val accentColor: Color = DefaultKeyColor,
+    val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
+    val predictiveBack: Boolean = true,
+    val pageScale: Float = 1f,
+    val glass: Boolean = true,
+    val topBarStyle: MochiTopBarStyle = MochiTopBarStyle.Frosted,
+)
+
+internal class ThemePreferences(context: Context) {
+    private val preferences = context.getSharedPreferences("theme_preferences", Context.MODE_PRIVATE)
+
+    fun load(): ThemeSettings = ThemeSettings(
+        fonts = AppFonts(
+            WesternFont.entries.firstOrNull { it.name == preferences.getString(KEY_WESTERN, null) } ?: WesternFont.Default,
+            CjkFont.entries.firstOrNull { it.name == preferences.getString(KEY_CJK, null) } ?: CjkFont.Default,
+        ),
+        preset = ColorPreset.entries.firstOrNull { it.name == preferences.getString(KEY_PRESET, null) }
+            ?: ColorPreset.CUSTOM,
+        mode = runCatching {
+            ColorSchemeMode.valueOf(preferences.getString(KEY_MODE, null) ?: ColorSchemeMode.System.name)
+        }.getOrDefault(ColorSchemeMode.System),
+        accentColor = Color(preferences.getInt(KEY_ACCENT, DefaultKeyColor.toArgb())),
+        paletteStyle = runCatching {
+            PaletteStyle.valueOf(preferences.getString(KEY_STYLE, null) ?: PaletteStyle.TonalSpot.name)
+        }.getOrDefault(PaletteStyle.TonalSpot),
+        predictiveBack = preferences.getBoolean(KEY_PREDICTIVE_BACK, true),
+        pageScale = preferences.getInt(KEY_PAGE_SCALE, 100).div(100f).coerceIn(0.8f, 1.1f),
+        glass = preferences.getBoolean(KEY_GLASS, true),
+        topBarStyle = MochiTopBarStyle.entries.firstOrNull {
+            it.name == preferences.getString(KEY_TOP_BAR, null)
+        } ?: MochiTopBarStyle.Frosted,
+    )
+
+    fun save(settings: ThemeSettings) {
+        preferences.edit()
+            .putString(KEY_WESTERN, settings.fonts.western.name)
+            .putString(KEY_CJK, settings.fonts.cjk.name)
+            .putString(KEY_PRESET, settings.preset.name)
+            .putString(KEY_MODE, settings.mode.name)
+            .putInt(KEY_ACCENT, settings.accentColor.toArgb())
+            .putString(KEY_STYLE, settings.paletteStyle.name)
+            .putBoolean(KEY_PREDICTIVE_BACK, settings.predictiveBack)
+            .putInt(KEY_PAGE_SCALE, (settings.pageScale.coerceIn(0.8f, 1.1f) * 100f).roundToInt())
+            .putBoolean(KEY_GLASS, settings.glass)
+            .putString(KEY_TOP_BAR, settings.topBarStyle.name)
+            .apply()
+    }
+
+    private companion object {
+        const val KEY_WESTERN = "western_font"
+        const val KEY_CJK = "cjk_font"
+        const val KEY_PRESET = "preset"
+        const val KEY_MODE = "mode"
+        const val KEY_ACCENT = "accent"
+        const val KEY_STYLE = "style"
+        const val KEY_PREDICTIVE_BACK = "predictive_back"
+        const val KEY_PAGE_SCALE = "page_scale"
+        const val KEY_GLASS = "glass"
+        const val KEY_TOP_BAR = "top_bar"
+    }
+}

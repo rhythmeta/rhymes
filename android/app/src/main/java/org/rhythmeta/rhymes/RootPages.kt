@@ -15,7 +15,7 @@ import ui.feice.mochi.theme.MochiTheme
 private fun tab(label: String, name: String) = MochiTabItem(
     label,
     selectedIcon = { MochiIonicon(name, style = MochiIconStyle.Filled, size = 22.dp, tint = it) },
-) { MochiIonicon(name, size = 22.dp, tint = it) }
+) { MochiIonicon(name, style = MochiIconStyle.Outline, size = 22.dp, tint = it) }
 
 private val destinations = persistentListOf(
     tab("主页", "home"), tab("扫描", "scan"), tab("歌曲", "musical-notes"), tab("设置", "settings")
@@ -31,11 +31,11 @@ internal fun RootPages(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: (String?) -> Unit,
-    scores: (Boolean) -> Unit,
-    record: () -> Unit,
+    openBest: () -> Unit,
     staticData: () -> Unit,
     showSong: (String) -> Unit,
     account: () -> Unit,
+    theme: () -> Unit,
     favorites: Set<String>,
     preview: (Uri) -> Unit,
     active: Boolean,
@@ -50,18 +50,18 @@ internal fun RootPages(
     ) { index ->
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
-                { profiles(Page.PROFILES.name) }, scores) { title ->
+                { profiles(Page.PROFILES.name) }, openBest) { title ->
                 if (title == "随机歌曲" && history.isNotEmpty()) {
                     notice = title to history.distinctBy { it.title }.random().title
                 } else pending(title)
             }
             1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview)
             2 -> key(profile?.id) {
-                SongsPage(profile, history, record, staticData, showSong, favorites,
+                SongsPage(profile, history, staticData, showSong, favorites,
                     profiles = { profiles(null) },
                     restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
             }
-            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, ::pending)
+            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, ::pending)
         }
     }
     MochiDialog(visible = notice != null, onDismissRequest = { notice = null },

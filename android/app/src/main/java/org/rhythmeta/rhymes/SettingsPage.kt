@@ -20,7 +20,7 @@ private fun Setting(
 }
 
 @Composable
-internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, pending: (String) -> Unit) {
+internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, pending: (String) -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
@@ -57,7 +57,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
             }
         }
         MochiListSection(header = if (mai) "外观" else "主题") {
-            link("palette", "主题", "选择跟随系统、浅色或深色外观")
+            Setting("palette", "主题", "配色、液态玻璃、顶栏样式与界面缩放", action = theme)
             Setting("scan", if (mai) "显示扫描识别框" else "显示识别框", "在扫描结果中显示文字识别区域",
                 toggle = boxes) {
                 boxes = !boxes

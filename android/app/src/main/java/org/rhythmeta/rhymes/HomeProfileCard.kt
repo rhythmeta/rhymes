@@ -306,7 +306,7 @@ internal fun HomeProfileCardContent(
 }
 
 @Composable
-private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = Modifier) {
+internal fun ratingBrush(game: Game, rating: Double): Brush {
     val colors = MochiTheme.colorScheme
     val gradient = if (game == Game.MAIMAI) {
         RatingBadgeColors.maimai(rating.toInt(), dimOnLightSurface = !colors.isDark)
@@ -314,14 +314,20 @@ private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = 
         RatingBadgeColors.chunithm(rating, darkTheme = colors.isDark)
     }
     val palette = gradient.colors.map { Color(it) }
-    val brush = if (gradient.vertical) {
+    return if (gradient.vertical) {
         Brush.verticalGradient(palette)
     } else {
         Brush.linearGradient(palette, start = Offset.Zero, end = Offset.Infinite)
     }
+}
+
+@Composable
+private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = Modifier) {
+    val colors = MochiTheme.colorScheme
+    val brush = ratingBrush(game, rating)
     val style = MochiTheme.textStyles.footnote.copy(
-        fontSize = 12.sp,
-        lineHeight = 14.sp,
+        fontSize = 11.sp,
+        lineHeight = 13.sp,
         fontWeight = FontWeight.SemiBold,
         textMotion = TextMotion.Animated,
     )
@@ -336,11 +342,11 @@ private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = 
     }
     Box(
         modifier = modifier
-            .height(MochiBadgeDefaults.Height)
-            .widthIn(min = MochiBadgeDefaults.Height)
+            .height(17.dp)
+            .widthIn(min = 17.dp)
             .background(if (colors.isDark) Color(0xFF121212) else Color(0xFFF2F2F2), MochiCapsule)
             .border(1.dp, if (colors.isDark) Color(0x52FFFFFF) else Color(0x38000000), MochiCapsule)
-            .padding(horizontal = 5.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(

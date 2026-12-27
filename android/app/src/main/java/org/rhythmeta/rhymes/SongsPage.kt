@@ -40,7 +40,7 @@ internal fun CatalogSong.asRow(profile: Profile, catalog: InstalledCatalog, late
 
 @Composable
 internal fun SongsPage(
-    profile: Profile?, history: List<Play>, record: () -> Unit, staticData: () -> Unit,
+    profile: Profile?, history: List<Play>, staticData: () -> Unit,
     showSong: (String) -> Unit, favorites: Set<String>, profiles: () -> Unit,
     restoreIme: Boolean = false, onRestoreImeHandled: () -> Unit = {},
 ) {
@@ -161,11 +161,11 @@ internal fun SongsPage(
         if (entries.isEmpty()) item {
             MochiEmptyState(if (songs.isEmpty()) "暂无歌曲" else "没有匹配的歌曲",
                 Modifier.fillMaxWidth().padding(top = 52.dp),
-                message = if (songs.isEmpty()) "录入成绩后，歌曲会显示在这里。" else "试试其他曲名或筛选条件。",
+                message = if (songs.isEmpty()) "请在静态数据中下载曲库。" else "试试其他曲名或筛选条件。",
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
-                        if (songs.isEmpty()) record() else { query = ""; preferences?.clearFilters() }
-                    }) { Text(if (songs.isEmpty()) "录入成绩" else "清除筛选") }
+                        if (songs.isEmpty()) staticData() else { query = ""; preferences?.clearFilters() }
+                    }) { Text(if (songs.isEmpty()) "静态数据" else "清除筛选") }
                 })
         }
         if (grid) items(entries.chunked(5)) { group ->

@@ -7,6 +7,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,9 +27,21 @@ internal fun ResultValue.display() = when (this) {
 
 @Composable
 internal fun ScoreBadge(text: String, tint: Color) {
-    Text(text, style = MochiTheme.textStyles.footnote.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold),
-        color = tint, maxLines = 1, modifier = Modifier.background(tint.copy(alpha = 0.14f), MochiRoundedRectangle(5.dp))
-            .padding(horizontal = 4.dp, vertical = 2.dp))
+    val style = MochiTheme.textStyles.footnote.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
+    Text(
+        text, style = style, color = tint, maxLines = 1,
+        modifier = Modifier.background(tint.copy(alpha = 0.14f), MochiRoundedRectangle(5.dp))
+            .padding(horizontal = 4.dp)
+            .layout { measurable, constraints ->
+                val label = measurable.measure(constraints)
+                val height = (style.lineHeight.toDp() + 4.dp).roundToPx()
+                // 字体回退（如 ★）会改变行内基线，统一按徽标中心定位。
+                val baseline = height / 2 + 4.sp.roundToPx()
+                layout(label.width, height) {
+                    label.placeRelative(0, baseline - label[FirstBaseline])
+                }
+            },
+    )
 }
 
 @Composable

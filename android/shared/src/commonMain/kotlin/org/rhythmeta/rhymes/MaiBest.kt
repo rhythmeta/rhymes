@@ -13,6 +13,7 @@ internal fun Library.maimaiBest(
     profile: Profile,
     catalog: InstalledCatalog,
     automaticVersion: String,
+    settings: BestSettings = BestSettings.defaults(Game.MAIMAI),
 ): Best {
     val versions = catalog.versions.options(Game.MAIMAI).asReversed()
     if (versions.isEmpty()) return Best(emptyList(), emptyList(), 0.0)
@@ -76,7 +77,7 @@ internal fun Library.maimaiBest(
                     ) == false
             }
 
-        val level = chart.constant?.takeIf { it > 0.0 } ?: continue
+        val level = settings.level(chart, latest)?.takeIf { it in 1.0..20.0 } ?: continue
         val summary = rows.chartSummary() ?: continue
         val achievement = (summary.result as? ResultValue.Mai)?.achievement ?: continue
         val combo = strongestMaiCombo(rows)
@@ -99,6 +100,7 @@ internal fun Library.maimaiBest(
             combo = combo ?: summary.combo,
             chartKey = key,
         )
+        if (!settings.accepts(adjusted, song.category, maxDx)) continue
         RatedMai(adjusted, rating, achievement, dxRatio).also {
             if (bucketNew) recent += it else old += it
         }
@@ -107,8 +109,8 @@ internal fun Library.maimaiBest(
     val order = compareByDescending<RatedMai> { it.rating }
         .thenByDescending { it.achievement }
         .thenByDescending { it.dxRatio }
-    val selectedOld = old.sortedWith(order).take(profile.game.oldSlots)
-    val selectedRecent = recent.sortedWith(order).take(profile.game.newSlots)
+    val selectedOld = old.sortedWith(order).take(settings.old)
+    val selectedRecent = recent.sortedWith(order).take(settings.recent)
     val total = (selectedOld + selectedRecent).sumOf { it.rating }.toDouble()
     return Best(selectedOld.map { it.play }, selectedRecent.map { it.play }, total)
 }

@@ -56,7 +56,7 @@ private val difficultyNames = mapOf(
 @Composable
 internal fun SongDetailPage(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
 ) {
     val baseColors = MochiTheme.colorScheme
     var jacketAverage by remember { mutableStateOf<Int?>(null) }
@@ -72,14 +72,14 @@ internal fun SongDetailPage(
     }
     val animated = animateMochiColorScheme(scheme)
     MochiTheme(colors = animated, systemBarAppearance = false) {
-        SongDetailContent(row, profile, history, library, favorites, save, back) { jacketAverage = it }
+        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart) { jacketAverage = it }
     }
 }
 
 @Composable
 private fun SongDetailContent(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, onJacketColor: (Int) -> Unit,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?, onJacketColor: (Int) -> Unit,
 ) {
     val song = row.song
     val game = profile.game
@@ -92,7 +92,10 @@ private fun SongDetailContent(
             when (it.lowercase()) { "dx" -> 0; "std", "standard" -> 1; else -> 2 }
         }
     }
-    var selected by rememberSaveable { mutableStateOf(types.firstOrNull()) }
+    var selected by rememberSaveable {
+        val initial = charts.firstOrNull { game == Game.MAIMAI && it.scoreType(game) == preferredChart }
+        mutableStateOf(initial?.type ?: types.firstOrNull())
+    }
     val type = selected?.takeIf { it in types } ?: types.firstOrNull()
     val visible = remember(charts, type) {
         charts.filter { it.type == type }.sortedWith(compareByDescending<CatalogChart> {
@@ -144,9 +147,13 @@ private fun SongDetailContent(
                         }
                     }
                 }) {
-                    if (liked) MochiIonicon("heart", style = MochiIconStyle.Filled, size = 22.dp,
-                        tint = Color(0xFFE23D67), contentDescription = "取消喜爱")
-                    else Symbol("heart", detail.accent, label = "设为喜爱")
+                    MochiIonicon(
+                        "heart",
+                        style = if (liked) MochiIconStyle.Filled else MochiIconStyle.Outline,
+                        size = 22.dp,
+                        tint = if (liked) Color(0xFFE23D67) else detail.accent,
+                        contentDescription = if (liked) "取消喜爱" else "设为喜爱",
+                    )
                 }
             }
         },

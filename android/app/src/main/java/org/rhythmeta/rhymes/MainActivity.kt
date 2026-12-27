@@ -4,6 +4,16 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
+import ui.feice.mochi.effect.content.MochiThemeRevealHost
+import ui.feice.mochi.effect.content.MochiThemeRevealState
+import ui.feice.mochi.effect.content.rememberMochiThemeRevealState
+import ui.feice.mochi.effect.content.revealIfShadeChanges
+import ui.feice.mochi.icons.LocalMochiIconStyle
+import ui.feice.mochi.icons.MochiIconStyle
+import ui.feice.mochi.ios.iosColorScheme
+import ui.feice.mochi.ios.iosControlPalette
+import ui.feice.mochi.nothing.nothingColorScheme
 import android.os.Build
 import androidx.activity.result.contract.ActivityResultContracts
 import android.net.Uri
@@ -19,6 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -116,7 +130,11 @@ class MainActivity : ComponentActivity() {
                     chuni?.let { put(Game.CHUNITHM, it) }
                 }
             }
-            MochiTheme(materials = mochiGlassMaterials()) {
+            val preferences = remember { ThemePreferences(this@MainActivity) }
+            var theme by remember { mutableStateOf(preferences.load()) }
+            val reveal = rememberMochiThemeRevealState()
+            val systemDark = isSystemInDarkTheme()
+            RhymesTheme(theme, reveal) {
                 var failed by remember { mutableStateOf(false) }
                 val data by remember {
                     store.data.map { prefs ->
@@ -130,7 +148,13 @@ class MainActivity : ComponentActivity() {
                     if (failed) Text("无法读取本地档案，原始数据已保留。")
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
-                        Rhymes(library) { update ->
+                        Rhymes(library, theme, onThemeChange = { transform ->
+                            val next = transform(theme)
+                            reveal.revealIfShadeChanges(theme.mode.isDark(systemDark), next.mode.isDark(systemDark)) {
+                                theme = next
+                                preferences.save(next)
+                            }
+                        }) { update ->
                             withContext(Dispatchers.Default) {
                                 store.edit { prefs ->
                                     val next = update(readLibrary(prefs[libraryKey]))
@@ -147,14 +171,58 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun RhymesTheme(settings: ThemeSettings, reveal: MochiThemeRevealState, content: @Composable () -> Unit) {
+    val controller = remember(settings.mode, settings.accentColor, settings.paletteStyle) {
+        ThemeController(
+            colorSchemeMode = settings.mode,
+            keyColor = settings.accentColor,
+            paletteStyle = settings.paletteStyle,
+        )
+    }
+    val dark = settings.mode.isDark(isSystemInDarkTheme())
+    val colors = when (settings.preset) {
+        ColorPreset.CUSTOM -> controller.currentColorScheme()
+        ColorPreset.IOS -> iosColorScheme(dark)
+        ColorPreset.NOTHING -> nothingColorScheme(dark)
+    }
+    val materials = remember(settings.glass, settings.topBarStyle) {
+        val edge = MochiScrollEdge.of(settings.topBarStyle)
+        if (settings.glass) mochiGlassMaterials(scrollEdge = edge) else MochiMaterials(scrollEdge = edge)
+    }
+    val app = LocalContext.current.applicationContext
+    val repository = remember(app) { AppFontRepository(app) }
+    val locale = LocalConfiguration.current.locales[0]
+    val styles by produceState(defaultTextStyles(), settings.fonts, locale, repository.cacheRevision) {
+        val family = repository.resolve(settings.fonts, locale)
+        value = if (family == null) defaultTextStyles() else defaultTextStyles().withFontFamily(family)
+    }
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalMochiIconStyle provides MochiIconStyle.Filled,
+        LocalMochiControlPalette provides (if (settings.preset == ColorPreset.IOS) iosControlPalette(dark) else null),
+        LocalAppFontRepository provides repository,
+        LocalDensity provides Density(density.density * settings.pageScale, density.fontScale),
+    ) {
+        MochiThemeRevealHost(reveal, Modifier.fillMaxSize()) {
+            MochiTheme(colors = colors, textStyles = styles, materials = materials, content = content)
+        }
+    }
+}
+
 private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, HISTORY, PROFILES, CREATE, RECORD, PHOTO, STATIC_DATA, SONG, ACCOUNT }
+internal enum class Page { HOME, BEST, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
-internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Unit) {
+internal fun Rhymes(
+    stored: Library,
+    theme: ThemeSettings,
+    onThemeChange: ((ThemeSettings) -> ThemeSettings) -> Unit,
+    save: suspend ((Library) -> Library) -> Unit,
+) {
     val tabs = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator(Page.HOME.name)
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
@@ -220,6 +288,7 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
         }
     }
     val history = remember(resolved) { resolved.plays.asReversed() }
+    var preferredChart by rememberSaveable { mutableStateOf<String?>(null) }
     var songSource by rememberSaveable { mutableStateOf<String?>(null) }
     var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
@@ -239,12 +308,14 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
 
     // Only the root owns tab back handling. MochiNavHost drives child back gestures.
     BackHandler(!nav.canPop && tabs.selectedIndex != 0) { tabs.select(0) }
-    Box(Modifier.fillMaxSize()) {
-    MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { route ->
+    val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
+    CompositionLocalProvider(LocalBestPreferences provides bestPreferences) {
+    MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) { route ->
         val page = Page.valueOf(route)
-        fun open(target: Page, from: String? = null) {
+        fun open(target: Page, from: String? = null, source: String? = from, chart: String? = null) {
             if (nav.current == route && target != page) {
-                songSource = from.takeIf { target == Page.SONG }
+                preferredChart = chart
+                songSource = source.takeIf { target == Page.SONG }
                 nav.push(target.name, from = from)
             }
         }
@@ -258,11 +329,7 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
                 activateProfile = activateSwitcherProfile,
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
-                scores = { historyTab ->
-                    val destination = if (historyTab) Page.HISTORY else Page.BEST
-                    open(if (profile == null) Page.CREATE else destination, destination.name)
-                },
-                record = { open(if (profile == null) Page.CREATE else Page.RECORD) },
+                openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
                 showSong = { source ->
                     if (nav.current != Page.SONG.name) {
@@ -271,6 +338,7 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
                         open(Page.SONG, source)
                     }
                 },
+                theme = { open(Page.THEME) },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
                 preview = { uri -> photo = uri; open(Page.PHOTO) },
                 active = nav.current == route,
@@ -283,6 +351,7 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
             Page.STATIC_DATA -> StaticDataPage(
                 (androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication).updates, ::back,
             )
+            Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
             Page.SONG -> {
                 val row = remember(songSource, catalog, profile, history) {
@@ -294,7 +363,7 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
                     } else null
                 }
                 if (profile != null && row != null) {
-                    SongDetailPage(row, profile, history, library, favorites, save, ::back)
+                    SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart)
                 } else {
                     MochiLazyLargeTitleScaffold("歌曲详情", navigationIcon = { MochiBackButton(onClick = ::back) }) {
                         item { Text("暂时无法读取歌曲，请检查曲库。") }
@@ -302,56 +371,15 @@ internal fun Rhymes(stored: Library, save: suspend ((Library) -> Library) -> Uni
                 }
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
-            Page.BEST, Page.HISTORY, Page.RECORD -> {
+            Page.BEST -> {
                 if (profile == null) {
                     LaunchedEffect(route) { back() }
                 } else key(profile.id) {
-                    ScorePage(page, profile, best, history.filterNot { it.bestOnly }, save, ::back,
-                        profiles = { open(Page.PROFILES) }, record = { open(Page.RECORD) })
+                    BestTablePage(profile, best, history, ::back,
+                        showSong = { source, from, chart -> open(Page.SONG, from, source, chart) })
                 }
             }
         }
     }
-    }
-}
-
-@Composable
-private fun ScorePage(
-    page: Page, profile: Profile, best: Best?, history: List<Play>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit,
-    profiles: () -> Unit, record: () -> Unit,
-) {
-    var tab by rememberSaveable { mutableIntStateOf(if (page == Page.HISTORY) 1 else 0) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    MochiLazyLargeTitleScaffold(
-        title = if (page == Page.RECORD) "录入成绩" else "成绩",
-        navigationIcon = { MochiBackButton(onClick = back) },
-        contentSpacing = 14.dp,
-    ) {
-        if (error) item { Text("保存失败，请重试。", color = MochiTheme.colorScheme.error) }
-        if (page == Page.RECORD) item {
-            PlayForm(profile, !busy) { play ->
-                if (!busy) {
-                    busy = true
-                    error = false
-                    scope.launch {
-                        try {
-                            save { it.record(play) }
-                            back()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            error = true
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            }
-        } else if (best == null) {
-            item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-        } else dashboard(profile, best, history, tab, { tab = it }, profiles, record)
     }
 }

@@ -45,6 +45,8 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("io.github.feice11:mochi-compose:0.8.1")
     implementation("io.github.feice11:mochi-icons:0.8.1")
+    implementation("io.github.feice11:mochi-ios:0.8.1")
+    implementation("io.github.feice11:mochi-nothing:0.8.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")

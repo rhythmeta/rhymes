@@ -24,7 +24,6 @@ private data class Tool(val id: String, val icon: String, val title: String, val
 private fun tools(mai: Boolean) = buildList {
     add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
     add(Tool("recommend", "trending-up", "吃分推荐", "定数拟合分析"))
-    add(Tool("scores", "list-music", "成绩查询", if (mai) "浏览全部成绩" else "查询歌曲成绩"))
     add(Tool("constants", if (mai) "share" else "grid-2x2", "定数表",
         if (mai) "生成并分享定数表图片" else "按定数查看全部谱面"))
     if (!mai) add(Tool("overpower", "zap", "OVER POWER", "查看全曲与新曲进度"))
@@ -57,7 +56,7 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    scores: (Boolean) -> Unit, open: (String) -> Unit,
+    openBest: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -113,9 +112,10 @@ internal fun HomePage(
             onOpenProfiles = profiles,
             saveProfile = saveProfile,
         )
+        val settings = LocalBestPreferences.current?.settings ?: BestSettings.defaults(game)
         MochiListSection(Modifier.mochiNavSource(Page.BEST.name, 24.dp, container)) {
-            MochiListRow(title = "查看 Best 50 成绩表", onClick = { scores(false) }, chevron = true,
-                subtitle = if (mai) "基于 B35 + B15 计算的 DX Rating" else "基于 B30 + N20 计算的玩家 Rating",
+            MochiListRow(title = "查看 Best ${settings.old + settings.recent} 成绩表", onClick = openBest, chevron = true,
+                subtitle = if (mai) "基于 B${settings.old} + B${settings.recent} 计算的 DX Rating" else "基于 B${settings.old} + N${settings.recent} 计算的玩家 Rating",
                 leading = { Symbol("trophy") })
         }
         MochiEditableGrid(
@@ -138,7 +138,7 @@ internal fun HomePage(
                 }
             },
             onItemClick = if (editing) null else { tool: Tool ->
-                if (tool.id == "scores") scores(true) else open(tool.title)
+                open(tool.title)
             },
             scrollState = scrollState,
             rowHeight = gridRowHeight,
@@ -146,11 +146,6 @@ internal fun HomePage(
         ) { tool, _ ->
             Column(
                 modifier = Modifier.fillMaxSize()
-                    .then(
-                        if (tool.id == "scores") {
-                            Modifier.mochiNavSource(Page.HISTORY.name, MochiListDefaults.SectionCorner, container)
-                        } else Modifier,
-                    )
                     .padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {

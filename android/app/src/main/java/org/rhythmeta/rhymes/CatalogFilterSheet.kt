@@ -105,7 +105,7 @@ private fun FilterSwitch(icon: String, title: String, checked: Boolean, change: 
 }
 
 @Composable
-private fun FilterChoices(
+internal fun FilterChoices(
     options: List<String>, selected: Set<String>, accents: Map<String, Color> = emptyMap(),
     gradients: Map<String, Brush> = emptyMap(),
     label: (String) -> String = { it.ifBlank { "未分类" } }, change: (Set<String>) -> Unit,
@@ -136,7 +136,7 @@ private fun FilterChoices(
 }
 
 @Composable
-private fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogFilters) -> Unit) {
+internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogFilters) -> Unit) {
     val enabled = filter.difficulties.any { it != "world's end" }
     val theme = MochiTheme.colorScheme
     val sliderColors = MochiSliderDefaults.colors(tick = Color.Transparent)
