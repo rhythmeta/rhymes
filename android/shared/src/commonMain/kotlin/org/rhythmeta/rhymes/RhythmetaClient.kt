@@ -29,8 +29,9 @@ interface RhythmetaSecretStore {
 @Serializable private data class PendingLogin(val state:String,val verifier:String,val createdAt:Long)
 @Serializable data class CloudBackup(val id:String,val game:String,val formatVersion:Int,val size:Long,val uncompressedSize:Long,val sha256:String,val deviceName:String,val clientVersion:String,val profileCount:Int,val committedAt:String,val downloadUrl:String)
 @Serializable private data class BackupList(val backups:List<CloudBackup>)
-@Serializable private data class CommunityAliasSyncRow(
+@Serializable data class CommunityAliasSyncRow(
     val songIdentifier:String, val aliasText:String, val status:String="approved",
+    val candidateId: String = "", val approvedAt: String? = null,
 )
 @Serializable private data class CommunityAliasSyncPage(
     val rows:List<CommunityAliasSyncRow> = emptyList(),
@@ -117,28 +118,62 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
         return json.decodeFromJsonElement<BackupList>(request("$clientId/v1/backups")).backups
             .onEach { require(it.game == clientId) }
     }
-    suspend fun communityAliases(game: String): Map<String, List<String>> {
-        require(game in listOf("maimaid", "chunithmd"))
+    suspend fun approvedAliases(game: Game): List<CommunityAliasSyncRow> {
         val rows = mutableListOf<CommunityAliasSyncRow>()
+        val cursors = mutableSetOf<String>()
         var cursor: String? = null
         do {
             val path = buildString {
-                append(game).append("/v1/community/aliases:sync?limit=200")
+                append(game.backupName).append("/v1/community/aliases:sync?limit=200")
                 cursor?.let { append("&cursor=").append(it.encodeURLParameter()) }
             }
             val page = json.decodeFromJsonElement<CommunityAliasSyncPage>(request(path, authenticated = false))
             rows += page.rows
             cursor = page.nextCursor
-            if (!page.complete && cursor == null) break
-        } while (!page.complete)
-        return rows.filter { it.status == "approved" }
-            .mapNotNull { row ->
-                val alias = row.aliasText.trim()
-                if (alias.isEmpty()) null else row.songIdentifier to alias
-            }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, values) -> values.distinctBy { it.lowercase() } }
+            if (page.complete) break
+            check(cursor != null && cursors.add(cursor)) { "社区别名同步不完整，请重试。" }
+        } while (true)
+        return rows.filter { it.status == "approved" && it.aliasText.isNotBlank() }
+            .map { it.copy(aliasText = it.aliasText.trim()) }
+            .distinctBy { it.songIdentifier to it.aliasText.lowercase() }
     }
+
+    suspend fun votingBoard(game: Game, offset: Int): List<AliasCandidate> {
+        val signedIn = session.value != null
+        val path = "${game.backupName}/v1/community/candidates:votingBoard?limit=$AliasPageSize&offset=$offset"
+        return json.decodeFromJsonElement<AliasRows>(request(path, authenticated = signedIn)).rows
+    }
+
+    suspend fun myAliases(game: Game, songId: String? = null): List<AliasCandidate> {
+        val path = "${game.backupName}/v1/community/candidates:my?limit=200" +
+            (songId?.let { "&songIdentifier=${it.encodeURLParameter()}" } ?: "")
+        return json.decodeFromJsonElement<AliasRows>(request(path)).rows
+    }
+
+    suspend fun aliasDailyCount(game: Game): Int {
+        val result = request("${game.backupName}/v1/community/candidates:dailyCount")
+        return result.jsonObject.getValue("count").jsonPrimitive.int.coerceIn(0, CommunityAliasDailyQuota)
+    }
+
+    suspend fun submitAlias(game: Game, songId: String, alias: String): CommunitySubmitResult {
+        require(songId.isNotEmpty() && alias.trim().length in 1..CommunityAliasMaxLength)
+        return json.decodeFromJsonElement(request("${game.backupName}/v1/community/candidates", "POST",
+            buildJsonObject { put("songIdentifier", songId); put("aliasText", alias.trim()) }))
+    }
+
+    suspend fun voteAlias(game: Game, id: String, support: Boolean): AliasVote {
+        val path = "${game.backupName}/v1/community/candidates/${id.encodeURLParameter()}:vote"
+        return json.decodeFromJsonElement(request(path, "POST", buildJsonObject {
+            put("vote", if (support) 1 else -1)
+        }))
+    }
+
+    suspend fun moderateAlias(game: Game, id: String, approve: Boolean) {
+        check(session.value?.user?.isAdmin == true)
+        val path = "${game.backupName}/v1/admin/candidates/${id.encodeURLParameter()}:setStatus"
+        request(path, "POST", buildJsonObject { put("status", if (approve) "approved" else "rejected") })
+    }
+
     suspend fun backup(raw: ByteArray, count: Int, deviceName: String) {
 
         val bytes=withContext(Dispatchers.Default) { gzipBackup(raw,true).also { require(it.size<=BackupCodec.MAX_COMPRESSED) } }

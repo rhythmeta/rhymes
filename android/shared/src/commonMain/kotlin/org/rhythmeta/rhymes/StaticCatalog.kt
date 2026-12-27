@@ -265,7 +265,10 @@ class InstalledCatalog(
     val covers: Map<String, CatalogCover>,
     val filterCategories: List<String>, val filterVersions: List<String>,
     val aliases: Map<String, List<String>>,
-)
+) {
+    // All regions share song IDs, titles and chart types. Only availability and levels vary.
+    val aliasIndex = CatalogAliasIndex(songs.values.firstOrNull().orEmpty())
+}
 
 fun CatalogChart.scoreType(game: Game): String = when {
     game == Game.CHUNITHM -> ""

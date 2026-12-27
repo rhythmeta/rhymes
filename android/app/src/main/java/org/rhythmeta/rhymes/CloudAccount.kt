@@ -47,7 +47,7 @@ internal sealed interface CloudTask {
 
 internal class CloudAccount(private val app: RhymesApplication) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val api by lazy { RhythmetaClient(AndroidSecretStore(app)) }
+    internal val api by lazy { RhythmetaClient(AndroidSecretStore(app)) }
     private val avatars = AvatarFiles(app)
     var openAccount by mutableStateOf(false)
     var user by mutableStateOf<RhythmetaUser?>(null)

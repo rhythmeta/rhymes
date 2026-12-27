@@ -214,7 +214,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
 internal fun Rhymes(
@@ -236,11 +236,11 @@ internal fun Rhymes(
     var restoreSongsIme by remember { mutableStateOf(false) }
     LaunchedEffect(nav.current) {
         val route = nav.current
-        if (previousRoute == Page.SONG.name && route == Page.HOME.name && imeBeforeSong) {
+        if (previousRoute.startsWith("SONG:") && route == Page.HOME.name && imeBeforeSong) {
             imeBeforeSong = false
             restoreSongsIme = true
         }
-        if (route == Page.SONG.name && previousRoute != Page.SONG.name) keyboard?.hide()
+        if (route.startsWith("SONG:") && !previousRoute.startsWith("SONG:")) keyboard?.hide()
         previousRoute = route
     }
     LaunchedEffect(cloud.openAccount) {
@@ -288,8 +288,6 @@ internal fun Rhymes(
         }
     }
     val history = remember(resolved) { resolved.plays.asReversed() }
-    var preferredChart by rememberSaveable { mutableStateOf<String?>(null) }
-    var songSource by rememberSaveable { mutableStateOf<String?>(null) }
     var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
         pendingId = id
@@ -311,12 +309,12 @@ internal fun Rhymes(
     val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
     CompositionLocalProvider(LocalBestPreferences provides bestPreferences) {
     MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) { route ->
-        val page = Page.valueOf(route)
+        val page = Page.valueOf(route.substringBefore(':'))
         fun open(target: Page, from: String? = null, source: String? = from, chart: String? = null) {
             if (nav.current == route && target != page) {
-                preferredChart = chart
-                songSource = source.takeIf { target == Page.SONG }
-                nav.push(target.name, from = from)
+                // A board can open another song while the original detail page is on the stack.
+                val destination = if (target == Page.SONG) "SONG:${chart.orEmpty()}:${requireNotNull(source)}" else target.name
+                nav.push(destination, from = from)
             }
         }
         fun back() {
@@ -329,10 +327,11 @@ internal fun Rhymes(
                 activateProfile = activateSwitcherProfile,
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
+                openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
                 openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
                 showSong = { source ->
-                    if (nav.current != Page.SONG.name) {
+                    if (nav.current == route) {
                         imeBeforeSong = imeVisible()
                         if (imeBeforeSong) keyboard?.hide()
                         open(Page.SONG, source)
@@ -354,6 +353,9 @@ internal fun Rhymes(
             Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
             Page.SONG -> {
+                val args = remember(route) { route.split(':', limit = 3) }
+                val preferredChart = args.getOrNull(1)?.takeIf { it.isNotEmpty() }
+                val songSource = args.getOrNull(2)
                 val row = remember(songSource, catalog, profile, history) {
                     if (profile == null) null
                     else if (songSource?.startsWith("manual:") == true) {
@@ -363,7 +365,11 @@ internal fun Rhymes(
                     } else null
                 }
                 if (profile != null && row != null) {
-                    SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart)
+                    SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart,
+                        openAliases = {
+                            if (nav.backStack.dropLast(1).lastOrNull() == Page.ALIASES.name) back()
+                            else open(Page.ALIASES)
+                        }, login = { open(Page.ACCOUNT) })
                 } else {
                     MochiLazyLargeTitleScaffold("歌曲详情", navigationIcon = { MochiBackButton(onClick = ::back) }) {
                         item { Text("暂时无法读取歌曲，请检查曲库。") }
@@ -371,6 +377,11 @@ internal fun Rhymes(
                 }
             }
             Page.PHOTO -> PhotoPreview(photo, ::back)
+            Page.ALIASES -> CommunityAliasPage(
+                profile, cloud.api, app.communityAliases, ::back,
+                login = { open(Page.ACCOUNT) },
+                showSong = { source, from -> open(Page.SONG, from, source) },
+            )
             Page.BEST -> {
                 if (profile == null) {
                     LaunchedEffect(route) { back() }

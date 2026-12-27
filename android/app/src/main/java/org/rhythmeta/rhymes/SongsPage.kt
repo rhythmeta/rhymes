@@ -72,7 +72,20 @@ internal fun SongsPage(
     val app = LocalContext.current.applicationContext as RhymesApplication
     val communityStore = app.communityAliases
     LaunchedEffect(communityStore) { communityStore.sync() }
-    val communityAliases = communityStore.aliases[profile?.game].orEmpty()
+    val session by app.cloud.api.session.collectAsState()
+    val userId = session?.user?.id
+    LaunchedEffect(profile?.game, userId) {
+        if (profile != null && userId != null) {
+            try {
+                communityStore.refreshPersonal(profile.game, userId)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Offline search keeps using the last available aliases.
+            }
+        }
+    }
+    val communityAliases = communityStore.searchable(profile?.game ?: Game.MAIMAI, userId)
     val preferences = profile?.let { app.songPreferences.getValue(it.game) }
     val filter = preferences?.filter
     val sheet = rememberMochiSheetState()
@@ -92,7 +105,7 @@ internal fun SongsPage(
                 if (merged.isNotEmpty()) put(id, merged)
             }
         }
-        CatalogSearchIndex(songs.mapNotNull { it.song }, aliases)
+        CatalogSearchIndex(songs.mapNotNull { it.song }, aliases, catalog?.aliasIndex ?: CatalogAliasIndex(emptyList()))
     }
     val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game, searchIndex) {
         val search = CatalogSearch.prepare(query)

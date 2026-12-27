@@ -57,6 +57,7 @@ private val difficultyNames = mapOf(
 internal fun SongDetailPage(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
+    openAliases: () -> Unit, login: () -> Unit,
 ) {
     val baseColors = MochiTheme.colorScheme
     var jacketAverage by remember { mutableStateOf<Int?>(null) }
@@ -72,14 +73,15 @@ internal fun SongDetailPage(
     }
     val animated = animateMochiColorScheme(scheme)
     MochiTheme(colors = animated, systemBarAppearance = false) {
-        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart) { jacketAverage = it }
+        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, openAliases, login) { jacketAverage = it }
     }
 }
 
 @Composable
 private fun SongDetailContent(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?, onJacketColor: (Int) -> Unit,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
+    openAliases: () -> Unit, login: () -> Unit, onJacketColor: (Int) -> Unit,
 ) {
     val song = row.song
     val game = profile.game
@@ -116,12 +118,26 @@ private fun SongDetailContent(
     val model = row.jacket?.model?.collectAsState()?.value
     val toast = rememberMochiToastState()
     val lightbox = rememberMochiLightboxState()
-    val community = (LocalContext.current.applicationContext as RhymesApplication).communityAliases
-    LaunchedEffect(community) { community.sync() }
-    val communityAliases = community.aliases[game].orEmpty()
+    val app = LocalContext.current.applicationContext as RhymesApplication
+    val community = app.communityAliases
+    val session by app.cloud.api.session.collectAsState()
+    val userId = session?.user?.id
+    val communityAliases = community.searchable(game, userId)
+    val submission = remember(game, song?.id, userId) {
+        song?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
+    }
+    LaunchedEffect(submission) { submission?.refresh() }
     val detail = DetailColors(MochiDefaults.groupedBackground(), MochiDefaults.groupedContainer(),
         colors.secondaryContainer, colors.primary)
-    val versions = LocalCatalogs.current[game]?.versions
+    val catalog = LocalCatalogs.current[game]
+    val versions = catalog?.versions
+    val personalAndPublic = remember(catalog, song, communityAliases) {
+        if (song == null || catalog == null) emptyList() else catalog.aliasIndex.aliasesFor(song, communityAliases)
+    }
+    val approvedCount = remember(catalog, song, community.aliases[game]) {
+        if (song == null || catalog == null) 0
+        else catalog.aliasIndex.aliasesFor(song, community.aliases[game].orEmpty()).size
+    }
     val mainVersion = remember(visible, versions, song) {
         if (game == Game.MAIMAI) versions?.chartVersion(visible, song?.version) else song?.version
     }
@@ -162,10 +178,14 @@ private fun SongDetailContent(
         item {
             SongHeader(
                 row, game, detail, version, model,
-                communityAliases = communityAliases[song?.id].orEmpty(),
+                communityAliases = personalAndPublic,
                 lightbox = lightbox,
                 showMessage = { toast.show(it) },
             ) { onJacketColor(it) }
+        }
+        if (submission != null) item("community") {
+            SongAliasSection(submission, approvedCount,
+                openAliases, login, scope) { toast.show(it) }
         }
         if (song != null) item { SongRegions(song, game, detail) }
         item { SongSearch(row.title, game, detail) { toast.show(it) } }

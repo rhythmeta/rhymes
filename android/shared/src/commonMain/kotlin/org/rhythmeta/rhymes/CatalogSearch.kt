@@ -70,43 +70,27 @@ object CatalogSearch {
     }
 }
 
-/**
- * Shared alias lookup for catalog search. WORLD'S END and UTAGE charts are separate catalog
- * rows in the old clients; their base song's aliases must also match the special chart.
- */
-class CatalogSearchIndex(
-    songs: Iterable<CatalogSong>,
-    aliases: Map<String, List<String>>,
-) {
-    private val aliasesBySongId: Map<String, List<String>>
+/** Resolve chart relationships once, independently of changing community aliases. */
+class CatalogAliasIndex(songs: Iterable<CatalogSong>) {
+    private val relatedIds: Map<String, List<String>>
 
     init {
         val rows = songs.distinctBy { it.id }
-        val aliasesByBaseTitle = mutableMapOf<String, MutableList<String>>()
+        val special = rows.filter { it.isSpecialChart() }.associate { it.id to it.baseTitleKey() }
+        val groups = special.values.associateWith { mutableListOf<String>() }
         for (song in rows) {
-            val values = aliases[song.id].orEmpty()
-            if (values.isEmpty()) continue
-            val target = aliasesByBaseTitle.getOrPut(song.baseTitleKey()) { mutableListOf() }
-            values.forEach { alias -> if (target.none { it.equals(alias, ignoreCase = true) }) target.add(alias) }
+            val key = special[song.id] ?: song.baseTitleKey()
+            if (key.isNotEmpty()) groups[key]?.add(song.id)
         }
-        aliasesBySongId = rows.associate { song ->
-            val own = aliases[song.id].orEmpty()
-            if (!song.isSpecialChart()) {
-                song.id to own
-            } else {
-                val merged = own.toMutableList()
-                aliasesByBaseTitle[song.baseTitleKey()].orEmpty().forEach { alias ->
-                    if (merged.none { it.equals(alias, ignoreCase = true) }) merged.add(alias)
-                }
-                song.id to merged
-            }
-        }
+        relatedIds = special.mapValues { (id, key) -> groups.getValue(key).filterNot { it == id } }
     }
 
-    fun aliasesFor(song: CatalogSong): List<String> = aliasesBySongId[song.id].orEmpty()
-
-    fun matches(song: CatalogSong, query: SearchQuery): Boolean =
-        CatalogSearch.matches(song, aliasesFor(song), query)
+    fun aliasesFor(song: CatalogSong, aliases: Map<String, List<String>>): List<String> {
+        val own = aliases[song.id].orEmpty()
+        val related = relatedIds[song.id] ?: return own
+        return (own + related.flatMap { aliases[it].orEmpty() })
+            .map(String::trim).filter(String::isNotEmpty).distinctBy(String::lowercase)
+    }
 
     private fun CatalogSong.isSpecialChart(): Boolean = charts.any {
         it.type.equals("we", ignoreCase = true) || it.type.contains("utage", ignoreCase = true)
@@ -121,4 +105,17 @@ class CatalogSearchIndex(
         }
         return SearchTextNormalizer.normalize(stripped).trim()
     }
+}
+
+class CatalogSearchIndex(
+    songs: Iterable<CatalogSong>,
+    aliases: Map<String, List<String>>,
+    index: CatalogAliasIndex = CatalogAliasIndex(songs),
+) {
+    private val aliasesBySongId = songs.associate { it.id to index.aliasesFor(it, aliases) }
+
+    fun aliasesFor(song: CatalogSong): List<String> = aliasesBySongId[song.id].orEmpty()
+
+    fun matches(song: CatalogSong, query: SearchQuery): Boolean =
+        CatalogSearch.matches(song, aliasesFor(song), query)
 }

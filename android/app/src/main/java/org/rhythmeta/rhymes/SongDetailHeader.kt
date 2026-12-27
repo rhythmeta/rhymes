@@ -141,7 +141,8 @@ internal fun SongHeader(
             communityAliases.map { it.trim().lowercase() }.toSet()
         }
         val aliases = remember(catalog, song, communityAliases) {
-            (catalog?.aliases?.get(song.id).orEmpty() + communityAliases).map { it.trim() }
+            val staticAliases = catalog?.aliasIndex?.aliasesFor(song, catalog.aliases).orEmpty()
+            (staticAliases + communityAliases).map { it.trim() }
                 .filter { it.isNotEmpty() && !it.equals(song.title, true) }.distinctBy { it.lowercase() }
                 .map { it to (it.lowercase() in communityKeys) }
         }
