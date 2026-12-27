@@ -49,11 +49,13 @@ internal class BundlePayload(
     val schemaVersion: Int? = null,
     val payload: Payload? = null,
     val catalog: RawCatalog? = null,
+    val dan: DanCatalog? = null,
     val aliases: Map<String, List<String>>? = null,
 ) {
     @Serializable class Payload(val resources: Resources)
     @Serializable class Resources(
         @SerialName("collectible_index") val collectibles: Collectibles? = null,
+        @SerialName("dan_info") val danInfo: List<DanCategory> = emptyList(),
         @SerialName("data_json") val data: RawCatalog,
         @SerialName("songid_json") val songIds: List<SongId>? = null,
         @SerialName("chart_fit") val fit: FitData? = null,
@@ -79,7 +81,7 @@ internal class BundlePayload(
                 requireNotNull(catalog)
             }
         }
-        return raw.build(game, manifest, payload?.resources, aliases.orEmpty())
+        return raw.build(game, manifest, payload?.resources, aliases.orEmpty(), dan)
     }
 }
 
@@ -109,6 +111,7 @@ class NoteCounts(
 @Serializable
 internal class RawSheet(
     val internalId: Int? = null,
+    val danLevels: Map<String, String> = emptyMap(),
     val multiverInternalLevelValue: Map<String, Double>? = null,
     val level: String? = null,
     val version: String? = null,
@@ -160,7 +163,7 @@ internal class RawSong(
             }
             CatalogChart(sheet.type, sheet.difficulty, level, filterLevel,
                 levelLabel = override?.level ?: region?.level ?: sheet.level,
-                version = region?.version ?: sheet.version, designer = sheet.noteDesigner,
+                danLevels = sheet.danLevels, version = region?.version ?: sheet.version, designer = sheet.noteDesigner,
                 notes = sheet.noteCounts, providerId = id, fit = stat, constants = sheet.multiverInternalLevelValue.orEmpty(),
                 playable = if (game == Game.CHUNITHM && server == Server.CN)
                     override?.available ?: (cn?.charts.isNullOrEmpty() && cn?.available == true)
@@ -176,10 +179,11 @@ internal class RawCategory(val category: String)
 
 @Serializable
 internal class RawCatalog(
+    val danVersions: List<String> = emptyList(), val danArchive: List<ArchivedDanChart> = emptyList(),
     val versions: List<Release>, val songs: List<RawSong>, val categories: List<RawCategory> = emptyList(),
 ) {
     fun build(
-        game: Game, manifest: BundleManifest, resources: BundlePayload.Resources?, aliases: Map<String, List<String>>,
+        game: Game, manifest: BundleManifest, resources: BundlePayload.Resources?, aliases: Map<String, List<String>>, dan: DanCatalog? = null,
     ): InstalledCatalog {
         val fit = (resources?.fit ?: resources?.legacyFit)?.charts.orEmpty()
         val ids = resources?.songIds.orEmpty().groupBy({ it.name }, { it.id })
@@ -247,7 +251,8 @@ internal class RawCatalog(
         }.toMap()
         return InstalledCatalog(manifest, index, byServer, songs.size, songs.sumOf { it.sheets.size },
             covers(game, manifest.assets), filterCategories, filterVersions,
-            if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases, plates)
+            if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases, plates,
+            if (game == Game.MAIMAI) resources?.danInfo?.maimaiDan(index) else dan, danVersions, danArchive)
     }
 }
 
@@ -256,6 +261,7 @@ class CatalogChart(
     val levelLabel: String? = null, val version: String? = null, val designer: String? = null,
     val notes: NoteCounts? = null, val playable: Boolean = true, val providerId: Int? = null,
     val fit: ChartFit? = null, val constants: Map<String, Double> = emptyMap(),
+    val danLevels: Map<String, String> = emptyMap(),
 )
 class CatalogSong(
     val title: String, val artist: String, val imageName: String?, val version: String?,
@@ -274,6 +280,8 @@ class InstalledCatalog(
     val filterCategories: List<String>, val filterVersions: List<String>,
     val aliases: Map<String, List<String>>,
     val plateImages: Map<String, String> = emptyMap(),
+    val dan: DanCatalog? = null, val danVersions: List<String> = emptyList(),
+    val danArchive: List<ArchivedDanChart> = emptyList(),
 ) {
     // All regions share song IDs, titles and chart types. Only availability and levels vary.
     val aliasIndex = CatalogAliasIndex(songs.values.firstOrNull().orEmpty())

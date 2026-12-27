@@ -23,7 +23,7 @@ private data class Tool(val id: String, val icon: String, val title: String, val
 
 private fun tools(mai: Boolean) = buildList {
     add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
-    add(Tool("recommend", "trending-up", "吃分推荐", "定数拟合分析"))
+    add(Tool("recommend", "trending-up", "吃分推荐", if (mai) "定数拟合分析" else "查看推分目标与预计增益"))
     add(Tool("constants", if (mai) "share" else "grid-2x2", "定数表",
         if (mai) "生成并分享定数表图片" else "按定数查看全部谱面"))
     if (!mai) add(Tool("overpower", "zap", "OVER POWER", "查看全曲与新曲进度"))
@@ -56,7 +56,8 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, open: (String) -> Unit,
+    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit,
+    openRecommendations: () -> Unit, openDan: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -142,6 +143,8 @@ internal fun HomePage(
                     "aliases" -> openAliases()
                     "random" -> openRandom()
                     "plate" -> openPlate()
+                    "dan" -> openDan()
+                    "recommend" -> openRecommendations()
                     else -> open(tool.title)
                 }
             },
@@ -153,6 +156,8 @@ internal fun HomePage(
                 modifier = Modifier.fillMaxSize()
                     .then(when (tool.id) {
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
+                        "recommend" -> Modifier.mochiNavSource(Page.RECOMMEND.name, 24.dp, container)
+                        "dan" -> Modifier.mochiNavSource(Page.DAN.name, 24.dp, container)
                         "plate" -> Modifier.mochiNavSource(Page.PLATE.name, 24.dp, container)
                         "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
                         else -> Modifier

@@ -15,19 +15,10 @@ internal fun Library.maimaiBest(
     automaticVersion: String,
     settings: BestSettings = BestSettings.defaults(Game.MAIMAI),
 ): Best {
-    val versions = catalog.versions.options(Game.MAIMAI).asReversed()
-    if (versions.isEmpty()) return Best(emptyList(), emptyList(), 0.0)
-
-    val override = profile.gameVersion
-        ?.takeIf { it.isNotBlank() }
-        ?.let { catalog.versions.canonical(Game.MAIMAI, it) }
-        ?.let { canonical -> versions.firstOrNull { it.equals(canonical, ignoreCase = true) } }
-    val latest = override ?: automaticVersion
-    val hasOverride = override != null
-    val server = profile.server.name.lowercase()
-    val categoryServer = if (hasOverride && server == "cn") "jp" else server
-    val afterCircle = maiAfterCircle(latest, versions)
-
+    if (catalog.versions.options(Game.MAIMAI).isEmpty()) return Best(emptyList(), emptyList(), 0.0)
+    val rules = MaiVersionRules(profile, catalog, automaticVersion)
+    val latest = rules.latest
+    val afterCircle = rules.afterCircle
     val songs = catalog.songs[profile.server].orEmpty()
     val songsById = songs.associateBy { it.id }
     val chartsByKey = HashMap<String, Pair<CatalogSong, CatalogChart>>()
@@ -60,23 +51,7 @@ internal fun Library.maimaiBest(
         val song = context.song
         val chart = context.chart
         if (song.category.contains("utage", ignoreCase = true) || chart.type.contains("utage", ignoreCase = true)) continue
-        if (!hasOverride && !chart.playable) continue
-
-        val version = chart.version?.takeIf { it.isNotBlank() } ?: song.version
-        val isNew = maiCategory(version, latest, categoryServer, true, versions, chart.providerId) ?: continue
-        val remasterUsesOldBucket = isNew && isRemasterChart(chart) &&
-            chartsBySong[song.id].orEmpty().any { base ->
-                !isRemasterChart(base) &&
-                    maiCategory(
-                        base.version?.takeIf { it.isNotBlank() } ?: song.version,
-                        latest,
-                        categoryServer,
-                        hasOverride || base.playable,
-                        versions,
-                        base.providerId,
-                    ) == false
-            }
-
+        val bucketNew = rules.isNew(song, chart) ?: continue
         val level = settings.level(chart, latest)?.takeIf { it in 1.0..20.0 } ?: continue
         val summary = rows.chartSummary() ?: continue
         val achievement = (summary.result as? ResultValue.Mai)?.achievement ?: continue
@@ -87,7 +62,6 @@ internal fun Library.maimaiBest(
         val dxScore = summary.dxScore ?: 0
         val maxDx = (chart.notes?.total ?: 0) * 3
         val dxRatio = if (dxScore > 0 && maxDx > 0) dxScore.toDouble() / maxDx else 0.0
-        val bucketNew = isNew && !remasterUsesOldBucket
         val adjusted = summary.copy(
             title = song.title,
             difficulty = chart.level(),
@@ -113,6 +87,41 @@ internal fun Library.maimaiBest(
     val selectedRecent = recent.sortedWith(order).take(settings.recent)
     val total = (selectedOld + selectedRecent).sumOf { it.rating }.toDouble()
     return Best(selectedOld.map { it.play }, selectedRecent.map { it.play }, total)
+}
+
+internal class MaiVersionRules(profile: Profile, catalog: InstalledCatalog, automaticVersion: String) {
+    private val versions = catalog.versions.options(Game.MAIMAI).asReversed()
+
+    private val override = profile.gameVersion
+        ?.takeIf { it.isNotBlank() }
+        ?.let { catalog.versions.canonical(Game.MAIMAI, it) }
+        ?.let { canonical -> versions.firstOrNull { it.equals(canonical, ignoreCase = true) } }
+    val latest = override ?: automaticVersion
+    private val hasOverride = override != null
+    private val server = profile.server.name.lowercase()
+    private val categoryServer = if (hasOverride && server == "cn") "jp" else server
+    val afterCircle = maiAfterCircle(latest, versions)
+
+    fun isNew(song: CatalogSong, chart: CatalogChart): Boolean? {
+        if (!hasOverride && !chart.playable) return null
+
+        val version = chart.version?.takeIf { it.isNotBlank() } ?: song.version
+        val isNew = maiCategory(version, latest, categoryServer, true, versions, chart.providerId) ?: return null
+        val remasterUsesOldBucket = isNew && isRemasterChart(chart) &&
+            song.charts.any { base ->
+                !isRemasterChart(base) &&
+                    maiCategory(
+                        base.version?.takeIf { it.isNotBlank() } ?: song.version,
+                        latest,
+                        categoryServer,
+                        hasOverride || base.playable,
+                        versions,
+                        base.providerId,
+                    ) == false
+            }
+
+        return isNew && !remasterUsesOldBucket
+    }
 }
 
 private fun resolveMaiChart(
