@@ -33,7 +33,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
                 if (mai) "管理多个用户档案，支持不同服务器" else "管理本地档案、头像和地区", action = profiles)
         }
         MochiListSection(header = "数据同步") {
-            Setting("download", "静态数据", "更新并管理两个游戏的曲库", action = staticData)
+            Setting("download", "静态数据", "更新曲库，管理歌曲封面和扫描资源", action = staticData)
             Setting("cloud", "云端账户", "登录 Rhythmeta、管理备份", action = account)
         }
         MochiListSection(header = "成绩同步") {

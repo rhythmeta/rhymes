@@ -94,6 +94,7 @@ internal class OverrideData(
     val available: Boolean = false,
     val levelValue: Double? = null,
     val internalLevelValue: Double? = null,
+    val internalLevel: String? = null,
     val charts: Map<String, ChartOverride>? = null,
 )
 
@@ -120,6 +121,7 @@ internal class RawSheet(
     val difficulty: String,
     val regions: Map<String, Boolean> = emptyMap(),
     val internalLevelValue: Double? = null,
+    val internalLevel: String? = null,
     val levelValue: Double? = null,
     val regionOverrides: Map<String, OverrideData>? = null,
 )
@@ -160,7 +162,13 @@ internal class RawSong(
                 fit[key.toString()]?.firstOrNull { it.diff == sheet.level }
                     ?: if (sheet.type.equals("dx", true)) fit[(key - 10000).toString()]?.firstOrNull { it.diff == sheet.level } else null
             }
-            CatalogChart(sheet.type, sheet.difficulty, level, filterLevel,
+            // Keep the server's formatted constant (including estimates) for the result card.
+            val internalLevel = if (game != Game.MAIMAI) null else {
+                val regional = region?.internalLevelValue ?: region?.levelValue
+                (region?.internalLevel ?: sheet.internalLevel.takeIf { regional == null })
+                    ?.takeIf { it.isNotBlank() } ?: (regional ?: sheet.internalLevelValue)?.toString()
+            }
+            CatalogChart(sheet.type, sheet.difficulty, level, filterLevel, internalLevel = internalLevel,
                 levelLabel = override?.level ?: region?.level ?: sheet.level,
                 danLevels = sheet.danLevels, version = region?.version ?: sheet.version, designer = sheet.noteDesigner,
                 notes = sheet.noteCounts, providerId = id, fit = stat, constants = sheet.multiverInternalLevelValue.orEmpty(),
@@ -260,6 +268,7 @@ class CatalogChart(
     val notes: NoteCounts? = null, val playable: Boolean = true, val providerId: Int? = null,
     val fit: ChartFit? = null, val constants: Map<String, Double> = emptyMap(),
     val danLevels: Map<String, String> = emptyMap(),
+    val internalLevel: String? = null,
 )
 class CatalogSong(
     val title: String, val artist: String, val imageName: String?, val version: String?,

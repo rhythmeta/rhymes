@@ -1,3 +1,6 @@
+import java.util.zip.*
+import org.objectweb.asm.*
+
 plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.android.application)
@@ -27,6 +30,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles("scanner-rules.pro")
             optimization {
                 enable = true
             }
@@ -38,7 +42,54 @@ android {
     }
 }
 
+// Keep only Java bindings. Android's Ort loader ignores native path properties,
+// so redirect just its loadLibrary calls to the verified private files.
+val ortArchive = configurations.create("ortArchive") { isTransitive = false }
+val ortBindings = layout.buildDirectory.file("generated/ort/bindings.jar")
+val prepareOrt = tasks.register("prepareOrt") {
+    inputs.files(ortArchive)
+    outputs.file(ortBindings)
+    doLast {
+        val output = outputs.files.singleFile
+        output.parentFile.mkdirs()
+        ZipFile(inputs.files.singleFile).use { aar ->
+            ZipInputStream(aar.getInputStream(aar.getEntry("classes.jar"))).use { input ->
+                ZipOutputStream(output.outputStream()).use { jar ->
+                    var redirects = 0
+                    while (true) {
+                        val entry = input.nextEntry ?: break
+                        jar.putNextEntry(ZipEntry(entry.name))
+                        if (entry.name != "ai/onnxruntime/OnnxRuntime.class") input.copyTo(jar)
+                        else {
+                            val writer = ClassWriter(0)
+                            ClassReader(input.readBytes()).accept(object : ClassVisitor(Opcodes.ASM9, writer) {
+                                override fun visitMethod(access: Int, name: String, descriptor: String,
+                                    signature: String?, exceptions: Array<out String>?): MethodVisitor {
+                                    val delegate = super.visitMethod(access, name, descriptor, signature, exceptions)
+                                    return object : MethodVisitor(Opcodes.ASM9, delegate) {
+                                        override fun visitMethodInsn(opcode: Int, owner: String, method: String, desc: String, itf: Boolean) {
+                                            val redirect = owner == "java/lang/System" && method == "loadLibrary"
+                                            if (redirect) redirects++
+                                            super.visitMethodInsn(opcode, if (redirect) "org/rhythmeta/rhymes/OrtLoader" else owner, method, desc, itf)
+                                        }
+                                    }
+                                }
+                            }, 0)
+                            jar.write(writer.toByteArray())
+                        }
+                        jar.closeEntry()
+                    }
+                    check(redirects > 0)
+                }
+            }
+        }
+    }
+}
+
 dependencies {
+    add("ortArchive", "com.microsoft.onnxruntime:onnxruntime-android:1.32.0@aar")
+    implementation(files(ortBindings).builtBy(prepareOrt))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation(project(":shared"))
     implementation("com.google.zxing:core:3.5.3")
     implementation("dev.rikka.shizuku:api:13.1.5")

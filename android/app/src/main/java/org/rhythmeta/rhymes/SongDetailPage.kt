@@ -50,7 +50,7 @@ private fun String.typeLabel() = when (lowercase()) {
     else -> uppercase()
 }
 
-private val difficultyNames = mapOf(
+internal val difficultyNames = mapOf(
     "BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT", "MAS" to "MASTER",
     "Re:M" to "RE: MASTER", "ULT" to "ULTIMA",
 )

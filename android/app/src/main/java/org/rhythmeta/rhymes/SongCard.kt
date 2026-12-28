@@ -48,16 +48,22 @@ internal fun chartColor(game: Game, level: String, dark: Boolean): Color {
     return Color(palette.getOrNull(levels.indexOf(level)) ?: if (dark) 0xFFBB38B9 else 0xFFEC48E9)
 }
 
-internal fun chartBrush(level: String, color: Color, dot: Boolean): Brush = when (level) {
-    "WE" -> if (dot) Brush.sweepGradient(worldsEnd) else Brush.verticalGradient(worldsEnd)
+internal fun chartBrush(level: String, color: Color, dot: Boolean, alpha: Float = 1f): Brush = when (level) {
+    "WE" -> if (dot) Brush.sweepGradient(worldsEnd) else Brush.verticalGradient(
+        if (alpha == 1f) worldsEnd else worldsEnd.map { it.copy(alpha = alpha) }
+    )
     "ULT" -> {
-        val black = Color(0xFF09090C)
-        Brush.linearGradient(0f to black, 0.2f to black, 0.43f to color, 0.55f to color,
-            0.64f to black, 0.83f to black, 1f to color, start = Offset(0f, 64f),
+        val black = Color(0xFF09090C).copy(alpha = alpha)
+        val red = color.copy(alpha = alpha)
+        Brush.linearGradient(0f to black, 0.2f to black, 0.43f to red, 0.55f to red,
+            0.64f to black, 0.83f to black, 1f to red, start = Offset(0f, 64f),
             end = Offset(64f, 0f), tileMode = TileMode.Repeated)
     }
-    else -> SolidColor(color)
+    else -> SolidColor(color.copy(alpha = alpha))
 }
+
+internal fun chartHorizontalBrush(level: String, accent: Color): Brush =
+    if (level == "WE") Brush.horizontalGradient(worldsEnd) else chartBrush(level, accent, dot = false)
 
 @Composable
 internal fun SongCard(

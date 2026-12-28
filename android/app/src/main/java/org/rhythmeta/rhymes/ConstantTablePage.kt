@@ -212,7 +212,7 @@ private fun RowScope.ConstantCover(
     val surface = MochiDefaults.groupedContainer()
     val accent = chartColor(game, level, MochiTheme.colorScheme.isDark)
     MochiSurface(Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
-        .border(1.5.dp, chartBrush(level, accent, false), shape)
+        .border(1.5.dp, chartHorizontalBrush(level, accent), shape)
         .semantics { contentDescription = "${song.title} $level" },
         shape = shape, color = surface, onClick = { showSong("catalog:${song.id}", from, chart.scoreType(game)) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

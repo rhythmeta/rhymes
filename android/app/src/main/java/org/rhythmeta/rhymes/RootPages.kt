@@ -1,6 +1,5 @@
 package org.rhythmeta.rhymes
 
-import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,7 +46,7 @@ internal fun RootPages(
     otogame: () -> Unit,
     sgwcmaid: (String) -> Unit,
     favorites: Set<String>,
-    preview: (Uri) -> Unit,
+    scanData: () -> Unit, record: suspend (Play) -> Unit,
     active: Boolean,
     restoreIme: Boolean = false,
     onRestoreImeHandled: () -> Unit = {},
@@ -61,7 +60,10 @@ internal fun RootPages(
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
                 { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openScores, openRecommendations, openDan, openCollectibles, ::pending)
-            1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview, openImport = sgwcmaid)
+            1 -> key(profile?.id) {
+                ScannerPage(active && tabs.selectedIndex == 1, profile, history, showSong, sgwcmaid,
+                    scanData, staticData, { profiles(null) }, record)
+            }
             2 -> key(profile?.id) {
                 SongsPage(profile, history, staticData, showSong, favorites,
                     profiles = { profiles(null) },

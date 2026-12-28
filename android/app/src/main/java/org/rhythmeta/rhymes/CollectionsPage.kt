@@ -3,6 +3,7 @@ package org.rhythmeta.rhymes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -284,12 +285,18 @@ internal fun FolderRow(
     catalog: InstalledCatalog?, profile: Profile, checked: Boolean? = null, enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val previews = remember(entries, tracks, catalog, profile) {
+    val previews = remember(entries, tracks, catalog, profile, checked == null) {
         if (catalog == null) emptyList() else entries.asSequence()
-            .mapNotNull { tracks[it.songId] }
-            .filter { it.playable && it.imageName in catalog.covers }
-            .distinctBy { it.imageName }
-            .take(4).map { it.asRow(profile, catalog) }.toList()
+            .mapNotNull { entry ->
+                val song = tracks[entry.songId] ?: return@mapNotNull null
+                if (!song.playable || song.imageName !in catalog.covers) return@mapNotNull null
+                val chart = if (profile.game == Game.CHUNITHM && checked == null) song.charts.find {
+                    it.type.equals(entry.chartType, true) && it.difficulty.equals(entry.difficulty, true)
+                } else null
+                song.asRow(profile, catalog, actualChart = chart)
+            }
+            .distinctBy { it.song?.imageName }
+            .take(4).toList()
     }
     MochiListRow(
         title = folder.name, subtitle = "${entries.size} 张谱面",
@@ -301,17 +308,27 @@ internal fun FolderRow(
 }
 
 @Composable
+private fun FolderJacket(row: SongRow, modifier: Modifier) {
+    val level = row.actualChart?.level()
+    val frame = if (level == "WE" || level == "ULT") {
+        val brush = chartHorizontalBrush(level, chartColor(Game.CHUNITHM, level, dark = false))
+        Modifier.border(2.dp, brush, MochiRoundedRectangle(5.dp))
+    } else Modifier
+    Jacket(row, modifier.then(frame))
+}
+
+@Composable
 private fun FolderPreview(rows: List<SongRow>) {
     Box(Modifier.size(52.dp).clip(MochiRoundedRectangle(10.dp)), contentAlignment = Alignment.Center) {
         when (rows.size) {
             0 -> Symbol("folder-heart", size = 28)
-            1 -> Jacket(rows.first(), Modifier.fillMaxSize())
+            1 -> FolderJacket(rows.first(), Modifier.fillMaxSize())
             else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Split two covers vertically, then subdivide each column as more covers appear.
                 repeat(2) { column ->
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Jacket(rows[column], Modifier.weight(1f).fillMaxWidth())
-                        rows.getOrNull(column + 2)?.let { Jacket(it, Modifier.weight(1f).fillMaxWidth()) }
+                        FolderJacket(rows[column], Modifier.weight(1f).fillMaxWidth())
+                        rows.getOrNull(column + 2)?.let { FolderJacket(it, Modifier.weight(1f).fillMaxWidth()) }
                     }
                 }
             }

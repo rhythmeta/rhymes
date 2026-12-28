@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.semantics.contentDescription
@@ -33,13 +34,15 @@ class RhymesApplication : Application() {
     internal val cloud by lazy { CloudAccount(this) }
     internal val communityAliases by lazy { CommunityAliases(this) }
     internal val songPreferences by lazy { Game.entries.associateWith { SongPreferences(this, it) } }
+    internal val scanFiles by lazy { ScanFiles(noBackupFilesDir.resolve("scanner")) }
     val updates by lazy { CatalogUpdates(noBackupFilesDir.resolve("catalog").path) }
 }
 
 internal val LocalCatalogs = compositionLocalOf<Map<Game, InstalledCatalog>> { emptyMap() }
 
 @Composable
-internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit) {
+internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boolean = false) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(if (scan) 1 else 0) }
     val context = LocalContext.current
     val activity = LocalActivity.current as MainActivity
     fun download(action: () -> Unit) {
@@ -54,7 +57,8 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit) {
     val pending = states.filter { it.stage != UpdateStage.READY }
     val size = pending.takeIf { it.isNotEmpty() && it.all { state -> state.remote?.bytes != null } }
         ?.sumOf { it.remote?.bytes ?: 0L }
-    LaunchedEffect(updates) {
+    LaunchedEffect(updates, tab) {
+        if (tab != 0) return@LaunchedEffect
         activity.requestDownloadNotifications()
         updates.checkAll()
     }
@@ -76,7 +80,7 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit) {
         },
         title = "静态数据",
         navigationIcon = { MochiBackButton(onClick = back) },
-        onRefresh = if (busy) null else {
+        onRefresh = if (busy || tab != 0) null else {
             {
                 touching.first { !it }
                 updates.checkAll()
@@ -84,6 +88,11 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit) {
         },
         contentSpacing = 16.dp,
     ) {
+        MochiSegmentedControl(tab, { tab = it }, persistentListOf("曲库", "扫描"), Modifier.fillMaxWidth())
+        if (tab == 1) {
+            ScanResources((context.applicationContext as RhymesApplication).scanFiles)
+            return@MochiLargeTitleScaffold
+        }
         Action(when {
             checking -> "正在检查版本…"
             busy -> "正在更新 · ${states.count { it.stage == UpdateStage.READY }} / 2 已就绪"
@@ -197,3 +206,85 @@ internal fun Long.speed(): String = if (this < 1_000) "$this B/s" else "${fileSi
 
 private fun Long.fileSize(): String = if (this >= 1_000_000)
     "%.2f MB".format(Locale.ROOT, this / 1_000_000.0) else "${this / 1_000} KB"
+
+@Composable
+private fun ScanResources(files: ScanFiles) {
+    val states by files.states.collectAsState()
+    val busy = states.values.any { it.progress != null } || states.size < ScanPack.entries.size
+    if (states.size == ScanPack.entries.size && ScanPack.Runtime.assets.isNotEmpty()) {
+        Game.entries.forEach { game ->
+            val missing = requiredPacks(game).filter { states[it]?.ready != true }
+            if (missing.isNotEmpty()) {
+                Action("下载 ${games[game.ordinal]} 所需资源 · ${missing.sumOf { it.bytes }.fileSize()}", enabled = !busy) {
+                    missing.forEach { files.change(it) }
+                }
+            }
+        }
+    }
+    val colors = MochiTheme.colorScheme
+    var deletionTarget by remember { mutableStateOf<ScanPack?>(null) }
+    var confirming by remember { mutableStateOf(false) }
+    val groups = remember {
+        listOf(
+            "依赖" to listOf(ScanPack.Runtime),
+            "模型" to listOf(ScanPack.Ocr, ScanPack.Mai, ScanPack.Chuni),
+        )
+    }
+    groups.forEach { (title, packs) ->
+        MochiListSection(header = title) {
+            packs.forEach { pack ->
+                val status = states[pack]
+                val percent = status?.progress
+                if (status?.ready == true) {
+                    val subtitle = "已安装 · ${pack.assets.sumOf { it.size.toLong() }.fileSize()}"
+                    if (busy) {
+                        MochiListRow(pack.label, subtitle = subtitle)
+                    } else {
+                        MochiSwipeRow(
+                            actions = listOf(MochiSwipeAction("删除", colors.error, {
+                                deletionTarget = pack
+                                confirming = true
+                            }, contentColor = colors.onError)),
+                            fullSwipe = false,
+                            dividerInset = MochiListDefaults.RowPadding,
+                        ) {
+                            MochiListRow(pack.label, subtitle = subtitle)
+                        }
+                    }
+                } else {
+                    MochiListRow(pack.label, subtitle = when {
+                        status == null -> "正在校验"
+                        pack.assets.isEmpty() -> "当前设备不支持"
+                        percent != null -> "正在下载 · $percent%"
+                        else -> status.error ?: pack.bytes.fileSize()
+                    }, trailing = {
+                        MochiDownloadButton(state = if (percent != null) MochiDownloadState.Loading(percent / 100f)
+                            else MochiDownloadState.Idle, label = if (status?.error == null) "下载" else "重试",
+                            enabled = pack.assets.isNotEmpty() && (!busy || percent != null),
+                            onClick = { if (percent != null) files.cancel(pack) else files.change(pack) })
+                    })
+                }
+            }
+        }
+    }
+    deletionTarget?.let { pack ->
+        val affected = when (pack) {
+            ScanPack.Runtime, ScanPack.Ocr -> "maimai 和 CHUNITHM"
+            ScanPack.Mai -> "maimai"
+            ScanPack.Chuni -> "CHUNITHM"
+        }
+        MochiDialog(
+            visible = confirming, onDismissRequest = { confirming = false },
+            title = "删除「${pack.label}」？",
+            message = "删除后，需重新下载该资源才能使用 $affected 的扫描查歌和成绩识别功能。已保存的成绩不受影响。",
+            actions = persistentListOf(
+                MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirming = false },
+                MochiDialogAction("删除", MochiDialogActionRole.Destructive,
+                    enabled = !busy && states[pack]?.ready == true) {
+                    confirming = false
+                    files.change(pack, remove = true)
+                },
+            ),
+        )
+    }
+}

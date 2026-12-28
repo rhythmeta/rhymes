@@ -226,7 +226,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, SGWCMAID }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
@@ -323,7 +323,6 @@ internal fun Rhymes(
         }
     }
     val history = remember(resolved) { resolved.plays.asReversed() }
-    var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
         pendingId = id
         switchScope.async {
@@ -388,7 +387,8 @@ internal fun Rhymes(
                 astroDx = { open(Page.ASTRO_DX) },
                 importScores = { open(if (it == ScoreSource.FISH) Page.FISH_IMPORT else Page.LXNS_IMPORT) },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
-                preview = { uri -> photo = uri; open(Page.PHOTO) },
+                scanData = { if (nav.current == route) nav.push("STATIC_DATA:scan") },
+                record = { play -> save { data -> data.record(play) } },
                 active = nav.current == route,
                 restoreIme = restoreSongsIme,
                 onRestoreImeHandled = { restoreSongsIme = false },
@@ -397,7 +397,7 @@ internal fun Rhymes(
                 library, createRequested = page == Page.CREATE, back = ::back, save = save,
             )
             Page.STATIC_DATA -> StaticDataPage(
-                (androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication).updates, ::back,
+                (androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication).updates, ::back, scan = route == "STATIC_DATA:scan",
             )
             Page.SGWCMAID -> {
                 val eligible = library.profiles.filter { it.game == Game.MAIMAI && it.server == Server.CN }
@@ -467,7 +467,6 @@ internal fun Rhymes(
                     }
                 }
             }
-            Page.PHOTO -> PhotoPreview(photo, ::back)
             Page.COLLECTIBLES, Page.COLLECTIBLE, Page.UNLISTED -> {
                 if (profile == null || profile.game != Game.MAIMAI) LaunchedEffect(route) { back() }
                 else {

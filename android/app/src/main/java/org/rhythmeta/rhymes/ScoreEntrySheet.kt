@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,6 +70,7 @@ internal data class ScoreEntryTarget(
     val best: Play?,
     val maxDx: Int,
     val levelLabel: String?,
+    val scan: ScanReading? = null,
 )
 
 private data class ScoreChoice(val label: String, val value: String?)
@@ -134,12 +134,14 @@ internal fun RecordScoreSheet(
     val key = target.key
     val best = target.best
 
-    val initialAchievement = (best?.result as? ResultValue.Mai)?.achievement?.let(::formatAchievement).orEmpty()
-    val initialScore = (best?.result as? ResultValue.Chuni)?.score?.toString().orEmpty()
-    val initialDx = best?.dxScore?.takeIf { it > 0 }?.toString().orEmpty()
-    val initialCombo = normalizeCombo(profile.game, best?.combo).orEmpty()
-    val initialSync = if (mai) normalizeMaiSync(best?.sync).orEmpty() else normalizeChuniChain(best?.sync).orEmpty()
-    val initialClear = normalizeClear(best?.clear) ?: "CLEAR"
+    val scan = target.scan
+    val previous = best.takeIf { scan == null }
+    val initialAchievement = (scan?.achievement ?: (previous?.result as? ResultValue.Mai)?.achievement)?.let(::formatAchievement).orEmpty()
+    val initialScore = (scan?.score ?: (previous?.result as? ResultValue.Chuni)?.score)?.toString().orEmpty()
+    val initialDx = (scan?.dx ?: previous?.dxScore?.takeIf { it > 0 })?.toString().orEmpty()
+    val initialCombo = normalizeCombo(profile.game, scan?.combo ?: previous?.combo).orEmpty()
+    val initialSync = if (mai) normalizeMaiSync(scan?.sync ?: previous?.sync).orEmpty() else normalizeChuniChain(previous?.sync).orEmpty()
+    val initialClear = normalizeClear(scan?.clear ?: previous?.clear) ?: "CLEAR"
 
     var achievementText by rememberSaveable(key) { mutableStateOf(initialAchievement) }
     var scoreText by rememberSaveable(key) { mutableStateOf(initialScore) }
@@ -396,20 +398,21 @@ private fun ScoreEntrySongCard(game: Game, target: ScoreEntryTarget) {
     val dark = MochiTheme.colorScheme.isDark
     val accent = chartColor(game, target.difficulty, dark)
     val brush = chartBrush(target.difficulty, accent, false)
+    val ink = chartHorizontalBrush(target.difficulty, accent)
     val shape = MochiTheme.shapes.extraLarge
-    val surface = accent.copy(alpha = if (dark) 0.20f else 0.10f).compositeOver(MochiDefaults.groupedContainer())
+    val background = chartBrush(target.difficulty, accent, false, if (dark) .20f else .10f)
     val levelValue = if (target.constant > 0.0) {
         "%.1f".format(Locale.ROOT, target.constant)
     } else {
         target.levelLabel?.takeIf { it.isNotBlank() } ?: "—"
     }
     MochiSurface(
-        modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.18f), shape),
+        modifier = Modifier.fillMaxWidth().border(1.dp, chartBrush(target.difficulty, accent, false, .18f), shape),
         shape = shape,
-        color = surface,
+        color = MochiDefaults.groupedContainer(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().background(background, shape).padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(4.dp).height(44.dp).background(brush, CircleShape))
@@ -433,8 +436,7 @@ private fun ScoreEntrySongCard(game: Game, target: ScoreEntryTarget) {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = target.difficultyLabel,
-                    style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.Bold),
-                    color = accent,
+                    style = MochiTheme.textStyles.subhead.copy(brush = ink, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
                 Row(
@@ -451,8 +453,7 @@ private fun ScoreEntrySongCard(game: Game, target: ScoreEntryTarget) {
                     }
                     Text(
                         text = levelValue,
-                        style = MochiTheme.textStyles.navTitle.copy(fontWeight = FontWeight.Bold),
-                        color = accent,
+                        style = MochiTheme.textStyles.navTitle.copy(brush = ink, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                     )
                 }

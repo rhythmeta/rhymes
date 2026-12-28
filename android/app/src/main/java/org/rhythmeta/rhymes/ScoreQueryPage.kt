@@ -240,7 +240,7 @@ private fun ScoreCover(
     val style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.Bold,
         fontSize = if (compact) 8.sp else 10.sp, lineHeight = if (compact) 10.sp else 13.sp)
     MochiSurface(modifier.mochiNavSource(from, 8.dp, surface)
-        .border(if (compact) 1.dp else 2.dp, chartBrush(play.difficulty, accent, false), shape)
+        .border(if (compact) 1.dp else 2.dp, chartHorizontalBrush(play.difficulty, accent), shape)
         .semantics { contentDescription = "${row.displayTitle} ${play.difficulty} $rank ${play.result.display()}" },
         shape = shape, color = surface, onClick = open) {
         Box(Modifier.fillMaxSize()) {
