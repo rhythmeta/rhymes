@@ -260,6 +260,7 @@
     <string name="text_transfer">"繼承 %1$s？"</string>
     <string name="text_this_replaces_local_profiles_scores_and_collections">"將替換兩個遊戲的本機檔案、成績與收藏。建議先備份目前資料。"</string>
     <string name="text_download_and_verify_the_backup_then_merge">"下載並驗證這份備份，合併檔案、成績和收藏。保留已有記錄與目前檔案。"</string>
+    <string name="text_transfer_once">"%1$s 只能繼承一次。繼承成功後將無法再選擇其他備份。"</string>
     <string name="text_replace_and_restore">"替換並恢復"</string>
     <string name="text_collectible_details">"收藏品詳情"</string>
     <string name="text_copied">"已複製"</string>

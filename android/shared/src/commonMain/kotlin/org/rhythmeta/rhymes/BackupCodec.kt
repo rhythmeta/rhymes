@@ -6,7 +6,11 @@ import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
 import okio.Buffer
+import okio.BufferedSource
 import okio.ByteString.Companion.toByteString
+import okio.GzipSource
+import okio.buffer
+import okio.use
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -72,6 +76,21 @@ object BackupCodec {
         return value
     }
 
+    private fun partitions(data: BufferedSource, rawSize: Long): Map<Game, Int> {
+        checkBackup(rawSize >= 12 && data.readInt() == RHY1, SharedMessage.InvalidRhymesBackupHeader())
+        val mai = data.readInt()
+        val chuni = data.readInt()
+        checkBackup(mai >= 0 && chuni >= 0 && 12L + mai + chuni == rawSize && rawSize > 12,
+            SharedMessage.InvalidRhymesBackupPartitionSize())
+        return buildMap {
+            if (mai > 0) put(Game.MAIMAI, mai)
+            if (chuni > 0) put(Game.CHUNITHM, chuni)
+        }
+    }
+
+    internal fun gamesInHeader(prefix: ByteArray, rawSize: Long): Set<Game> =
+        GzipSource(Buffer().write(prefix)).buffer().use { partitions(it, rawSize).keys }
+
     fun decode(bytes: ByteArray, backup: CloudBackup): List<BackupSnapshot> {
         checkBackup(bytes.size.toLong() == backup.size && backup.uncompressedSize in 1..MAX_RAW.toLong(), SharedMessage.InvalidBackupSize())
         val raw = try {
@@ -86,13 +105,8 @@ object BackupCodec {
             return listOf(part)
         }
         val data = Buffer().write(raw)
-        checkBackup(data.size >= 12 && data.readInt() == RHY1, SharedMessage.InvalidRhymesBackupHeader())
-        val mai = data.readInt()
-        val chuni = data.readInt()
-        checkBackup(mai >= 0 && chuni >= 0 && mai.toLong() + chuni == data.size, SharedMessage.InvalidRhymesBackupPartitionSize())
-        return buildList {
-            if (mai > 0) add(parse(data.readByteArray(mai.toLong()), "maimaid"))
-            if (chuni > 0) add(parse(data.readByteArray(chuni.toLong()), "chunithmd"))
+        return partitions(data, data.size).map { (game, size) ->
+            parse(data.readByteArray(size.toLong()), game.backupName)
         }.also { checkBackup(it.isNotEmpty() && it.sumOf { part -> part.profiles.size } == backup.profileCount, SharedMessage.ProfileCountDiffersFromTheCloudRecord()) }
     }
 
@@ -117,6 +131,7 @@ object BackupCodec {
                     BackupProfile(id = wireIds.getValue(it.id), name = it.name, server = it.server.name.lowercase(),
                         title = it.title, plate = if (game == Game.MAIMAI) it.title else "", gameVersion = it.gameVersion.orEmpty(),
                         active = it == active, createdAt = it.createdAt, avatar = avatars[it.id] ?: byteArrayOf(),
+                        avatarUrl = if (game == Game.MAIMAI) MaiPresetAvatar.fromFile(it.avatarFile)?.let(MaiPresetAvatar::url).orEmpty() else "",
                         b35Count = game.oldSlots, b15Count = game.newSlots)
                 }, scores = best, playRecords = records, collections = library.collections[game].orEmpty(),
                 collectionItems = library.collectionItems[game].orEmpty(),

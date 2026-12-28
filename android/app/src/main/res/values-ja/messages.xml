@@ -260,6 +260,7 @@
     <string name="text_transfer">"%1$s を引き継ぎますか？"</string>
     <string name="text_this_replaces_local_profiles_scores_and_collections">"両ゲームのプロフィール、スコア、コレクションを置き換えます。事前のバックアップをおすすめします。"</string>
     <string name="text_download_and_verify_the_backup_then_merge">"バックアップをダウンロードして検証し、プロフィール、スコア、コレクションを統合します。既存の記録と現在のプロフィールは保持されます。"</string>
+    <string name="text_transfer_once">"%1$s からの引き継ぎは一度だけです。引き継ぎが完了すると、別のバックアップは選べません。"</string>
     <string name="text_replace_and_restore">"置き換えて復元"</string>
     <string name="text_collectible_details">"コレクション詳細"</string>
     <string name="text_copied">"コピーしました"</string>

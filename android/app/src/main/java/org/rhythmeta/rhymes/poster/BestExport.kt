@@ -75,7 +75,7 @@ private suspend fun renderPoster(
     context: Context, profile: Profile, catalog: InstalledCatalog?, poster: BestPoster,
     settings: BestSettings, dark: Boolean,
 ): File = withContext(Dispatchers.Default) {
-    val avatar = profile.avatarFile?.let { AvatarFiles(context).file(it) }
+    val avatar = profile.avatarFile?.let { AvatarFiles(context).resolve(it) }
     val version = profile.copy(gameVersion = settings.version ?: profile.gameVersion)
         .versionLabel(catalog?.versions ?: VersionIndex.bundled)
     val server = profile.server.displayName

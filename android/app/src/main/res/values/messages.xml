@@ -250,6 +250,7 @@
     <string name="text_transfer">"引继 %1$s？"</string>
     <string name="text_this_replaces_local_profiles_scores_and_collections">"将替换两个游戏的本地档案、成绩与收藏。建议先备份当前数据。"</string>
     <string name="text_download_and_verify_the_backup_then_merge">"下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。"</string>
+    <string name="text_transfer_once">"%1$s 只能引继一次。引继成功后将无法再选择其他备份。"</string>
     <string name="text_replace_and_restore">"替换并恢复"</string>
     <string name="text_collectible_details">"收藏品详情"</string>
     <string name="text_copied">"已复制"</string>

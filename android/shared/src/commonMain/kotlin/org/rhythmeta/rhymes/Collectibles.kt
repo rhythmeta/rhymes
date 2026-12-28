@@ -1,6 +1,32 @@
 package org.rhythmeta.rhymes
 
+import io.ktor.http.Url
 import kotlinx.serialization.Serializable
+
+object MaiPresetAvatar {
+    fun url(id: Int) = "$MAI_ASSETS/collections/icon/$id.png"
+
+    // Extract the numeric ID only. Always resolve artwork on our current asset host.
+    fun fromUrl(value: String): Int? {
+        if (!value.startsWith("https://")) return null
+        val uri = runCatching { Url(value) }.getOrNull() ?: return null
+        val path = uri.encodedPath
+        val directory = path.substringBeforeLast('/')
+        val known = (uri.host == "assets2.lxns.net" && directory == "/maimai/icon") ||
+            directory.endsWith("/lxns-icons") ||
+            (uri.host == Url(MAI_ASSETS).host && directory.endsWith("/collections/icon"))
+        if (!known) return null
+        return path.substringAfterLast('/').removeSuffix(".png").toIntOrNull()?.takeIf { it > 0 }
+    }
+
+    // URL-only presets share collectible artwork. Local copies use icon-<id>-<uuid>.png.
+    fun reference(id: Int) = "icon-$id-preset.png"
+
+    fun fromFile(name: String?): Int? {
+        if (name == null || !name.startsWith("icon-")) return null
+        return name.removePrefix("icon-").substringBefore('-').toIntOrNull()?.takeIf { it > 0 }
+    }
+}
 
 @Serializable
 class Collectible(

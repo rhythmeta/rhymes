@@ -11,12 +11,21 @@ fun Library.mergeBackup(
     val merged = profiles.toMutableList()
     val owners = snapshot.profiles.associate { remote ->
         val previous = merged.firstOrNull { it.game == game && it.sourceId == remote.id }
+        val preset = if (game == Game.MAIMAI && remote.avatar.isEmpty()) {
+            MaiPresetAvatar.fromUrl(remote.avatarUrl)?.let(MaiPresetAvatar::reference)
+        } else null
         val collision = merged.indexOfFirst { it.game == game && it.sourceId == null && it.id == remote.id }
         if (collision >= 0) merged[collision] = merged[collision].copy(sourceId = Uuid.random().toString())
         val id = previous?.id ?: remote.id.takeUnless { key -> merged.any { it.id == key } } ?: Uuid.random().toString()
-        val owner = previous ?: Profile(id, remote.name, game, Server.valueOf(remote.server.uppercase()),
-            remote.title.ifBlank { remote.plate }, remote.gameVersion.ifBlank { null }, avatars[remote.id],
-            remote.id, remote.createdAt).also(merged::add)
+        val owner = when {
+            previous == null -> Profile(id, remote.name, game, Server.valueOf(remote.server.uppercase()),
+                remote.title.ifBlank { remote.plate }, remote.gameVersion.ifBlank { null }, avatars[remote.id] ?: preset,
+                remote.id, remote.createdAt).also(merged::add)
+            previous.avatarFile == null && preset != null -> previous.copy(avatarFile = preset).also {
+                merged[merged.indexOf(previous)] = it
+            }
+            else -> previous
+        }
         remote.id to owner
     }
     val indexes = owners.values.map { it.server }.distinct().associateWith { server ->

@@ -185,11 +185,36 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
         if(!response.status.isSuccess())throw RhythmetaApiError(response.status.value,"Backup upload failed.")
         request("rhymes/v1/backups/${upload.id}/commit","POST")
     }
-    suspend fun download(backup:CloudBackup):List<BackupSnapshot> {
+    private fun validateDownload(backup: CloudBackup) {
         checkBackup(backup.game in listOf("maimaid", "chunithmd", "rhymes") && backup.formatVersion == 1,
             SharedMessage.UnsupportedBackupVersion())
         checkBackup(backup.size in 1..BackupCodec.MAX_COMPRESSED.toLong(), SharedMessage.BackupIsEmptyOrExceeds64Mib())
         checkBackup(Url(backup.downloadUrl).protocol == URLProtocol.HTTPS, SharedMessage.InvalidBackupDownloadUrl())
+    }
+
+    // The list has no game breakdown. Only use this prefix for button availability.
+    suspend fun rhymesBackupGames(backup: CloudBackup): Set<Game> {
+        require(backup.game == "rhymes")
+        validateDownload(backup)
+        val prefix = ByteArray(minOf(4096, backup.size.toInt()))
+        return client.prepareGet(backup.downloadUrl) {
+            header(HttpHeaders.AcceptEncoding, "identity")
+            header("Range", "bytes=0-${prefix.lastIndex}")
+        }.execute { response ->
+            check(response.status.value == 206 || response.status.value == 200)
+            val channel = response.bodyAsChannel()
+            var offset = 0
+            while (offset < prefix.size) {
+                val count = channel.readAvailable(prefix, offset, prefix.size - offset)
+                check(count >= 0)
+                offset += count
+            }
+            BackupCodec.gamesInHeader(prefix, backup.uncompressedSize)
+        }
+    }
+
+    suspend fun download(backup:CloudBackup):List<BackupSnapshot> {
+        validateDownload(backup)
         val response=client.get(backup.downloadUrl){header(HttpHeaders.AcceptEncoding,"identity")}
         if(response.status!=HttpStatusCode.OK)throw RhythmetaApiError(response.status.value,"Backup download failed.")
         val channel=response.bodyAsChannel();val output=Buffer();val buffer=ByteArray(65536)

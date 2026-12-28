@@ -260,6 +260,7 @@
     <string name="text_transfer">"Transfer %1$s?"</string>
     <string name="text_this_replaces_local_profiles_scores_and_collections">"This replaces local profiles, scores and collections for both games. Back up your data first."</string>
     <string name="text_download_and_verify_the_backup_then_merge">"Download and verify the backup, then merge profiles, scores and collections. Existing records and the active profile are kept."</string>
+    <string name="text_transfer_once">"You can transfer from %1$s only once. After a successful transfer, you can’t choose another backup from this game."</string>
     <string name="text_replace_and_restore">"Replace and restore"</string>
     <string name="text_collectible_details">"Collectible details"</string>
     <string name="text_copied">"Copied"</string>

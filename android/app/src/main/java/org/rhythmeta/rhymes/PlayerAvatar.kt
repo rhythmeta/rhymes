@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiAvatar
 import ui.feice.mochi.list.MochiListIconTile
@@ -27,19 +28,33 @@ private val avatarCache = object : android.util.LruCache<String, Bitmap>(12 * 10
 internal class AvatarFiles(private val context: Context) {
     private val directory = File(context.filesDir, "profile-avatars")
 
-    internal fun file(name: String): File {
+    private fun file(name: String): File {
         require(name == File(name).name && name.endsWith(".png"))
         return File(directory, name)
     }
 
-    fun bytes(name: String) = file(name).readBytes()
+    private fun presetId(name: String) = MaiPresetAvatar.fromFile(name)?.takeIf { name == MaiPresetAvatar.reference(it) }
 
-    fun stage(bytes: ByteArray): String {
+    suspend fun resolve(name: String): File? {
+        val id = presetId(name) ?: return file(name)
+        return try {
+            CollectibleImages.resolve(context, MaiPresetAvatar.url(id))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun bytes(name: String): ByteArray? = if (presetId(name) == null) file(name).readBytes() else null
+
+    fun stage(bytes: ByteArray, iconId: Int? = null): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         require(bounds.outWidth in 1..4096 && bounds.outHeight in 1..4096)
         directory.mkdirs()
-        val target = file("${UUID.randomUUID()}.png")
+        val prefix = iconId?.let { "icon-$it-" }.orEmpty()
+        val target = file("$prefix${UUID.randomUUID()}.png")
         try {
             target.writeBytes(bytes)
             return target.name
@@ -50,7 +65,7 @@ internal class AvatarFiles(private val context: Context) {
     }
 
     suspend fun read(name: String): Bitmap? = withContext(Dispatchers.IO) {
-        avatarCache.get(name) ?: BitmapFactory.decodeFile(file(name).path)?.also { avatarCache.put(name, it) }
+        avatarCache.get(name) ?: resolve(name)?.let { BitmapFactory.decodeFile(it.path) }?.also { avatarCache.put(name, it) }
     }
 
     suspend fun decodePhoto(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
@@ -80,7 +95,7 @@ internal class AvatarFiles(private val context: Context) {
     }
 
     suspend fun remove(name: String?) = withContext(Dispatchers.IO) {
-        if (name != null) {
+        if (name != null && presetId(name) == null) {
             avatarCache.remove(name)
             file(name).delete()
         }

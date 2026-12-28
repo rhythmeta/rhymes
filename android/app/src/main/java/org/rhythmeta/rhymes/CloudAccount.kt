@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import ui.feice.mochi.basic.*
@@ -34,7 +37,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private val clients = persistentListOf("rhymes", "maimaid", "chunithmd")
+private val clients = listOf("rhymes") + Game.entries.map { it.backupName }
+
+private fun legacyStatusKey(userId: String, client: String) =
+    if (client == "rhymes") null else stringPreferencesKey("legacy_backup_${userId}_$client")
 
 internal sealed interface CloudTask {
     data object Login : CloudTask
@@ -60,6 +66,19 @@ internal class CloudAccount(private val app: RhymesApplication) {
         private set
     val busy get() = active != null
     private var authTask: CloudTask = CloudTask.Login
+    private val backupGames = mutableStateMapOf<String, Set<Game>>()
+
+    // A null result means only one library is installed and the header is still unknown.
+    fun canRestore(backup: CloudBackup, installed: Set<Game>): Boolean? = when {
+        backup.game != "rhymes" -> installed.any { it.backupName == backup.game }
+        installed.isEmpty() -> false
+        installed.size == Game.entries.size -> true
+        else -> backupGames[backup.sha256]?.let { installed.containsAll(it) }
+    }
+
+    suspend fun inspectBackup(backup: CloudBackup) {
+        backupGames[backup.sha256] = api.rhymesBackupGames(backup)
+    }
 
     fun clearMessage() {
         message = null
@@ -93,8 +112,31 @@ internal class CloudAccount(private val app: RhymesApplication) {
     }
 
     private suspend fun reload() {
-        val lists = clients.associateWith { api.listBackups(it) }
+        val userId = api.session.value?.user?.id ?: return
+        val prefs = app.store.data.first()
+        val lists = mutableMapOf<String, List<CloudBackup>>()
+        var failure: Exception? = null
+        for (client in clients) {
+            val key = legacyStatusKey(userId, client)
+            if (key != null && prefs[key] != null) continue
+            val entries = try {
+                api.listBackups(client)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (e is RhythmetaApiError && e.status == 401) throw e
+                // Keep other lists usable and retry this client on the next refresh.
+                if (failure == null) failure = e
+                continue
+            }
+            if (key != null && entries.isEmpty()) {
+                app.store.edit { it[key] = "empty" }
+            } else {
+                lists[client] = entries
+            }
+        }
         withContext(Dispatchers.Main) { backups = lists }
+        failure?.let { throw it }
     }
 
     fun refresh() = runTask(CloudTask.Refresh) {
@@ -135,15 +177,20 @@ internal class CloudAccount(private val app: RhymesApplication) {
 
     fun backup() = runTask(CloudTask.Backup) {
         val data = local(app.store.data.first()[libraryKey])
-        val images = data.profiles.mapNotNull { p -> p.avatarFile?.let { p.id to avatars.bytes(it) } }.toMap()
+        val images = data.profiles.mapNotNull { p -> p.avatarFile?.let(avatars::bytes)?.let { p.id to it } }.toMap()
         api.backup(BackupCodec.encode(data, images), data.profiles.size, Build.MODEL.ifBlank { "Android" })
-        reload()
+        val entries = api.listBackups("rhymes")
+        withContext(Dispatchers.Main) { backups = backups + ("rhymes" to entries) }
         appString(R.string.text_created_a_rhymes_backup)
     }
 
     fun restore(backup: CloudBackup) = runTask(CloudTask.Restore(backup.id)) {
-        val replace = backup.game == "rhymes"
-        val baseline = app.store.data.first()[libraryKey]
+        val userId = api.session.value?.user?.id ?: return@runTask appString(R.string.text_session_expired_sign_in_again)
+        val key = legacyStatusKey(userId, backup.game)
+        val replace = key == null
+        val initial = app.store.data.first()
+        if (key != null && initial[key] != null) return@runTask appString(R.string.text_refresh_the_backup_list)
+        val baseline = initial[libraryKey]
         val parts = api.download(backup)
         val staged = mutableListOf<String>()
         var merged = if (replace) Library(favorites = Game.entries.associateWith { emptySet() }) else local(baseline)
@@ -151,13 +198,14 @@ internal class CloudAccount(private val app: RhymesApplication) {
             for (part in parts) {
                 val game = Game.entries.single { it.backupName == part.game }
                 val catalog = app.updates.status(game).value.installed
-                if (catalog == null && !replace && (part.scores.isNotEmpty() || part.playRecords.isNotEmpty())) {
-                    throw BackupImportError(appString(R.string.text_download_the_library_in_game_data_before, games[game.ordinal]))
+                if (catalog == null) {
+                    throw BackupImportError(appString(R.string.text_download_library, games[game.ordinal]))
                 }
                 val files = part.profiles.mapIndexedNotNull { index, profile ->
                     if (profile.avatar.isEmpty() || merged.profiles.any { it.game == game && it.sourceId == profile.id }) null
                     else try {
-                        profile.id to avatars.stage(profile.avatar).also(staged::add)
+                        val iconId = if (game == Game.MAIMAI) MaiPresetAvatar.fromUrl(profile.avatarUrl) else null
+                        profile.id to avatars.stage(profile.avatar, iconId).also(staged::add)
                     } catch (e: IllegalArgumentException) {
                         throw BackupImportError(appString(R.string.text_unsupported_avatar_format_or_size_in_profile, index + 1), e)
                     }
@@ -171,6 +219,10 @@ internal class CloudAccount(private val app: RhymesApplication) {
             val encoded = merged.encode()
             app.store.edit { prefs ->
                 if (prefs[libraryKey] != baseline) throw BackupImportError(appString(R.string.text_local_profiles_changed_retry_the_transfer_or))
+                if (key != null) {
+                    if (prefs[key] != null) throw BackupImportError(appString(R.string.text_refresh_the_backup_list))
+                    prefs[key] = "transferred"
+                }
                 prefs[libraryKey] = encoded
             }
         } catch (error: Exception) {
@@ -178,6 +230,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             throw error
         }
         if (replace) local(baseline).profiles.forEach { avatars.remove(it.avatarFile) }
+        else withContext(Dispatchers.Main) { backups = backups - backup.game }
         appString(R.string.text_complete_profiles_plays, if (replace) appString(R.string.text_restore) else appString(R.string.text_merge), merged.profiles.size, merged.plays.count { !it.bestOnly })
     }
 }
@@ -248,19 +301,32 @@ private fun CloudActionRow(
 private fun CloudSnapshots(
     cloud: CloudAccount, staticData: () -> Unit, select: (CloudBackup) -> Unit,
 ) {
-    var source by rememberSaveable { mutableIntStateOf(0) }
-    val client = clients[source]
+    val tabs = clients.filter { it == "rhymes" || it in cloud.backups }.toPersistentList()
+    var selected by rememberSaveable(cloud.user?.id) { mutableStateOf("rhymes") }
+    val client = selected.takeIf { it in tabs } ?: "rhymes"
     val legacy = client != "rhymes"
     val entries = cloud.backups[client]
+    val installed = LocalCatalogs.current.keys
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
             .withLocale(locale).withZone(ZoneId.systemDefault())
     }
-    MochiSegmentedControl(source, { source = it }, clients, Modifier.fillMaxWidth())
+    if (tabs.size > 1) {
+        MochiSegmentedControl(tabs.indexOf(client), { selected = tabs[it] }, tabs, Modifier.fillMaxWidth())
+    }
     if (legacy) {
         MochiListSection(footer = appString(R.string.text_download_the_game_library_first_transferring_merges)) {
             MochiListRow(appString(R.string.text_manage_game_data), onClick = staticData, chevron = true)
+        }
+    } else if (entries.orEmpty().any { cloud.canRestore(it, installed) == false }) {
+        val missing = Game.entries.singleOrNull { it !in installed }
+        MochiListSection {
+            MochiListRow(
+                if (missing == null) appString(R.string.text_download_song_library)
+                else appString(R.string.text_download_library, games[missing.ordinal]),
+                onClick = staticData, chevron = true,
+            )
         }
     }
     if (entries.isNullOrEmpty() && !cloud.busy) {
@@ -271,10 +337,29 @@ private fun CloudSnapshots(
         val date = remember(entry.committedAt, formatter) {
             runCatching { formatter.format(Instant.parse(entry.committedAt)) }.getOrDefault(entry.committedAt)
         }
-        MochiListSection(header = date) {
+        val ready = cloud.canRestore(entry, installed)
+        var failed by remember(entry, cloud.busy, ready) { mutableStateOf(false) }
+        if (ready == null && !cloud.busy) {
+            LaunchedEffect(entry) {
+                try {
+                    cloud.inspectBackup(entry)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    failed = true
+                }
+            }
+        }
+        val footer = when {
+            failed -> appString(R.string.text_refresh_the_backup_list)
+            ready == null && !cloud.busy -> appString(R.string.text_loading)
+            else -> null
+        }
+        MochiListSection(header = date, footer = footer) {
             MochiListRow(entry.deviceName, value = appString(R.string.text_profiles, entry.profileCount))
             CloudActionRow(
-                if (legacy) appString(R.string.text_transfer_backup, client) else appString(R.string.text_restore_from_cloud), "cloud-download", !cloud.busy,
+                if (legacy) appString(R.string.text_transfer_backup, client) else appString(R.string.text_restore_from_cloud),
+                "cloud-download", !cloud.busy && ready == true,
                 loading = cloud.active == CloudTask.Restore(entry.id),
             ) {
                 select(entry)
@@ -375,9 +460,19 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
             title = if (restore) appString(R.string.text_restore_rhymes_backup) else appString(R.string.text_transfer, entry.game),
             message = if (restore) appString(R.string.text_this_replaces_local_profiles_scores_and_collections)
                 else appString(R.string.text_download_and_verify_the_backup_then_merge),
+            content = if (restore) null else {
+                {
+                    Text(
+                        appString(R.string.text_transfer_once, entry.game),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                    )
+                }
+            },
             actions = persistentListOf(
                 MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
-                MochiDialogAction(if (restore) appString(R.string.text_replace_and_restore) else appString(R.string.text_merge), enabled = enabled) {
+                MochiDialogAction(if (restore) appString(R.string.text_replace_and_restore) else appString(R.string.text_merge),
+                    enabled = enabled && cloud.canRestore(entry, LocalCatalogs.current.keys) == true) {
                     confirm = false
                     cloud.restore(entry)
                 },
