@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes
 
 import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
@@ -18,21 +19,24 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
+private const val UPDATE_PROXY = "https://gh-proxy.com"
+
 internal data class UpdateCommit(val sha: String, val title: String)
 
 internal data class NightlyUpdate(
     val code: Int, val name: String, val runId: Long, val bytes: Long, val sha256: String,
     val apkId: Long, val commit: String, val author: String, val builtAt: Long,
-    val changes: List<UpdateCommit>, val viaProxy: Boolean,
+    val changes: List<UpdateCommit>, val incomplete: Boolean,
 ) {
     // A local debug build can be replaced by the published build of the same commit.
     fun isAvailable(installedCode: Long): Boolean =
         code > installedCode || (BuildConfig.DEBUG && code.toLong() == installedCode)
 
     val runUrl get() = "https://github.com/rhythmeta/rhymes/actions/runs/$runId"
-    val artifactUrl get() = "$runUrl/artifacts/$apkId"
+    fun apkUrl(host: String = UPDATE_PROXY) = "$host/$runUrl/artifacts/$apkId"
 }
 
+internal class UnsupportedUpdateAbi : Exception()
 internal class IncompatibleUpdate : Exception()
 
 internal class NightlyUpdates(private val context: RhymesApplication) {
@@ -42,7 +46,6 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
         set(value) { preferences.edit().putBoolean("check_at_startup", value).apply() }
 
     private val repo = "rhythmeta/rhymes"
-    private val proxy = "https://gh-proxy.com"
     private val directory = context.cacheDir.resolve("apk-updates")
 
     suspend fun check(): NightlyUpdate = withContext(Dispatchers.IO) {
@@ -50,7 +53,7 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
         try {
             manifest(preferProxy)
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            if (e is CancellationException || e is UnsupportedUpdateAbi) throw e
             manifest(!preferProxy)
         }
     }
@@ -72,20 +75,29 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
         } finally {
             zip.delete()
         }
+        // Only manifests published before ABI splitting have a top-level universal APK.
+        val packages = if (data.has("artifacts")) data.getJSONObject("artifacts") else null
+        val abi = if (packages == null) null else
+            Build.SUPPORTED_ABIS.firstOrNull { packages.has(it) } ?: throw UnsupportedUpdateAbi()
+        val artifact = if (abi == null) data else requireNotNull(packages).getJSONObject(abi)
         val history = data.optJSONArray("changes")
+        var incomplete = true
         val changes = buildList {
             for (i in 0 until minOf(history?.length() ?: 0, 20)) {
                 val item = history?.optJSONObject(i) ?: continue
                 val sha = item.optString("sha")
-                if (sha == BuildConfig.BUILD_COMMIT) break
+                if (sha.isNotBlank() && sha == BuildConfig.BUILD_COMMIT) {
+                    incomplete = false
+                    break
+                }
                 if (sha.matches(Regex("[0-9a-f]{40}"))) add(UpdateCommit(sha, item.optString("title").take(160)))
             }
         }
         return NightlyUpdate(
             data.getInt("versionCode"), data.getString("versionName"), data.getLong("runId"),
-            data.getLong("bytes"), data.getString("sha256"), data.getLong("apkId"),
+            artifact.getLong("bytes"), artifact.getString("sha256"), artifact.getLong("apkId"),
             data.optString("commit"), data.optString("author").take(100), data.optLong("builtAt"),
-            changes, viaProxy,
+            changes, incomplete,
         ).also {
             require(it.code > 0 && it.runId > 0 && it.apkId > 0 && it.name.matches(Regex("[A-Za-z0-9.+_-]{1,40}")))
             require(it.bytes in 1..268_435_456L && it.sha256.matches(Regex("[a-f0-9]{64}")))
@@ -94,7 +106,7 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
 
     suspend fun download(update: NightlyUpdate, progress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
         try {
-            downloadApk(update, proxy, progress)
+            downloadApk(update, UPDATE_PROXY, progress)
         } catch (e: Exception) {
             if (e is CancellationException || e is IncompatibleUpdate) throw e
             ensureActive()
@@ -107,7 +119,7 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
         val partial = File.createTempFile("rhymes-", ".apk", directory)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
-            get("$host/${update.artifactUrl}") { input ->
+            get(update.apkUrl(host)) { input ->
                 partial.outputStream().use { output ->
                     require(copyLimited(input, output, update.bytes, digest, progress) == update.bytes)
                 }
@@ -185,7 +197,7 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
     // GH-Proxy uses numeric GitHub artifact IDs. Resolve only successful main builds
     // and construct the URL locally rather than following a URL from the manifest.
     private suspend fun proxyManifestUrl(): String {
-        suspend fun api(path: String) = get("$proxy/https://api.github.com/repos/$repo/actions/$path") {
+        suspend fun api(path: String) = get("$UPDATE_PROXY/https://api.github.com/repos/$repo/actions/$path") {
             readJson(it, 512 * 1024L)
         }
         val run = api("workflows/build-apk.yml/runs?branch=main&status=success&per_page=1")
@@ -198,6 +210,6 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
             .single { it.getString("name") == "rhymes-update" && !it.getBoolean("expired") }
         val id = entry.getLong("id")
         require(id > 0)
-        return "$proxy/https://github.com/$repo/actions/runs/$run/artifacts/$id"
+        return "$UPDATE_PROXY/https://github.com/$repo/actions/runs/$run/artifacts/$id"
     }
 }

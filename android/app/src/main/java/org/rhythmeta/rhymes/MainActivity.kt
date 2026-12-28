@@ -259,6 +259,7 @@ internal fun Rhymes(
     val cloud = app.cloud
     val nightlyUpdates = remember(app) { NightlyUpdates(app) }
     var checkRequested by remember { mutableStateOf(false) }
+    val updateSheet = rememberAppUpdateSheet(nightlyUpdates, checkRequested) { checkRequested = false }
     val keyboard = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     fun imeVisible(): Boolean =
@@ -626,7 +627,8 @@ internal fun Rhymes(
                 }
             }
         }
+        // Share the active route's window backdrop without restarting the startup check.
+        if (nav.current == route) updateSheet()
     }
     }
-    AppUpdateHost(nightlyUpdates, checkRequested) { checkRequested = false }
 }

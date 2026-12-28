@@ -17,7 +17,7 @@ rhymes 把 [maimaid](https://github.com/rhythmeta/maimaid) 和 [chunithmd](https
 
 ## Android 下载与更新
 
-[打开 GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml)，登录后从最新成功构建的 Artifacts 直接下载并安装 `rhymes.apk`。后续可在 **设置 → 关于 → 检查更新** 获取新版本。更新要求签名一致，本地 Debug 版通常无法直接覆盖安装发布版。
+[打开 GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml)，登录后从最新成功构建的 Artifacts 下载与设备架构匹配的 `rhymes-<ABI>.apk`。大多数新款 Android 手机选择 `rhymes-arm64-v8a.apk`。从旧的通用版首次升级时需手动安装一次。后续可在 **设置 → 关于 → 检查更新** 获取新版本。更新要求签名一致，本地 Debug 版通常无法直接覆盖安装发布版。
 
 在「关于」页开启 **自动检查更新** 后，每次启动会检查一次，仅在有更新时弹出面板。此选项默认关闭。Debug 版也会提示同版本号的发布包。
 
@@ -89,7 +89,7 @@ cd android
 
 普通构建无需私有部署文件。可选配置由 [app/build.gradle.kts](android/app/build.gradle.kts) 读取。配置会进入 APK，请勿提交私有文件或在公开构建中嵌入敏感信息。
 
-[发布工作流](.github/workflows/build-apk.yml) 在 `main` 分支构建通用 APK。请在 GitHub Actions Secrets 中配置 Base64 编码的 PKCS#12 密钥库 `ANDROID_KEYSTORE_BASE64`、密钥库密码 `ANDROID_KEYSTORE_PASSWORD`、别名 `ANDROID_KEY_ALIAS` 和密钥密码 `ANDROID_KEY_PASSWORD`。应用通过固定名称 `rhymes-update` 和 `rhymes.apk` 获取更新清单与安装包。
+[发布工作流](.github/workflows/build-apk.yml) 在 `main` 分支分别构建 `arm64-v8a`、`armeabi-v7a`、`x86_64` 和 `x86` 四种 APK。本地可在 `android/` 下运行 `./gradlew :app:assembleRelease -PRHYMES_SPLIT_APKS=true` 生成未签名的分架构安装包。请在 GitHub Actions Secrets 中配置 Base64 编码的 PKCS#12 密钥库 `ANDROID_KEYSTORE_BASE64`、密钥库密码 `ANDROID_KEYSTORE_PASSWORD`、别名 `ANDROID_KEY_ALIAS` 和密钥密码 `ANDROID_KEY_PASSWORD`。应用读取 `rhymes-update` 清单，按设备支持的 ABI 优先顺序选择安装包。
 
 ## 代码结构
 

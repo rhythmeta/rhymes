@@ -1074,19 +1074,19 @@
     <string name="text_or_better">"%1$s 以上"</string>
     <string name="text_plate_kiwami">"極"</string>
     <string name="text_plate_sho">"将"</string>
-    <string name="update_current">現在のバージョン</string>
-    <string name="update_latest">最新ビルド</string>
+    <string name="update_latest_description">最新の CI ビルドを使用しています。</string>
+    <string name="update_permission">システム設定で rhymes に不明なアプリのインストールを許可してください。</string>
+    <string name="update_incomplete">一部の古いコミットは表示されない場合があります。</string>
+    <string name="update_changes">現在のビルドからの変更点</string>
+    <string name="update_history">GitHub ですべての変更を表示</string>
+    <string name="update_ready">ダウンロードが完了しました。インストールできます。</string>
     <string name="update_branch">ブランチとコミット</string>
     <string name="update_author">作成者</string>
     <string name="update_built">ビルド日時</string>
-    <string name="update_size">APK サイズ</string>
-    <string name="update_source">更新情報の取得元</string>
-    <string name="update_changes">最近の変更</string>
     <string name="update_github">GitHub でビルドを表示</string>
-    <string name="update_history">コミット履歴を表示</string>
     <string name="update_allow">インストールを許可</string>
-    <string name="update_ready">検証が完了しました。確認画面が表示されたら、rhymes にインストールを許可してください。</string>
     <string name="update_failed">更新できません。通信環境と空き容量を確認するか、後で再試行してください。</string>
+    <string name="update_unsupported_abi">このビルドには、お使いの端末のアーキテクチャに対応する APK がありません。</string>
     <string name="update_incompatible">現在のアプリと署名が異なるため上書きできません。現在のバージョンと同じ配布元から更新してください。</string>
     <string name="update_install">更新をインストール</string>
 </resources>

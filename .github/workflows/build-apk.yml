@@ -42,7 +42,7 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 
-      - name: Build universal release APK
+      - name: Build per-ABI release APKs
         working-directory: android
         env:
           MAIMAID_SGWCMAID: ${{ secrets.MAIMAID_SGWCMAID }}
@@ -64,10 +64,10 @@ jobs:
             printf '%s' "$MAIMAID_SDGA_PLACES_GZIP" | base64 --decode | gzip -dc > "$MAIMAID_SDGA_PLACES_FILE"
             test -s "$MAIMAID_SDGA_PLACES_FILE"
           fi
-          ./gradlew :app:assembleRelease --no-configuration-cache --no-daemon \
+          ./gradlew :app:assembleRelease -PRHYMES_SPLIT_APKS=true --no-configuration-cache --no-daemon \
             --max-workers=3 '-Dorg.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8'
 
-      - name: Sign and verify APK
+      - name: Sign and verify each APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -85,36 +85,83 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           tools="$ANDROID_HOME/build-tools/37.0.0"
           mkdir -p dist
-          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --key-pass env:ANDROID_KEY_PASSWORD --out dist/rhymes.apk \
-            android/app/build/outputs/apk/release/app-release-unsigned.apk
-          "$tools/apksigner" verify --verbose --print-certs dist/rhymes.apk
+          release=android/app/build/outputs/apk/release
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            file=$(jq -er --arg abi "$abi" '
+              [.elements[] | select(any(.filters[]; .filterType == "ABI" and .value == $abi))]
+              | select(length == 1) | .[0].outputFile' "$release/output-metadata.json")
+            apk="dist/rhymes-$abi.apk"
+            "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass env:ANDROID_KEY_PASSWORD --out "$apk" "$release/$file"
+            "$tools/apksigner" verify --verbose --print-certs "$apk"
+          done
 
-      # Raw uploads take their artifact name from the file itself.
-      - name: Upload APK
-        id: apk
+      # Raw uploads accept one file and use its basename as the artifact name.
+      - name: Upload arm64-v8a APK
+        id: arm64
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: dist/rhymes.apk
+          path: dist/rhymes-arm64-v8a.apk
           archive: false
           if-no-files-found: error
           overwrite: true
 
-      - name: Generate update metadata from the built APK
+      - name: Upload armeabi-v7a APK
+        id: arm32
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/rhymes-armeabi-v7a.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload x86_64 APK
+        id: x64
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/rhymes-x86_64.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload x86 APK
+        id: x86
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/rhymes-x86.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Generate update metadata
+        env:
+          APK_IDS: |
+            arm64-v8a ${{ steps.arm64.outputs.artifact-id }}
+            armeabi-v7a ${{ steps.arm32.outputs.artifact-id }}
+            x86_64 ${{ steps.x64.outputs.artifact-id }}
+            x86 ${{ steps.x86.outputs.artifact-id }}
         run: |
           set -euo pipefail
+          while read -r abi id; do
+            [[ -n "$abi" ]] || continue
+            apk="dist/rhymes-$abi.apk"
+            jq -en --arg abi "$abi" --argjson apkId "$id" \
+              --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" \
+              --argjson bytes "$(stat -c %s "$apk")" \
+              'select($apkId > 0 and $bytes > 0) | {($abi): {$apkId, $sha256, $bytes}}'
+          done <<< "$APK_IDS" > dist/packages.json
           git log -20 --first-parent --format='%H %s' | jq -Rn \
             '[inputs | {sha: .[0:40], title: .[41:201]}]' > dist/changes.json
-          jq -e --argjson apkId "${{ steps.apk.outputs.artifact-id }}" \
+          jq -e --slurpfile packages dist/packages.json \
             --arg author "$(git log -1 --format=%an)" --argjson builtAt "$(date +%s)" \
             --slurpfile changes dist/changes.json \
             --argjson runId "$GITHUB_RUN_ID" --arg commit "$GITHUB_SHA" \
-            --arg sha256 "$(sha256sum dist/rhymes.apk | cut -d' ' -f1)" \
-            --argjson bytes "$(stat -c %s dist/rhymes.apk)" \
-            'select(.applicationId == "org.rhythmeta.rhymes" and (.elements | length) == 1)
-             | .elements[0] | select(.versionCode > 0 and .versionName != null)
-             | {versionCode, versionName, $runId, $apkId, $commit, $author, $builtAt, changes: $changes[0], $sha256, $bytes}' \
+            '($packages | add) as $artifacts
+             | select(.applicationId == "org.rhythmeta.rhymes" and ($artifacts | length) == 4)
+             | [.elements[] | {versionCode, versionName}] | unique | select(length == 1)
+             | .[0] | select(.versionCode > 0 and .versionName != null)
+             | {versionCode, versionName, $runId, $artifacts, $commit, $author, $builtAt, changes: $changes[0]}' \
             android/app/build/outputs/apk/release/output-metadata.json > dist/update.json
 
       - name: Upload R8 mapping

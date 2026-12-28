@@ -17,7 +17,7 @@ The app runs on **Android 10 or later** and supports Simplified Chinese, Traditi
 
 ## Android downloads and updates
 
-[Open GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml), sign in and download `rhymes.apk` directly from the latest successful run’s artifacts. Use **Settings → About → Check for updates** for subsequent builds. Updates require matching signatures, so a local debug build usually cannot be updated in place with a release APK.
+[Open GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml), sign in and download the matching `rhymes-<ABI>.apk` from the latest successful run’s artifacts. Most recent Android phones use `rhymes-arm64-v8a.apk`. Users of the original universal build need to install the first per-ABI update manually. Use **Settings → About → Check for updates** for subsequent builds. Updates require matching signatures, so a local debug build usually cannot be updated in place with a release APK.
 
 Enable **Automatically check for updates** in About to check once at startup. The panel opens only when an update is available. This option is off by default. Debug builds also offer release builds with the same version code.
 
@@ -89,7 +89,7 @@ The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. To in
 
 A standard build needs no private deployment files. [app/build.gradle.kts](android/app/build.gradle.kts) reads optional configuration. These values are packaged into the APK. Keep private files out of version control and sensitive values out of public builds.
 
-The [release workflow](.github/workflows/build-apk.yml) builds a universal APK on `main`. Set the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64` (Base64-encoded PKCS#12 keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The updater looks for the fixed artifact names `rhymes-update` and `rhymes.apk` for the manifest and installer.
+The [release workflow](.github/workflows/build-apk.yml) builds separate APKs for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `x86` on `main`. Run `./gradlew :app:assembleRelease -PRHYMES_SPLIT_APKS=true` in `android/` to build unsigned per-ABI APKs locally. Set the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64` (Base64-encoded PKCS#12 keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The updater reads the `rhymes-update` manifest and selects the first available APK in the device’s ABI preference order.
 
 ## Repository layout
 

@@ -1053,19 +1053,19 @@
     <string name="text_or_better">"%1$s 或以上"</string>
     <string name="text_plate_kiwami">"极"</string>
     <string name="text_plate_sho">"将"</string>
-    <string name="update_current">当前版本</string>
-    <string name="update_latest">最新构建</string>
+    <string name="update_latest_description">你正在使用最新的 CI 构建。</string>
+    <string name="update_permission">请在系统设置中允许 rhymes 安装未知应用。</string>
+    <string name="update_incomplete">部分较早的提交可能未显示。</string>
+    <string name="update_changes">自当前版本以来的更新</string>
+    <string name="update_history">在 GitHub 查看全部更改</string>
+    <string name="update_ready">下载完成，可以安装。</string>
     <string name="update_branch">分支与提交</string>
     <string name="update_author">提交者</string>
     <string name="update_built">构建时间</string>
-    <string name="update_size">安装包大小</string>
-    <string name="update_source">清单来源</string>
-    <string name="update_changes">最近更新</string>
     <string name="update_github">在 GitHub 查看构建</string>
-    <string name="update_history">查看完整提交记录</string>
     <string name="update_allow">允许安装</string>
-    <string name="update_ready">安装包已校验。若系统提示，请允许 rhymes 安装应用。</string>
     <string name="update_failed">更新失败。请检查网络和可用空间，或稍后重试。</string>
+    <string name="update_unsupported_abi">此次构建没有适用于当前设备架构的安装包。</string>
     <string name="update_incompatible">安装包与本机应用的签名不同，无法覆盖安装。请使用与当前版本相同的安装来源。</string>
     <string name="update_install">安装更新</string>
 </resources>

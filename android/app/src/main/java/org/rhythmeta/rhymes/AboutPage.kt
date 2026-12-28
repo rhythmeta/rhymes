@@ -32,7 +32,19 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
-import ui.feice.mochi.theme.MochiDefaults
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import java.text.DateFormat
 import java.util.Date
 import ui.feice.mochi.basic.*
@@ -110,7 +122,7 @@ internal fun AboutPage(updates: NightlyUpdates, check: () -> Unit, back: () -> U
     }
 }
 
-private enum class UpdateStep { Checking, Current, Available, Downloading, Ready, Failed, Incompatible }
+private enum class UpdateStep { Checking, Current, Available, Downloading, Ready, Failed, Incompatible, UnsupportedAbi }
 
 @Composable
 private fun UpdateButton(check: () -> Unit) {
@@ -129,7 +141,9 @@ private fun UpdateButton(check: () -> Unit) {
 }
 
 @Composable
-internal fun AppUpdateHost(updates: NightlyUpdates, checkRequested: Boolean, onHandled: () -> Unit) {
+internal fun rememberAppUpdateSheet(
+    updates: NightlyUpdates, checkRequested: Boolean, onHandled: () -> Unit,
+): @Composable () -> Unit {
     val context = LocalContext.current
     var silent by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -169,6 +183,8 @@ internal fun AppUpdateHost(updates: NightlyUpdates, checkRequested: Boolean, onH
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: UnsupportedUpdateAbi) {
+                step = UpdateStep.UnsupportedAbi
             } catch (_: IncompatibleUpdate) {
                 step = UpdateStep.Incompatible
             } catch (_: Exception) {
@@ -210,121 +226,189 @@ internal fun AppUpdateHost(updates: NightlyUpdates, checkRequested: Boolean, onH
         }
     }
 
-    MochiSheet(state = sheet, onDismiss = {
-        task?.cancel()
-        update = null
-        file = null
-        step = UpdateStep.Checking
-    }) {
-        val build = update
-        val title = when {
-            step == UpdateStep.Current -> R.string.text_up_to_date
-            step == UpdateStep.Failed || step == UpdateStep.Incompatible -> R.string.text_update_failed
-            build != null -> R.string.text_update_available
-            else -> R.string.text_check_for_updates
-        }
-        val message = when (step) {
-            UpdateStep.Checking -> appString(R.string.text_checking_versions)
-            UpdateStep.Downloading -> if (percent == 100) appString(R.string.text_verifying)
-                else appString(R.string.text_download_percent, percent)
-            UpdateStep.Ready -> appString(R.string.update_ready)
-            UpdateStep.Failed -> appString(R.string.update_failed)
-            UpdateStep.Incompatible -> appString(R.string.update_incompatible)
-            else -> null
-        }
-        val canInstall = context.packageManager.canRequestPackageInstalls()
-        Column(Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()).navigationBarsPadding()) {
-            MochiSheetHeader(title = appString(title), actions = {
-                MochiBarIconButton(::close) { Symbol("x", label = appString(R.string.text_close)) }
-            })
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                BuildDetails(build, step == UpdateStep.Failed)
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (message != null) Text(message, style = MochiTheme.textStyles.subhead)
-                if (step == UpdateStep.Checking || step == UpdateStep.Downloading && percent == 100)
-                    MochiProgressBar(modifier = Modifier.fillMaxWidth())
-                else if (step == UpdateStep.Downloading) MochiProgressBar(percent / 100f, Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (build != null && step != UpdateStep.Downloading) {
-                        MochiButton(onClick = {
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "rhymes v${build.name} (${build.code})\n${build.artifactUrl}")
-                            }
-                            runCatching { context.startActivity(Intent.createChooser(share, null)) }.onFailure {
-                                Toast.makeText(context, appString(R.string.text_could_not_share), Toast.LENGTH_SHORT).show()
-                            }
-                        }, modifier = Modifier.weight(1f), style = MochiButtonStyle.Tonal) {
-                            Text(appString(R.string.text_share))
-                        }
-                    }
-                    val action = when (step) {
-                        UpdateStep.Ready -> if (canInstall) R.string.update_install else R.string.update_allow
-                        UpdateStep.Available -> R.string.text_download
-                        UpdateStep.Failed -> R.string.text_retry
-                        UpdateStep.Checking, UpdateStep.Downloading -> R.string.text_cancel
-                        else -> R.string.text_done
-                    }
-                    MochiButton(onClick = {
-                        when (step) {
-                            UpdateStep.Available -> request(build)
-                            UpdateStep.Failed -> request()
-                            UpdateStep.Ready -> if (context.packageManager.canRequestPackageInstalls()) install()
-                                else runCatching {
-                                    permission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
-                                }.onFailure { step = UpdateStep.Failed }
-                            else -> close()
-                        }
-                    }, modifier = Modifier.weight(1f)) { Text(appString(action)) }
+    return {
+        MochiSheet(state = sheet, onDismiss = {
+            task?.cancel()
+            update = null
+            file = null
+            step = UpdateStep.Checking
+        }) {
+            UpdatePanel(
+                step, update, percent, ::close, { request() }, { request(update) },
+                install = {
+                    if (context.packageManager.canRequestPackageInstalls()) install()
+                    else runCatching {
+                        permission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+                    }.onFailure { step = UpdateStep.Failed }
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdatePanel(
+    step: UpdateStep, update: NightlyUpdate?, percent: Int, close: () -> Unit,
+    check: () -> Unit, download: () -> Unit, install: () -> Unit,
+) {
+    val context = LocalContext.current
+    val build = update.takeUnless { step == UpdateStep.Current }
+    val title = when {
+        build != null -> R.string.text_update_available
+        step == UpdateStep.Current -> R.string.text_up_to_date
+        else -> R.string.text_check_for_updates
+    }
+    val canInstall = context.packageManager.canRequestPackageInstalls()
+    val message = when (step) {
+        UpdateStep.Checking -> R.string.text_checking_versions
+        UpdateStep.Current -> R.string.update_latest_description
+        UpdateStep.Downloading -> if (percent == 100) R.string.text_verifying else null
+        UpdateStep.Ready -> if (canInstall) R.string.update_ready else R.string.update_permission
+        UpdateStep.Failed -> R.string.update_failed
+        UpdateStep.Incompatible -> R.string.update_incompatible
+        UpdateStep.UnsupportedAbi -> R.string.update_unsupported_abi
+        UpdateStep.Available -> null
+    }
+
+    // Mochi measures the sheet at its largest detent. Limit the scroll viewport to the
+    // visible portion as the user drags between the floating and expanded states.
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val visible = remember(windowHeight) { mutableIntStateOf(windowHeight / 2) }
+    Column(Modifier.fillMaxSize().onGloballyPositioned {
+        visible.intValue = (windowHeight - it.positionInWindow().y.toInt()).coerceAtLeast(windowHeight / 2)
+    }.layout { measurable, constraints ->
+        val height = visible.intValue.coerceAtMost(constraints.maxHeight)
+        val content = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(content.width, constraints.maxHeight) { content.place(0, 0) }
+    }.navigationBarsPadding()) {
+        MochiSheetHeader(
+            title = appString(title),
+            navigationIcon = {
+                if (build != null && step != UpdateStep.Downloading) {
+                    MochiBarIconButton({
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, build.apkUrl())
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(share, null)) }.onFailure {
+                            Toast.makeText(context, appString(R.string.text_could_not_share), Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Symbol("share", label = appString(R.string.text_share)) }
+                }
+            },
+            actions = {
+                if (step == UpdateStep.Available || step == UpdateStep.Failed && build != null ||
+                    step == UpdateStep.Incompatible) {
+                    MochiBarIconButton(download, enabled = step != UpdateStep.Incompatible,
+                        colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled)) {
+                        Symbol("download", MochiTheme.colorScheme.onPrimary, label = appString(R.string.text_download))
+                    }
+                }
+            },
+        )
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (build != null) BuildDetails(build)
+            if (message != null) Text(appString(message), style = MochiTheme.textStyles.subhead,
+                color = MochiTheme.colorScheme.onSurfaceVariant)
+            if (step == UpdateStep.Checking || step == UpdateStep.Downloading && percent == 100)
+                MochiProgressBar(modifier = Modifier.fillMaxWidth())
+            if (step == UpdateStep.Failed && build != null) {
+                MochiButton(check, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) {
+                    Text(appString(R.string.text_check_for_updates))
+                }
+            }
+            if (step == UpdateStep.Failed || step == UpdateStep.UnsupportedAbi || step == UpdateStep.Incompatible) {
+                val handler = LocalUriHandler.current
+                MochiButton({
+                    runCatching { handler.openUri(build?.runUrl ?: "https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml") }
+                        .onFailure { Toast.makeText(context, appString(R.string.text_could_not_open_link), Toast.LENGTH_SHORT).show() }
+                }, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) { Text(appString(R.string.update_github)) }
+            }
+            when (step) {
+                UpdateStep.Downloading -> Row(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    MochiButton(close, Modifier.weight(1f), style = MochiButtonStyle.Tonal) {
+                        Text(appString(R.string.text_cancel))
+                    }
+                    DownloadProgress(percent, Modifier.weight(1f))
+                }
+                UpdateStep.Ready -> MochiButton(install, Modifier.fillMaxWidth()) {
+                    Text(appString(if (canInstall) R.string.update_install else R.string.update_allow))
+                }
+                UpdateStep.Failed -> if (build == null) {
+                    MochiButton(check, Modifier.fillMaxWidth()) { Text(appString(R.string.text_retry)) }
+                }
+                else -> Unit
             }
         }
     }
 }
 
 @Composable
-private fun BuildDetails(build: NightlyUpdate?, failed: Boolean) {
+private fun DownloadProgress(percent: Int, modifier: Modifier) {
+    val fraction by animateFloatAsState(percent / 100f, tween(320), label = "download")
+    val colors = MochiTheme.colorScheme
+    val label = appString(R.string.text_download_percent, percent)
+    Box(modifier.clip(MochiCapsule).background(colors.primary.copy(alpha = .12f))
+        .progressSemantics(percent / 100f).defaultMinSize(minHeight = 46.dp),
+        contentAlignment = Alignment.Center) {
+        Text(label, style = MochiTheme.textStyles.subhead, color = colors.primary)
+        Box(Modifier.matchParentSize().clearAndSetSemantics { }.drawWithContent {
+            clipRect(right = size.width * fraction) { this@drawWithContent.drawContent() }
+        }.background(colors.primary), contentAlignment = Alignment.Center) {
+            Text(label, style = MochiTheme.textStyles.subhead, color = colors.onPrimary)
+        }
+    }
+}
+
+@Composable
+private fun UpdateInfoRow(title: String, value: String, monospace: Boolean = false) {
+    Column(Modifier.fillMaxWidth().background(MochiTheme.colorScheme.onSurface.copy(alpha = .055f),
+        MochiRoundedRectangle(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
+        val body = MochiTheme.textStyles.body
+        Text(value, style = if (monospace) body.copy(fontFamily = FontFamily.Monospace) else body)
+    }
+}
+
+@Composable
+private fun BuildDetails(build: NightlyUpdate) {
     val handler = LocalUriHandler.current
     val context = LocalContext.current
+    val muted = MochiTheme.colorScheme.onSurfaceVariant
+    val repo = "https://github.com/rhythmeta/rhymes"
     fun open(url: String) {
         runCatching { handler.openUri(url) }.onFailure {
             Toast.makeText(context, appString(R.string.text_could_not_open_link), Toast.LENGTH_SHORT).show()
         }
     }
-    val repo = "https://github.com/rhythmeta/rhymes"
-    MochiListSection {
-        MochiListRow(title = appString(R.string.update_current), value = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        if (build != null) {
-            MochiListRow(title = appString(R.string.update_latest), value = "v${build.name} (${build.code})")
-            MochiListRow(title = appString(R.string.update_size), value = android.text.format.Formatter.formatFileSize(context, build.bytes))
-        } else if (failed) {
-            MochiListRow(title = appString(R.string.update_github), chevron = true,
-                onClick = { open("$repo/actions/workflows/build-apk.yml") })
-        }
-    }
-    if (build == null) return
+    Text("${BuildConfig.VERSION_CODE} → ${build.code}", style = MochiTheme.textStyles.body, color = muted)
     val sha = build.commit.takeIf { it.matches(Regex("[0-9a-f]{40}")) }
-    MochiListSection {
-        if (sha != null) MochiListRow(title = appString(R.string.update_branch), value = "main · ${sha.take(8)}",
-            onClick = { open("$repo/commit/$sha") }, chevron = true)
-        if (build.author.isNotBlank()) MochiListRow(title = appString(R.string.update_author), value = build.author)
-        if (build.builtAt > 0) {
-            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, LocalConfiguration.current.locales[0])
-            MochiListRow(title = appString(R.string.update_built), value = format.format(Date(build.builtAt * 1000)))
-        }
-        MochiListRow(title = appString(R.string.update_source), value = if (build.viaProxy) "GH-Proxy" else "nightly.link")
-        MochiListRow(title = appString(R.string.update_github), onClick = { open(build.runUrl) }, chevron = true)
+    if (sha != null) UpdateInfoRow(appString(R.string.update_branch), "main · ${sha.take(8)}", true)
+    if (build.author.isNotBlank()) UpdateInfoRow(appString(R.string.update_author), build.author)
+    if (build.builtAt > 0) {
+        val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, LocalConfiguration.current.locales[0])
+        UpdateInfoRow(appString(R.string.update_built), format.format(Date(build.builtAt * 1000)))
     }
-    if (build.changes.isNotEmpty()) MochiListSection(header = appString(R.string.update_changes)) {
-        build.changes.forEach { change ->
-            MochiListRow(title = change.title, subtitle = change.sha.take(8),
-                onClick = { open("$repo/commit/${change.sha}") }, chevron = true)
+    Text(appString(R.string.update_changes), modifier = Modifier.padding(top = 4.dp),
+        style = MochiTheme.textStyles.body.copy(fontWeight = FontWeight.SemiBold))
+    build.changes.forEach { change ->
+        Column(Modifier.fillMaxWidth().clickable { open("$repo/commit/${change.sha}") },
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("• ${change.title}", style = MochiTheme.textStyles.subhead)
+            Text(change.sha.take(8), style = MochiTheme.textStyles.footnote.copy(fontFamily = FontFamily.Monospace), color = muted)
         }
-        MochiListRow(title = appString(R.string.update_history), chevron = true,
-            onClick = { open("$repo/commits/${sha ?: "main"}") })
+    }
+    if (build.incomplete) Text(appString(R.string.update_incomplete), style = MochiTheme.textStyles.footnote, color = muted)
+    val current = BuildConfig.BUILD_COMMIT
+    val url = if (sha != null && current != sha && current.matches(Regex("[0-9a-f]{40}")))
+        "$repo/compare/$current...$sha" else "$repo/commits/${sha ?: "main"}"
+    MochiButton({ open(url) }, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) {
+        Text(appString(R.string.update_history))
     }
 }
 

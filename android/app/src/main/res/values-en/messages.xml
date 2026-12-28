@@ -1074,19 +1074,19 @@
     <string name="text_or_better">"%1$s or better"</string>
     <string name="text_plate_kiwami">"極"</string>
     <string name="text_plate_sho">"将"</string>
-    <string name="update_current">Installed version</string>
-    <string name="update_latest">Latest build</string>
+    <string name="update_latest_description">You are using the latest available CI build.</string>
+    <string name="update_permission">Allow rhymes to install unknown apps in system settings.</string>
+    <string name="update_incomplete">Some earlier commits may not be shown.</string>
+    <string name="update_changes">Changes since your current build</string>
+    <string name="update_history">View all changes on GitHub</string>
+    <string name="update_ready">Download complete. Ready to install.</string>
     <string name="update_branch">Branch and commit</string>
     <string name="update_author">Author</string>
     <string name="update_built">Built on</string>
-    <string name="update_size">APK size</string>
-    <string name="update_source">Manifest source</string>
-    <string name="update_changes">Recent changes</string>
     <string name="update_github">View build on GitHub</string>
-    <string name="update_history">View commit history</string>
     <string name="update_allow">Allow installation</string>
-    <string name="update_ready">APK verified. If prompted, allow rhymes to install apps.</string>
     <string name="update_failed">Update failed. Check your connection and storage, or try again later.</string>
+    <string name="update_unsupported_abi">This build has no APK compatible with your device architecture.</string>
     <string name="update_incompatible">The APK signature differs from the installed app. Get the update from the same source as your current version.</string>
     <string name="update_install">Install update</string>
 </resources>
