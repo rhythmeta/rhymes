@@ -57,6 +57,7 @@ class CatalogUpdates(directory: String) {
         GameStore(game, directory.toPath() / game.name.lowercase(), client, scope)
     }
 
+    val previews = ChartPreviews(client)
     val partners = PartnerStore(client, directory.toPath() / "maimai" / "partner-media")
 
     fun status(game: Game) = stores.getValue(game).status

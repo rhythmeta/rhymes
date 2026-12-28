@@ -59,7 +59,7 @@ internal val difficultyNames = mapOf(
 internal fun SongDetailPage(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
-    openAliases: () -> Unit, login: () -> Unit,
+    preview: (CatalogSong, CatalogChart) -> Unit, openAliases: () -> Unit, login: () -> Unit,
 ) {
     val baseColors = MochiTheme.colorScheme
     val settled = rememberMochiNavSettled()
@@ -79,7 +79,7 @@ internal fun SongDetailPage(
     MochiTheme(colors = jacketScheme ?: baseColors, systemBarAppearance = false) {
         val end = detailTones()
         val detail = remember(start, end, progress) { DetailColors(start, end, progress.asState()) }
-        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, openAliases, login, detail,
+        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, preview, openAliases, login, detail,
             model) { jacketScheme = it }
     }
 }
@@ -107,7 +107,7 @@ private fun SongDetailScaffold(
 private fun SongDetailContent(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
-    openAliases: () -> Unit, login: () -> Unit, detail: DetailColors, model: String?, onJacketScheme: (MochiColorScheme) -> Unit,
+    preview: (CatalogSong, CatalogChart) -> Unit, openAliases: () -> Unit, login: () -> Unit, detail: DetailColors, model: String?, onJacketScheme: (MochiColorScheme) -> Unit,
 ) {
     val song = row.song
     val game = profile.game
@@ -179,9 +179,14 @@ private fun SongDetailContent(
     SongDetailScaffold(detail, list,
         title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
-            if (song != null) {
+            if (song != null) MochiBarGroup {
+                visible.firstOrNull()?.let { chart ->
+                    MochiBarGroupItem(onClick = { preview(song, chart) }) {
+                        Symbol("play", detail.accent, label = "谱面预览")
+                    }
+                }
                 val liked = song.id in favorites
-                MochiBarIconButton(onClick = {
+                MochiBarGroupItem(onClick = {
                     scope.launch {
                         save { data ->
                             val previous = data.favorites[game] ?: favorites
@@ -217,7 +222,10 @@ private fun SongDetailContent(
         if (types.size > 1) item {
             ChartTypes(types, type) { selected = it }
         }
-        if (visible.isEmpty()) item { Text("暂无谱面") }
+        if (visible.isEmpty()) item {
+            MochiEmptyState("暂无谱面", Modifier.padding(top = 48.dp),
+                message = "曲库中还没有这首歌的谱面信息。", icon = { Symbol("music", size = 44) })
+        }
         visible.forEachIndexed { index, chart ->
             item(key = "${chart.type}:${chart.difficulty}:$index") {
                 val chartType = chart.scoreType(game)
@@ -231,6 +239,7 @@ private fun SongDetailContent(
                     collected = song != null && library.collectionItems[game].orEmpty().any {
                         it.songId == song.id && it.chartType.equals(chart.type, true) && it.difficulty.equals(chart.difficulty, true)
                     },
+                    preview = if (song == null) null else ({ preview(song, chart) }),
                     collect = if (song == null) null else ({ folderChart = chart; folderSheet.show() }),
                     delete = { pending = it; confirm = true }) { constant, best ->
                     val level = chart.level()
@@ -339,7 +348,7 @@ private fun ChartTypes(
 private fun ChartDetails(
     chart: CatalogChart, game: Game, scores: List<Play>, colors: DetailColors,
     mainVersion: String?, versions: VersionIndex, collected: Boolean, collect: (() -> Unit)?, delete: (Play) -> Unit,
-    record: (Double, Play?) -> Unit,
+    preview: (() -> Unit)?, record: (Double, Play?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = MochiTheme.colorScheme
@@ -400,6 +409,7 @@ private fun ChartDetails(
                 if (game == Game.MAIMAI) chart.version?.takeIf { it.isNotBlank() && it != mainVersion }?.let {
                     Text("追加版本  ${versions.badge(game, it)}", style = styles.subhead, color = colors.accent)
                 }
+                if (preview != null) Row { ChartAction("谱面预览", "play", preview) }
                 BestChartScore(best, chart, constant, game, colors)
                 chart.fit?.let { ChartFitStats(it) }
                 val changes = remember(chart, versions, game) { chart.changes(versions, game) }

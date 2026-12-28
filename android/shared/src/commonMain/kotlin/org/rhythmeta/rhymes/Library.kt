@@ -130,7 +130,8 @@ data class Library(
         return copy(plays = plays + play)
     }
 
-    fun best(profile: Profile): Best {
+    // Raw score snapshot. Only CHUNITHM uses this ranking for the displayed Rating.
+    internal fun best(profile: Profile): Best {
         val ranked = plays.filter { it.profileId == profile.id && it.rating > 0 }
             .sortedWith(compareByDescending<Play> { it.rating }.thenByDescending {
                 when (val result = it.result) {
@@ -144,16 +145,13 @@ data class Library(
         return Best(old, recent, if (profile.game == Game.MAIMAI) sum else displayedPlayerRating(sum, 50))
     }
 
-    /**
-     * Catalog-aware rating. maimaid 的 Best 50 需要按当前曲库定数、当前版本和
-     * 新曲/旧曲规则重新计算，不能直接采用录入成绩那一刻保存的定数和 isNew。
-     */
-    fun best(profile: Profile, catalog: InstalledCatalog?, automaticVersion: String?): Best {
-        if (profile.game == Game.MAIMAI && catalog != null && !automaticVersion.isNullOrBlank()) {
-            return maimaiBest(profile, catalog, automaticVersion)
+    // A missing catalog is a pending Rating, never an estimate from historical constants.
+    fun best(profile: Profile, catalog: InstalledCatalog?, automaticVersion: String?): Best? =
+        when (profile.game) {
+            Game.CHUNITHM -> best(profile)
+            Game.MAIMAI -> if (catalog == null || automaticVersion.isNullOrBlank()) null
+                else maimaiBest(profile, catalog, automaticVersion)
         }
-        return best(profile)
-    }
 
     fun encode() = Json.encodeToString(serializer(), this)
 

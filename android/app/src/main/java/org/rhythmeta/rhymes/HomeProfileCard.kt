@@ -155,7 +155,7 @@ internal fun HomeProfileCard(
                 },
             ) { (index, item) ->
                 // Keep the front slot composed so Mochi can animate each changed value.
-                HomeProfileCardContent(item, if (index == 0) best?.rating else null) {
+                HomeProfileCardContent(item, if (index == 0) best?.rating else LocalProfileBests.current[item]?.rating) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         ProfileGameIcon(item.game, when {
                             index != 0 -> "切换到此档案"

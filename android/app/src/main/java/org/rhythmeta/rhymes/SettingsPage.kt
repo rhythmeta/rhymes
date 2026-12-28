@@ -20,7 +20,7 @@ private fun Setting(
 }
 
 @Composable
-internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
+internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
@@ -50,7 +50,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
                 if (profile?.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
             } else {
                 if (profile.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
-                if (profile.server == Server.CN) link("lock", "从 NET 导入", summary)
+                if (profile.server == Server.CN) Setting("shield-check", "从 NET 导入", "通过微信授权同步国服最佳成绩", action = importNet)
                 Setting("file-input", "存档导入", "导入游玩记录和最高成绩", action = archive)
             }
         }

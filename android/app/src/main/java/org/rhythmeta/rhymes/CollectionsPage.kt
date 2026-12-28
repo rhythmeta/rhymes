@@ -66,6 +66,8 @@ internal fun CollectionsPage(
         editing = true
     }
     var adding by remember { mutableStateOf(false) }
+    val profileSheet = rememberMochiSheetState()
+    var incomingFolder by remember { mutableStateOf<SharedFolder?>(null) }
     var pendingFolder by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pendingFolder, folders) {
         val id = pendingFolder
@@ -90,9 +92,9 @@ internal fun CollectionsPage(
             } finally { busy = false }
         }
     }
-    suspend fun add(source: SharedFolder): String {
+    suspend fun add(source: SharedFolder, prepare: (Library) -> Library = { it }): String {
         val id = UUID.randomUUID().toString()
-        save { it.addFolder(source, id, System.currentTimeMillis()) { UUID.randomUUID().toString() } }
+        save { prepare(it).addFolder(source, id, System.currentTimeMillis()) { UUID.randomUUID().toString() } }
         return id
     }
     fun importFolder(incoming: String? = null) = perform("收藏夹导入失败，请重试") {
@@ -111,17 +113,57 @@ internal fun CollectionsPage(
             return@perform
         }
         if (source.game != game) {
-            toast.show("这是 ${games[source.game.ordinal]} 收藏夹", "请切换到对应游戏档案后导入")
+            incomingFolder = source
+            profileSheet.show()
             return@perform
         }
         pendingFolder = add(source)
     }
-    LaunchedEffect(link, busy) {
-        if (link != null && !busy) {
+    LaunchedEffect(link, busy, incomingFolder) {
+        if (link != null && !busy && incomingFolder == null) {
             editing = false
             adding = false
             consumeLink()
             importFolder(link)
+        }
+    }
+    MochiSheet(state = profileSheet, onDismiss = { incomingFolder = null }) {
+        incomingFolder?.let { source ->
+            val targets = remember(source) { library.profiles.filter { it.game == source.game } }
+            val failure = "收藏夹导入失败，请重试"
+            if (targets.isEmpty()) {
+                val avatars = remember(context) { AvatarFiles(context.applicationContext) }
+                ProfileEditor(null, avatars, busy, cancel = { profileSheet.hide() }, importGame = source.game,
+                    save = { draft, photo ->
+                        perform(failure) {
+                            withContext(NonCancellable) {
+                                val file = photo?.let { avatars.write(it) }
+                                try {
+                                    pendingFolder = add(source) { it.add(draft.copy(avatarFile = file)) }
+                                } catch (e: Exception) {
+                                    avatars.remove(file)
+                                    throw e
+                                }
+                            }
+                            profileSheet.hide()
+                        }
+                    })
+            } else {
+                ProfileSheetLayout("选择 ${games[source.game.ordinal]} 档案", { profileSheet.hide() }, busy) {
+                    MochiListSection(header = "选择后将切换档案并导入「${source.name}」") {
+                        targets.forEach { target ->
+                            ProfileListRow(target) {
+                                perform(failure) {
+                                    pendingFolder = add(source) { data ->
+                                        data.select(target.id).also { require(it.active?.game == source.game) }
+                                    }
+                                    profileSheet.hide()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     fun share(target: BackupCollection, copy: Boolean) = perform("分享失败，请检查收藏夹大小") {

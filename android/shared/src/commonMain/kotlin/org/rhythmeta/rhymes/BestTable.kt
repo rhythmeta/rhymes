@@ -62,12 +62,13 @@ private fun theory(profile: Profile, songs: List<CatalogSong>): List<Play> = bui
     }
 }
 
-fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: InstalledCatalog?, automatic: String): Best {
+fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: InstalledCatalog?, automatic: String): Best? {
     val game = profile.game
     val songs = catalog?.songs?.get(profile.server).orEmpty()
     val candidates = if (theoretical) theory(profile, songs) else history.filter { it.profileId == profile.id }
     val player = profile.copy(gameVersion = version ?: profile.gameVersion)
-    if (catalog != null && game == Game.MAIMAI) {
+    if (game == Game.MAIMAI) {
+        if (catalog == null || automatic.isBlank()) return null
         return Library(listOf(player), player.id, candidates).maimaiBest(player, catalog, automatic, this)
     }
     val versions = catalog?.versions
@@ -79,7 +80,7 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
         val play = rows.chartSummary() ?: return@mapNotNull null
         val song = byId[play.songId]
         val chart = song?.charts?.firstOrNull { it.level() == play.difficulty && it.scoreType(game) == play.chartType }
-        val adjusted = if (song != null && chart != null && game == Game.CHUNITHM) {
+        val adjusted = if (song != null && chart != null) {
             if (chart.level() == "WE" || selected == null && !chart.playable) return@mapNotNull null
             val release = order[song.version]
             val cutoff = order[selected]
@@ -92,5 +93,5 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
     val a = ranked.filterNot { it.isNew }.take(old)
     val b = ranked.filter { it.isNew }.take(recent)
     val sum = (a + b).sumOf { it.rating }
-    return Best(a, b, if (game == Game.MAIMAI) sum else displayedPlayerRating(sum, old + recent))
+    return Best(a, b, displayedPlayerRating(sum, old + recent))
 }

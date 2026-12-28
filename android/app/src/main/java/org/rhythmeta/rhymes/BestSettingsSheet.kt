@@ -128,6 +128,6 @@ internal fun SettingsSliderRow(
         MochiSlider(value = value, onValueChange = change, modifier = Modifier.weight(1f),
             valueRange = range, steps = steps, enabled = enabled,
             colors = MochiSliderDefaults.colors(tick = androidx.compose.ui.graphics.Color.Transparent))
-        Text(display, modifier = Modifier.width(48.dp), style = textStyle)
+        Text(display, modifier = Modifier.widthIn(min = 48.dp), style = textStyle, maxLines = 1)
     }
 }

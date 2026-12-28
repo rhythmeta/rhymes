@@ -28,11 +28,12 @@ private val serverNames = serverOrder.map { it.displayName }
 internal fun ProfileEditor(
     original: Profile?, avatars: AvatarFiles, busy: Boolean,
     cancel: () -> Unit, save: (Profile, Bitmap?) -> Unit,
+    importGame: Game? = null,
 ) {
     val id = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
-    var game by rememberSaveable { mutableStateOf(original?.game ?: Game.MAIMAI) }
+    var game by rememberSaveable { mutableStateOf(original?.game ?: importGame ?: Game.MAIMAI) }
     var server by rememberSaveable { mutableStateOf(original?.server ?: Server.CN) }
     val index = LocalCatalogs.current[game]?.versions ?: VersionIndex.bundled
     var version by rememberSaveable {
@@ -71,7 +72,11 @@ internal fun ProfileEditor(
         listOf("自动 · $autoLabel") + versions.map { index.badge(game, it) }
     }
     ProfileSheetLayout(
-        title = if (original == null) "创建档案" else "编辑档案",
+        title = when {
+            importGame != null -> "创建档案并导入收藏夹"
+            original == null -> "创建档案"
+            else -> "编辑档案"
+        },
         cancel = cancel,
         busy = busy,
         actions = {
@@ -123,7 +128,7 @@ internal fun ProfileEditor(
             }
         }
         MochiListSection(header = "游戏、服务器与版本") {
-            if (original == null) {
+            if (original == null && importGame == null) {
                 OptionRow("游戏", "gamepad-2", games, game.ordinal) {
                     if (game != Game.entries[it]) version = null
                     game = Game.entries[it]

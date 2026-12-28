@@ -87,6 +87,8 @@ val prepareOrt = tasks.register("prepareOrt") {
 }
 
 dependencies {
+    implementation("com.googlecode.soundlibs:jorbis:0.0.17.4")
+    implementation("org.jflac:jflac-codec:1.5.2")
     add("ortArchive", "com.microsoft.onnxruntime:onnxruntime-android:1.32.0@aar")
     implementation(files(ortBindings).builtBy(prepareOrt))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")

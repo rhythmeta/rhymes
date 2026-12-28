@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +94,17 @@ internal fun BestTablePage(
             MochiSegmentedControl(tab, { tab = it }, tabs, Modifier.fillMaxWidth())
         }
         if (best == null) {
-            item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
+            item {
+                if (mai && catalog == null) {
+                    val app = LocalContext.current.applicationContext as RhymesApplication
+                    val status by app.updates.status(game).collectAsState()
+                    if (!status.busy && status.installed == null) {
+                        Text("请先在静态数据中下载 maimai 曲库，下载完成后即可查看 Best 表。")
+                        return@item
+                    }
+                }
+                MochiProgressBar(modifier = Modifier.fillMaxWidth())
+            }
             return@MochiLazyLargeTitleScaffold
         }
         item("summary") { BestSummary(game, best, recent, old, newLabel, oldLabel, settings) }

@@ -135,12 +135,6 @@ private fun ProfileRow(
     profile: Profile, active: Boolean, activate: () -> Unit, edit: () -> Unit, delete: () -> Unit,
 ) {
     val colors = MochiTheme.colorScheme
-    val badgeColor = when (profile.server) {
-        Server.JP -> if (colors.isDark) Color(0xFFFF98A5) else Color(0xFFAB2845)
-        Server.INTL -> if (colors.isDark) Color(0xFF91BEFF) else Color(0xFF245BAA)
-        Server.CN -> if (colors.isDark) Color(0xFFFFB577) else Color(0xFF964509)
-    }
-    val avatarSize = 48.dp
     val actions = buildList {
         if (!active) {
             add(MochiSwipeAction("删除", colors.error, delete, contentColor = colors.onError))
@@ -150,25 +144,38 @@ private fun ProfileRow(
     MochiSwipeRow(
         actions = actions,
         fullSwipe = false,
-        dividerInset = MochiListDefaults.RowPadding + avatarSize + MochiListDefaults.LeadingGap,
+        dividerInset = MochiListDefaults.RowPadding + profileAvatarSize + MochiListDefaults.LeadingGap,
     ) {
-        MochiListRow(
-            title = profile.name,
-            titleTrailing = {
-                MochiBadge(
-                    profile.server.displayName,
-                    color = badgeColor.copy(alpha = 0.14f),
-                    contentColor = badgeColor,
-                )
-            },
-            subtitle = listOf(profile.versionLabel(LocalCatalogs.current[profile.game]?.versions ?: VersionIndex.bundled), profile.title)
-                .filter { it.isNotBlank() }.joinToString(" · "),
-            selected = active,
-            checked = active,
-            onClick = activate,
-            leadingStyle = MochiListLeadingStyle.Tile,
-            leadingSize = avatarSize,
-            leading = { PlayerAvatar(profile.avatarFile, avatarSize) },
-        )
+        ProfileListRow(profile, active, activate)
     }
+}
+
+private val profileAvatarSize = 48.dp
+
+@Composable
+internal fun ProfileListRow(profile: Profile, active: Boolean = false, onClick: () -> Unit) {
+    val colors = MochiTheme.colorScheme
+    val badgeColor = when (profile.server) {
+        Server.JP -> if (colors.isDark) Color(0xFFFF98A5) else Color(0xFFAB2845)
+        Server.INTL -> if (colors.isDark) Color(0xFF91BEFF) else Color(0xFF245BAA)
+        Server.CN -> if (colors.isDark) Color(0xFFFFB577) else Color(0xFF964509)
+    }
+    MochiListRow(
+        title = profile.name,
+        titleTrailing = {
+            MochiBadge(
+                profile.server.displayName,
+                color = badgeColor.copy(alpha = 0.14f),
+                contentColor = badgeColor,
+            )
+        },
+        subtitle = listOf(profile.versionLabel(LocalCatalogs.current[profile.game]?.versions ?: VersionIndex.bundled), profile.title)
+            .filter { it.isNotBlank() }.joinToString(" · "),
+        selected = active,
+        checked = active,
+        onClick = onClick,
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leadingSize = profileAvatarSize,
+        leading = { PlayerAvatar(profile.avatarFile, profileAvatarSize) },
+    )
 }

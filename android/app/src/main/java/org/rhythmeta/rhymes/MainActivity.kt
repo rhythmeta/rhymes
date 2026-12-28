@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     private var cabinetLink by mutableStateOf<String?>(null)
     private var collectionLink by mutableStateOf<String?>(null)
+    private var netReturn by mutableStateOf(false)
 
     private fun handleLink(intent: Intent) {
         val uri = intent.data ?: return
@@ -109,6 +110,9 @@ class MainActivity : ComponentActivity() {
             intent.data = null
         } else if (uri.scheme == "rhymes" && uri.host == "auth" && uri.path == "/callback") {
             (application as RhymesApplication).cloud.callback(uri.toString())
+            intent.data = null
+        } else if (uri.scheme == "rhymes" && uri.host == "import" && uri.path == "/net") {
+            netReturn = true
             intent.data = null
         }
     }
@@ -160,7 +164,8 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
                         Rhymes(library, theme, collectionLink, { collectionLink = null },
-                            cabinetLink, { cabinetLink = null }, onThemeChange = { transform ->
+                            cabinetLink, { cabinetLink = null },
+                            netReturn, { netReturn = false }, onThemeChange = { transform ->
                             val next = transform(theme)
                             reveal.revealIfShadeChanges(theme.mode.isDark(systemDark), next.mode.isDark(systemDark)) {
                                 theme = next
@@ -222,11 +227,13 @@ private fun RhymesTheme(settings: ThemeSettings, reveal: MochiThemeRevealState, 
     }
 }
 
-private class BestCache {
-    val values = mutableMapOf<Pair<Profile, String?>, Best>()
-}
+internal val LocalProfileBests = compositionLocalOf<Map<Profile, Best>> { emptyMap() }
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, SGWCMAID }
+private fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): Library =
+    copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
+        .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
+
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
@@ -234,6 +241,7 @@ internal fun Rhymes(
     theme: ThemeSettings,
     collectionLink: String?, consumeLink: () -> Unit,
     cabinetLink: String?, consumeCabinetLink: () -> Unit,
+    netReturn: Boolean, consumeNetReturn: () -> Unit,
     onThemeChange: ((ThemeSettings) -> ThemeSettings) -> Unit,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
@@ -288,6 +296,12 @@ internal fun Rhymes(
             consumeCabinetLink()
         }
     }
+    LaunchedEffect(netReturn, profile?.id) {
+        if (netReturn) {
+            if (nav.current != Page.NET_IMPORT.name) nav.push(Page.NET_IMPORT.name)
+            consumeNetReturn()
+        }
+    }
     LaunchedEffect(collectionLink, profile?.id) {
         if (collectionLink != null) {
             val target = if (profile == null) Page.CREATE else Page.COLLECTIONS
@@ -295,33 +309,32 @@ internal fun Rhymes(
         }
     }
     val favorites = library.favorites[profile?.game] ?: app.songPreferences[profile?.game]?.favorites.orEmpty()
-    val catalog = LocalCatalogs.current[profile?.game]
+    val catalogs = LocalCatalogs.current
+    val catalog = catalogs[profile?.game]
     val tracks = catalog?.songs?.get(profile?.server).orEmpty()
     val resolved = remember(library.plays, profile, catalog) {
-        val activePlays = library.plays.filter { it.profileId == profile?.id }
-        library.copy(plays = activePlays).resolveSongs(tracks)
+        if (profile == null) library.copy(plays = emptyList()) else library.resolvedFor(profile, catalog)
     }
-    val automaticVersion = remember(profile, catalog) {
-        profile?.takeIf { it.game == Game.MAIMAI }
-            ?.automaticVersion(catalog?.versions ?: VersionIndex.bundled)
+    // Compute the active card first and reuse each result when switching profiles.
+    val bests = remember(library.plays, library.profiles, catalogs, java.time.LocalDate.now()) {
+        mutableStateMapOf<Profile, Best>()
     }
-    // Selecting a profile preserves plays. Reuse its Best until scores or catalogs change.
-    val bestCache = remember(library.plays, library.profiles, LocalCatalogs.current) { BestCache() }
-    val best = profile?.let { player ->
-        val cacheKey = player to automaticVersion
-        key(bestCache, cacheKey) {
-            val result by produceState(bestCache.values[cacheKey]) {
-                if (value == null) {
-                    val computed = withContext(Dispatchers.Default) {
-                        resolved.best(player, catalog, automaticVersion)
-                    }
-                    bestCache.values[cacheKey] = computed
-                    value = computed
-                }
+    LaunchedEffect(bests, profile) {
+        if (profile == null) return@LaunchedEffect
+        for (player in listOf(profile) + library.profiles.filterNot { it.id == profile.id }) {
+            if (player in bests) continue
+            val playerCatalog = catalogs[player.game]
+            if (player.game == Game.MAIMAI && playerCatalog == null) continue
+            val computed = withContext(Dispatchers.Default) {
+                val scores = if (player == profile) resolved else library.resolvedFor(player, playerCatalog)
+                val version = player.takeIf { it.game == Game.MAIMAI }
+                    ?.automaticVersion(playerCatalog?.versions ?: VersionIndex.bundled)
+                scores.best(player, playerCatalog, version)
             }
-            result
+            if (computed != null) bests[player] = computed
         }
     }
+    val best = profile?.let { bests[it] }
     val history = remember(resolved) { resolved.plays.asReversed() }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
         pendingId = id
@@ -342,7 +355,7 @@ internal fun Rhymes(
     BackHandler(!nav.canPop && tabs.selectedIndex != 0) { tabs.select(0) }
     val randomSession = remember(profile?.id) { RandomSongSession(app.songPreferences.getValue(profile?.game ?: Game.MAIMAI)) }
     val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
-    CompositionLocalProvider(LocalBestPreferences provides bestPreferences) {
+    CompositionLocalProvider(LocalBestPreferences provides bestPreferences, LocalProfileBests provides bests) {
     MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) { route ->
         val page = Page.valueOf(route.substringBefore(':'))
         fun open(target: Page, from: String? = null, source: String? = from, chart: String? = null) {
@@ -383,6 +396,7 @@ internal fun Rhymes(
                 theme = { open(Page.THEME) },
                 sgwcmaid = ::openCabinet,
                 otogame = { open(Page.OTOGAME) },
+                importNet = { open(Page.NET_IMPORT) },
                 archive = { if (profile?.game == Game.CHUNITHM) open(Page.ARCHIVE) },
                 astroDx = { open(Page.ASTRO_DX) },
                 importScores = { open(if (it == ScoreSource.FISH) Page.FISH_IMPORT else Page.LXNS_IMPORT) },
@@ -422,6 +436,10 @@ internal fun Rhymes(
                 library.profiles.filter { it.game == Game.MAIMAI }, activateSwitcherProfile,
                 save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) },
             )
+            Page.NET_IMPORT -> WahlapImportPage(
+                app.wahlapClient, profile, best, library.profiles, activateSwitcherProfile,
+                save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) },
+            )
             Page.FISH_IMPORT, Page.LXNS_IMPORT -> {
                 val source = if (page == Page.FISH_IMPORT) ScoreSource.FISH else ScoreSource.LXNS
                 ScoreImportPage(app.imports.getValue(source), profile, best, library.profiles,
@@ -441,6 +459,14 @@ internal fun Rhymes(
                 // Keep a single host inside the navigator's window glass scope during transitions.
                 if (nav.current == route) MochiToastHost(collectionToast)
             }
+            Page.PREVIEW -> {
+                val args = remember(route) { route.split(':', limit = 3) }
+                val song = remember(tracks, route) { tracks.find { it.id == args[2] } }
+                val chart = song?.charts?.getOrNull(args[1].toInt())
+                if (profile != null && song != null && chart != null) {
+                    ChartPreviewPage(profile, best?.rating ?: 0.0, song, chart, app.updates.previews, ::back)
+                } else LaunchedEffect(route) { back() }
+            }
             Page.SONG -> {
                 val args = remember(route) { route.split(':', limit = 3) }
                 val preferredChart = args.getOrNull(1)?.takeIf { it.isNotEmpty() }
@@ -457,6 +483,9 @@ internal fun Rhymes(
                 }
                 if (profile != null && row != null) {
                     SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart,
+                        preview = { song, chart ->
+                            if (nav.current == route) nav.push("PREVIEW:${song.charts.indexOf(chart)}:${song.id}")
+                        },
                         openAliases = {
                             if (nav.backStack.dropLast(1).lastOrNull() == Page.ALIASES.name) back()
                             else open(Page.ALIASES)

@@ -27,6 +27,7 @@ import java.util.Locale
 class RhymesApplication : Application() {
     internal val sgwcmaid by lazy { SgwcmaidImport(this, AndroidSecretStore(this), BuildConfig.SGWCMAID_CONFIG) }
     internal val otogame by lazy { OtogameClient() }
+    internal val wahlapClient by lazy { WahlapClient() }
     internal val imports by lazy {
         val secrets = AndroidSecretStore(this)
         ScoreSource.entries.associateWith { ImportSession(ScoreImport(it, secrets)) }
