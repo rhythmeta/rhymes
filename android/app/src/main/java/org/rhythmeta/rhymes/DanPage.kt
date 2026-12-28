@@ -14,12 +14,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -244,7 +242,7 @@ private fun DanTrackRow(
             Spacer(Modifier.size(4.dp, 44.dp).background(chartBrush(difficulty, accent, false), MochiCapsule))
             Box(Modifier.size(50.dp).clip(MochiRoundedRectangle(12.dp)).background(accent.copy(alpha = .09f)),
                 contentAlignment = Alignment.Center) {
-                if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (model != null) JacketImage(model, null, Modifier.fillMaxSize())
                 else Symbol(if (pool != null) "shuffle" else "music", accent, size = 19)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

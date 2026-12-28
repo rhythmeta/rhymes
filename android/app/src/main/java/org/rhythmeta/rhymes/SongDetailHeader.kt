@@ -4,10 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,21 +20,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.withSaveLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -44,9 +39,25 @@ import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.mochiLightboxSource
 import ui.feice.mochi.effect.content.MochiMarqueeText
+import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiTheme
 
-internal data class DetailColors(val background: Color, val surface: Color, val selected: Color, val accent: Color)
+internal data class DetailTones(val background: Color, val surface: Color, val selected: Color, val accent: Color)
+
+@Stable
+internal class DetailColors(start: DetailTones, end: DetailTones, private val progress: State<Float>) {
+    private fun tone(from: Color, to: Color) = derivedStateOf {
+        when (val fraction = progress.value) {
+            0f -> from
+            1f -> to
+            else -> lerp(from, to, fraction)
+        }
+    }
+    val background by tone(start.background, end.background)
+    val surface by tone(start.surface, end.surface)
+    val selected by tone(start.selected, end.selected)
+    val accent by tone(start.accent, end.accent)
+}
 
 private fun Modifier.dashedCapsuleBorder(color: Color): Modifier = drawWithCache {
     val stroke = 1.dp.toPx()
@@ -77,19 +88,21 @@ internal fun DetailCard(colors: DetailColors, content: @Composable ColumnScope.(
 }
 
 @Composable
+private fun SongArtist(artist: String, colors: DetailColors, copy: () -> Unit) {
+    MochiMarqueeText(artist, Modifier.fillMaxWidth().clickable(onClick = copy),
+        color = colors.accent, style = MochiTheme.textStyles.titleLarge.copy(fontWeight = FontWeight.Medium))
+}
+
+@Composable
 internal fun SongHeader(
     row: SongRow, game: Game, colors: DetailColors, version: String?, model: String?,
     communityAliases: List<String>, lightbox: MochiLightboxState,
-    showMessage: (String) -> Unit, onColor: (Int) -> Unit,
+    showMessage: (String) -> Unit, onScheme: (MochiColorScheme) -> Unit,
 ) {
     val context = LocalContext.current
     val song = row.song
     val catalog = LocalCatalogs.current[game]
     val styles = MochiTheme.textStyles
-    val scope = rememberCoroutineScope()
-    val request = remember(model, context) {
-        ImageRequest.Builder(context).data(model).allowHardware(false).build()
-    }
     fun copy(value: String) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(value, value))
         showMessage("已复制")
@@ -111,21 +124,7 @@ internal fun SongHeader(
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Symbol("music", colors.accent, 56)
-                    if (model != null) AsyncImage(
-                        model = request, contentDescription = row.title, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        onSuccess = { state ->
-                            scope.launch {
-                                val color = withContext(Dispatchers.Default) {
-                                    val bitmap = state.result.drawable.toBitmap(config = Bitmap.Config.ARGB_8888)
-                                    val pixels = IntArray(bitmap.width * bitmap.height)
-                                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                                    JacketColors.average(pixels, bitmap.width, bitmap.height)
-                                }
-                                onColor(color)
-                            }
-                        },
-                    )
+                    if (model != null) JacketImage(model, row.title, Modifier.fillMaxSize(), onScheme = onScheme)
                 }
             }
         }
@@ -135,8 +134,7 @@ internal fun SongHeader(
         MochiMarqueeText(title, Modifier.fillMaxWidth().clickable { copy(title) },
             color = MochiTheme.colorScheme.onSurface,
             style = styles.headlineMedium.copy(fontWeight = FontWeight.Bold))
-        MochiMarqueeText(artist, Modifier.fillMaxWidth().clickable { copy(artist) },
-            color = colors.accent, style = styles.titleLarge.copy(fontWeight = FontWeight.Medium))
+        SongArtist(artist, colors) { copy(artist) }
         if (song == null) return@Column
         val communityKeys = remember(communityAliases) {
             communityAliases.map { it.trim().lowercase() }.toSet()
@@ -148,9 +146,9 @@ internal fun SongHeader(
                 .map { it to (it.lowercase() in communityKeys) }
         }
         if (aliases.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+            LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                aliases.forEach { (alias, isCommunity) ->
+                items(aliases, key = { it.first }) { (alias, isCommunity) ->
                     if (isCommunity) {
                         Box(Modifier.dashedCapsuleBorder(colors.accent.copy(alpha = 0.6f))) {
                             MochiChip(label = alias, selected = false, onClick = { copy(alias) })

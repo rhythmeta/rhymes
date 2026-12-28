@@ -298,7 +298,7 @@ private fun RowScope.PlateCover(
         onClick = { showSong("catalog:${song.id}", from, entry.chart.scoreType(game)) },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model != null) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            if (model != null) JacketImage(model, null, Modifier.fillMaxSize(),
                 colorFilter = if (marker == null) unfinishedFilter else null, alpha = opacity)
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             Spacer(Modifier.align(Alignment.TopStart).padding(5.dp).size(8.dp)

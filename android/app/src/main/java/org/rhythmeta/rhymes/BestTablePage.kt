@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.effect.content.MochiBlurCrossfade
+import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.content.MochiMarqueeText
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.*
@@ -102,7 +104,8 @@ internal fun BestTablePage(
             Text(empty, Modifier.fillMaxWidth().background(MochiDefaults.groupedContainer(),
                 MochiRoundedRectangle(16.dp)).padding(16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
         }
-        items(group, key = { "$label-${it.position}" }) { entry ->
+        // 同一排名复用卡片，让文字在新旧曲切换时原位过渡。
+        items(group, key = { it.position }) { entry ->
             val from = "best:$label:${entry.position}"
             BestEntryCard(entry, game, from) { showSong(entry.row.source, from, entry.play.chartType) }
         }
@@ -213,10 +216,13 @@ private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -
             Jacket(entry.row, Modifier.size(56.dp).clip(MochiRoundedRectangle(13.dp))
                 .background(accent.copy(alpha = .12f)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MochiMarqueeText(entry.row.displayTitle, Modifier.fillMaxWidth().height(21.dp),
-                    style = type.body.copy(fontWeight = FontWeight.SemiBold, lineHeight = 21.sp))
+                MochiBlurCrossfade(entry.row.displayTitle, Modifier.fillMaxWidth().height(21.dp),
+                    contentAlignment = Alignment.CenterStart) { title ->
+                    MochiMarqueeText(title, Modifier.fillMaxSize(),
+                        style = type.body.copy(fontWeight = FontWeight.SemiBold, lineHeight = 21.sp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(play.result.display(), Modifier.weight(1f, fill = false), style = type.subhead,
+                    MochiBlurText(play.result.display(), Modifier.weight(1f, fill = false), style = type.subhead,
                         color = colors.onSurfaceVariant, maxLines = 1, minFontScale = .75f)
                     ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
                 }
@@ -239,9 +245,10 @@ private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val brush = ratingBrush(game, if (game == Game.MAIMAI) play.rating * 50 else play.rating)
-                Text(game.format(play.rating), style = type.navTitle.copy(brush = brush,
+                MochiBlurText(game.format(play.rating), contentAlignment = Alignment.CenterEnd, style = type.navTitle.copy(brush = brush,
                     fontSize = 23.sp, fontWeight = FontWeight.Bold))
-                Text("定数 %.1f".format(Locale.ROOT, play.constant), style = type.footnote, color = colors.onSurfaceVariant)
+                MochiBlurText("定数 %.1f".format(Locale.ROOT, play.constant),
+                    contentAlignment = Alignment.CenterEnd, style = type.footnote, color = colors.onSurfaceVariant)
             }
         }
     }

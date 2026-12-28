@@ -1,7 +1,6 @@
 package org.rhythmeta.rhymes
 
 import androidx.compose.foundation.layout.*
-import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,7 +11,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.*
@@ -224,8 +222,7 @@ internal fun Jacket(row: SongRow, modifier: Modifier) {
         if (model == null && row.play != null) {
             Text(row.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
         } else if (model == null) Symbol("disc-3", size = 28, label = row.title)
-        else AsyncImage(model = model, contentDescription = row.title,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else JacketImage(model, row.title, Modifier.fillMaxSize())
     }
 }
 

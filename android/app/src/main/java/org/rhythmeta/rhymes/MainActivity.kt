@@ -366,9 +366,11 @@ internal fun Rhymes(
                 val row = remember(songSource, catalog, profile, history) {
                     if (profile == null) null
                     else if (songSource?.startsWith("manual:") == true) {
-                        history.firstOrNull { "manual:${it.chart}" == songSource }?.asRow()
-                    } else if (catalog != null) {
-                        tracks.firstOrNull { "catalog:${it.id}" == songSource }?.asRow(profile, catalog)
+                        val chart = songSource.removePrefix("manual:")
+                        history.firstOrNull { it.chart.toString() == chart }?.asRow()
+                    } else if (catalog != null && songSource?.startsWith("catalog:") == true) {
+                        val id = songSource.removePrefix("catalog:")
+                        tracks.firstOrNull { it.id == id }?.asRow(profile, catalog)
                     } else null
                 }
                 if (profile != null && row != null) {

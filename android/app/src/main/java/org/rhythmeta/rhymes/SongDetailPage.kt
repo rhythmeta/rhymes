@@ -1,12 +1,17 @@
 package org.rhythmeta.rhymes
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import ui.feice.mochi.theme.MochiColorScheme
 import ui.feice.mochi.theme.MochiDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.anim.MochiMotionTokens
@@ -31,10 +37,6 @@ import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.navigation.*
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.PaletteStyle
-import ui.feice.mochi.theme.animateMochiColorScheme
-import ui.feice.mochi.theme.darkColorScheme
-import ui.feice.mochi.theme.lightColorScheme
 import androidx.compose.foundation.combinedClickable
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.list.*
@@ -60,28 +62,52 @@ internal fun SongDetailPage(
     openAliases: () -> Unit, login: () -> Unit,
 ) {
     val baseColors = MochiTheme.colorScheme
-    var jacketAverage by remember { mutableStateOf<Int?>(null) }
-    val seed = remember(jacketAverage) {
-        jacketAverage?.let { Color(0xFF000000.toInt() or (it and 0xFFFFFF)) }
+    val settled = rememberMochiNavSettled()
+    val dark = baseColors.isDark
+    val model = row.jacket?.model?.collectAsState()?.value
+    var jacketScheme by remember(model, dark) {
+        mutableStateOf(model?.let { cachedJacketScheme(it, dark) })
     }
-    val scheme = remember(seed, baseColors.isDark) {
-        when {
-            seed == null -> baseColors
-            baseColors.isDark -> darkColorScheme(seed, PaletteStyle.TonalSpot)
-            else -> lightColorScheme(seed, PaletteStyle.TonalSpot)
-        }
+    // 只切换一次组件主题。动画进度留给实际绘制背景、卡片和强调色的组件读取。
+    val start = detailTones()
+    val progress = remember(row.source) { Animatable(0f) }
+    LaunchedEffect(jacketScheme, settled.value) {
+        if (jacketScheme == null) progress.snapTo(0f)
+        else if (settled.value) progress.snapTo(1f)
+        else progress.animateTo(1f, tween(420))
     }
-    val animated = animateMochiColorScheme(scheme)
-    MochiTheme(colors = animated, systemBarAppearance = false) {
-        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, openAliases, login) { jacketAverage = it }
+    MochiTheme(colors = jacketScheme ?: baseColors, systemBarAppearance = false) {
+        val end = detailTones()
+        val detail = remember(start, end, progress) { DetailColors(start, end, progress.asState()) }
+        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, openAliases, login, detail,
+            model) { jacketScheme = it }
     }
+}
+
+@Composable
+private fun detailTones() = DetailTones(
+    MochiDefaults.groupedBackground(), MochiDefaults.groupedContainer(),
+    MochiTheme.colorScheme.secondaryContainer, MochiTheme.colorScheme.primary,
+)
+
+// 隔离背景色的逐帧读取，保持 LazyListScope 的内容和事件回调不变。
+@Composable
+private fun SongDetailScaffold(
+    colors: DetailColors, listState: LazyListState, title: String,
+    navigationIcon: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    MochiLazyCompactTitleScaffold(
+        title = title, background = colors.background, listState = listState,
+        navigationIcon = navigationIcon, actions = actions, contentSpacing = 10.dp, content = content,
+    )
 }
 
 @Composable
 private fun SongDetailContent(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
-    openAliases: () -> Unit, login: () -> Unit, onJacketColor: (Int) -> Unit,
+    openAliases: () -> Unit, login: () -> Unit, detail: DetailColors, model: String?, onJacketScheme: (MochiColorScheme) -> Unit,
 ) {
     val song = row.song
     val game = profile.game
@@ -114,8 +140,6 @@ private fun SongDetailContent(
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var scoreEntry by remember { mutableStateOf<ScoreEntryTarget?>(null) }
-    val colors = MochiTheme.colorScheme
-    val model = row.jacket?.model?.collectAsState()?.value
     val toast = rememberMochiToastState()
     val lightbox = rememberMochiLightboxState()
     val app = LocalContext.current.applicationContext as RhymesApplication
@@ -126,9 +150,12 @@ private fun SongDetailContent(
     val submission = remember(game, song?.id, userId) {
         song?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
     }
-    LaunchedEffect(submission) { submission?.refresh() }
-    val detail = DetailColors(MochiDefaults.groupedBackground(), MochiDefaults.groupedContainer(),
-        colors.secondaryContainer, colors.primary)
+    val settled = rememberMochiNavSettled()
+    LaunchedEffect(submission) {
+        if (submission == null) return@LaunchedEffect
+        snapshotFlow { settled.value }.first { it }
+        submission.refresh()
+    }
     val catalog = LocalCatalogs.current[game]
     val versions = catalog?.versions
     val personalAndPublic = remember(catalog, song, communityAliases) {
@@ -148,8 +175,7 @@ private fun SongDetailContent(
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom }
     }
     val number = visible.firstNotNullOfOrNull { it.providerId }
-    MochiLazyCompactTitleScaffold(
-        background = detail.background, listState = list,
+    SongDetailScaffold(detail, list,
         title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             if (song != null) {
@@ -173,7 +199,6 @@ private fun SongDetailContent(
                 }
             }
         },
-        contentSpacing = 10.dp,
     ) {
         item {
             SongHeader(
@@ -181,7 +206,8 @@ private fun SongDetailContent(
                 communityAliases = personalAndPublic,
                 lightbox = lightbox,
                 showMessage = { toast.show(it) },
-            ) { onJacketColor(it) }
+                onScheme = onJacketScheme,
+            )
         }
         if (submission != null) item("community") {
             SongAliasSection(submission, approvedCount,
