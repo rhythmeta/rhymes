@@ -26,12 +26,15 @@ import java.util.Locale
 
 class RhymesApplication : Application() {
     internal val sgwcmaid by lazy { SgwcmaidImport(this, AndroidSecretStore(this), BuildConfig.SGWCMAID_CONFIG) }
+    internal val sdga by lazy { SdgaImport(this, AndroidSecretStore(this), BuildConfig.SDGA_CONFIG) }
+    internal val egress by lazy { EgressIpService(kotlinx.serialization.json.Json { ignoreUnknownKeys = true }) }
     internal val otogame by lazy { OtogameClient() }
     internal val wahlapClient by lazy { WahlapClient() }
     internal val imports by lazy {
         val secrets = AndroidSecretStore(this)
         ScoreSource.entries.associateWith { ImportSession(ScoreImport(it, secrets)) }
     }
+    internal val ratingWidgets by lazy { RatingWidgets(this) }
     internal val cloud by lazy { CloudAccount(this) }
     internal val communityAliases by lazy { CommunityAliases(this) }
     internal val songPreferences by lazy { Game.entries.associateWith { SongPreferences(this, it) } }

@@ -239,7 +239,6 @@ private fun SongDetailContent(
                     collected = song != null && library.collectionItems[game].orEmpty().any {
                         it.songId == song.id && it.chartType.equals(chart.type, true) && it.difficulty.equals(chart.difficulty, true)
                     },
-                    preview = if (song == null) null else ({ preview(song, chart) }),
                     collect = if (song == null) null else ({ folderChart = chart; folderSheet.show() }),
                     delete = { pending = it; confirm = true }) { constant, best ->
                     val level = chart.level()
@@ -348,7 +347,7 @@ private fun ChartTypes(
 private fun ChartDetails(
     chart: CatalogChart, game: Game, scores: List<Play>, colors: DetailColors,
     mainVersion: String?, versions: VersionIndex, collected: Boolean, collect: (() -> Unit)?, delete: (Play) -> Unit,
-    preview: (() -> Unit)?, record: (Double, Play?) -> Unit,
+    record: (Double, Play?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val theme = MochiTheme.colorScheme
@@ -409,7 +408,6 @@ private fun ChartDetails(
                 if (game == Game.MAIMAI) chart.version?.takeIf { it.isNotBlank() && it != mainVersion }?.let {
                     Text("追加版本  ${versions.badge(game, it)}", style = styles.subhead, color = colors.accent)
                 }
-                if (preview != null) Row { ChartAction("谱面预览", "play", preview) }
                 BestChartScore(best, chart, constant, game, colors)
                 chart.fit?.let { ChartFitStats(it) }
                 val changes = remember(chart, versions, game) { chart.changes(versions, game) }

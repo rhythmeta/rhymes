@@ -236,11 +236,11 @@ private fun RhymesTheme(settings: ThemeSettings, reveal: MochiThemeRevealState, 
 
 internal val LocalProfileBests = compositionLocalOf<Map<Profile, Best>> { emptyMap() }
 
-private fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): Library =
+internal fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): Library =
     copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
         .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }
 
 @Composable
 internal fun Rhymes(
@@ -341,6 +341,13 @@ internal fun Rhymes(
             if (computed != null) bests[player] = computed
         }
     }
+    val widgets = app.ratingWidgets
+    val widgetPlayer = widgets.player(stored)
+    val widgetBest = widgetPlayer?.let { bests[it] }
+    LaunchedEffect(widgetPlayer, widgetBest, catalogs, theme.fonts,
+        LocalAppFontRepository.current.cacheRevision, LocalConfiguration.current.locales[0]) {
+        widgets.sync(widgetPlayer, widgetBest)
+    }
     val best = profile?.let { bests[it] }
     val history = remember(resolved) { resolved.plays.asReversed() }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
@@ -401,8 +408,10 @@ internal fun Rhymes(
                     }
                 },
                 theme = { open(Page.THEME) },
+                widget = { open(Page.WIDGET) },
                 about = { open(Page.ABOUT) },
                 sgwcmaid = ::openCabinet,
+                sdga = { open(Page.SDGA) },
                 otogame = { open(Page.OTOGAME) },
                 importNet = { open(Page.NET_IMPORT) },
                 archive = { if (profile?.game == Game.CHUNITHM) open(Page.ARCHIVE) },
@@ -427,6 +436,13 @@ internal fun Rhymes(
                     SgwcmaidProfilePicker(eligible, activateSwitcherProfile, ::back) { open(Page.CREATE) }
                 } else SgwcmaidPage(app.sgwcmaid, profile, best, eligible, activateSwitcherProfile,
                     save, ::back, { open(Page.STATIC_DATA) }, cabinetCode, { cabinetCode = it })
+            }
+            Page.SDGA -> {
+                val eligible = library.profiles.filter { it.game == Game.MAIMAI && it.server == Server.INTL }
+                if (profile == null || profile !in eligible) {
+                    SdgaProfilePicker(eligible, activateSwitcherProfile, ::back) { open(Page.CREATE) }
+                } else SdgaPage(app.sdga, profile, best, eligible, activateSwitcherProfile,
+                    save, ::back, { open(Page.STATIC_DATA) })
             }
             Page.OTOGAME -> {
                 val jp = profile?.takeIf { it.server == Server.JP }
@@ -459,6 +475,7 @@ internal fun Rhymes(
                 if (nav.current == route) nav.push("${Page.LICENSE_TEXT.name}:${document.name}")
             }
             Page.LICENSE_TEXT -> LicenseTextPage(LicenseDocument.valueOf(route.substringAfter(':')), ::back)
+            Page.WIDGET -> WidgetPage(library, widgets, ::back)
             Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
             Page.COLLECTIONS, Page.FOLDER -> {

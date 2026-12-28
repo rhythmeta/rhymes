@@ -20,13 +20,10 @@ internal fun Setting(
 }
 
 @Composable
-internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, about: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
+internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, widget: () -> Unit, about: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, sdga: () -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
-    @Composable fun link(icon: String, title: String, subtitle: String) {
-        Setting(icon, title, subtitle) { pending(title) }
-    }
     MochiLargeTitleScaffold("设置") {
         MochiListSection(header = if (mai) "用户管理" else "用户") {
             Setting("users", if (mai) "玩家档案" else "用户档案",
@@ -43,7 +40,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
             if (mai) {
                 when (profile?.server) {
                     Server.CN -> Setting("qr-code", "通过 SGWCMAID 导入", "为国服档案导入成绩", action = sgwcmaid)
-                    Server.INTL -> link("globe", "通过 SDGA 导入", "为国际服档案导入成绩")
+                    Server.INTL -> Setting("globe", "通过 SDGA 导入", "为国际服档案导入成绩", action = sdga)
                     else -> Unit
                 }
                 Setting("download", "从 AstroDX 导入", "通过 Shizuku 导入 AstroDX 成绩", action = astroDx)
@@ -56,6 +53,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
         }
         MochiListSection(header = if (mai) "外观" else "主题") {
             Setting("palette", "主题", "配色、液态玻璃、顶栏样式与界面缩放", action = theme)
+            Setting("layout-grid", "小组件", "预览桌面小组件，选择显示的玩家档案", action = widget)
             Setting("scan", if (mai) "显示扫描识别框" else "显示识别框", "在扫描结果中显示文字识别区域",
                 toggle = boxes) {
                 boxes = !boxes

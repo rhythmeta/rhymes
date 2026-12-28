@@ -41,9 +41,19 @@ internal class AppFontRepository(private val context: Context) {
         downloads(fonts, locale).all { it.cachedFile() != null }
 
     suspend fun resolve(fonts: AppFonts, locale: Locale): FontFamily? = withContext(Dispatchers.IO) {
+        val faces = resolveTypefaces(fonts, locale, 100..900 step 100).map { (weight, face) ->
+            TypefaceFont(FontWeight(weight), face)
+        }
+        faces.takeIf { it.isNotEmpty() }?.let(::FontFamily)
+    }
+
+    // Compose and the widget canvas share the same weight axes and fallback order.
+    suspend fun resolveTypefaces(
+        fonts: AppFonts, locale: Locale, weights: Iterable<Int>,
+    ): Map<Int, Typeface> = withContext(Dispatchers.IO) {
         val nunito = if (fonts.western == WesternFont.Nunito) Nunito.cachedFile() else null
         val cjk = cjkSource(fonts.cjk, locale)?.cachedFile()
-        val faces = (100..900 step 100).mapNotNull { weight ->
+        weights.mapNotNull { weight ->
             // Same as maimaid: the regular (400) face renders on the 500 axis so body text is not thinner than the system font.
             val axisWeight = if (weight == 400) 500 else weight
             val western = when (fonts.western) {
@@ -55,9 +65,8 @@ internal class AppFontRepository(private val context: Context) {
             val base = western ?: fallback ?: return@mapNotNull null
             val builder = Typeface.CustomFallbackBuilder(base)
             if (western != null && fallback != null) builder.addCustomFallback(fallback)
-            TypefaceFont(FontWeight(weight), builder.build())
-        }
-        faces.takeIf { it.isNotEmpty() }?.let(::FontFamily)
+            weight to builder.build()
+        }.toMap()
     }
 
     suspend fun download(fonts: AppFonts, locale: Locale, onProgress: (Float?) -> Unit) {

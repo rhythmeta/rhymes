@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">rhymes</string>
+    <string name="widget_name">rhymes Rating</string>
+    <string name="widget_description">显示玩家头像、服务器和 Rating</string>
 </resources>

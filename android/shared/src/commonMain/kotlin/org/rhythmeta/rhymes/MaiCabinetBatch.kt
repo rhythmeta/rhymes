@@ -1,12 +1,12 @@
 package org.rhythmeta.rhymes
 
 /** Cabinet scores replace the previous snapshot. Dated local plays remain independent. */
-class SgwcmaidBatch internal constructor(
+class MaiCabinetBatch internal constructor(
     private val player: Profile, private val fetched: Int, private val scores: List<Play>,
     private val rival: Boolean,
 ) {
     fun merge(library: Library): Pair<Library, ImportSummary> {
-        check(library.profiles.any { it.id == player.id && it.game == Game.MAIMAI && it.server == Server.CN })
+        check(library.profiles.any { it.id == player.id && it.game == Game.MAIMAI && it.server == player.server })
         val current = library.plays.filter { it.profileId == player.id }.groupBy { it.chart }
         val updates = mutableMapOf<Triple<String, String, String>, Play>()
         for (score in scores) {

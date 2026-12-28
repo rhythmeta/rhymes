@@ -10,6 +10,10 @@ val sgwConfig = providers.environmentVariable("MAIMAID_SGWCMAID")
     .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("local-secrets/sgwcmaid.json")).asText)
     .orElse("{}")
 
+val sdgaConfig = providers.environmentVariable("MAIMAID_SDGA")
+    .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("local-secrets/sdga.json")).asText)
+    .orElse("{}")
+
 android {
     buildFeatures { compose = true; buildConfig = true; aidl = true }
     namespace = "org.rhythmeta.rhymes"
@@ -22,6 +26,7 @@ android {
         minSdk = 29
         targetSdk = 37
         buildConfigField("String", "SGWCMAID_CONFIG", groovy.json.JsonOutput.toJson(sgwConfig.get()))
+        buildConfigField("String", "SDGA_CONFIG", groovy.json.JsonOutput.toJson(sdgaConfig.get()))
         versionCode = 1
         versionName = "1.0"
 
@@ -143,6 +148,27 @@ val prepareSgwAssets = tasks.register("prepareSgwAssets") {
 }
 android.sourceSets.getByName("main").assets.directories.add(sgwAssets.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(prepareSgwAssets) }
+
+// SDGA places catalog: deployment data, injected as a build secret and never committed.
+val sdgaAssets = layout.buildDirectory.dir("generated/sdga/assets")
+val prepareSdgaAssets = tasks.register("prepareSdgaAssets") {
+    val local = rootProject.file("local-secrets")
+    val catalog = providers.environmentVariable("MAIMAID_SDGA_PLACES_FILE")
+        .map { file(it) }.getOrElse(local.resolve("sdga_places.json"))
+    val inlineCatalog = providers.environmentVariable("MAIMAID_SDGA_PLACES").orElse("")
+    val output = sdgaAssets.get().asFile
+    inputs.property("inlineCatalog", inlineCatalog)
+    inputs.files(catalog)
+    outputs.dir(output)
+    doLast {
+        output.mkdirs()
+        output.resolve("sdga_places.json").writeText(inlineCatalog.get().ifBlank {
+            if (catalog.isFile) catalog.readText() else "{}"
+        })
+    }
+}
+android.sourceSets.getByName("main").assets.directories.add(sdgaAssets.get().asFile.absolutePath)
+tasks.named("preBuild").configure { dependsOn(prepareSdgaAssets) }
 
 val licenseAssets = layout.buildDirectory.dir("generated/licenses/assets")
 val prepareLicenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
