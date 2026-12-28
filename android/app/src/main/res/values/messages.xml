@@ -1,6 +1,8 @@
 <resources>
     <string name="text_about">"关于"</string>
     <string name="text_a_companion_app_for_maimai_dx_and">"maimai DX 与 CHUNITHM 的伴侣应用。"</string>
+    <string name="auto_check_updates">自动检查更新</string>
+    <string name="auto_check_updates_detail">启动时检查一次，有新版本时提示</string>
     <string name="text_check_for_updates">"检查更新"</string>
     <string name="text_app">"应用"</string>
     <string name="text_preparing_logs">"正在生成日志…"</string>

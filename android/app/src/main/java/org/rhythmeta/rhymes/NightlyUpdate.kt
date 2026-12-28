@@ -25,6 +25,10 @@ internal data class NightlyUpdate(
     val apkId: Long, val commit: String, val author: String, val builtAt: Long,
     val changes: List<UpdateCommit>, val viaProxy: Boolean,
 ) {
+    // A local debug build can be replaced by the published build of the same commit.
+    fun isAvailable(installedCode: Long): Boolean =
+        code > installedCode || (BuildConfig.DEBUG && code.toLong() == installedCode)
+
     val runUrl get() = "https://github.com/rhythmeta/rhymes/actions/runs/$runId"
     val artifactUrl get() = "$runUrl/artifacts/$apkId"
 }
@@ -32,6 +36,11 @@ internal data class NightlyUpdate(
 internal class IncompatibleUpdate : Exception()
 
 internal class NightlyUpdates(private val context: RhymesApplication) {
+    private val preferences = context.getSharedPreferences("app_updates", 0)
+    var autoCheck: Boolean
+        get() = preferences.getBoolean("check_at_startup", false)
+        set(value) { preferences.edit().putBoolean("check_at_startup", value).apply() }
+
     private val repo = "rhythmeta/rhymes"
     private val proxy = "https://gh-proxy.com"
     private val directory = context.cacheDir.resolve("apk-updates")
@@ -122,7 +131,7 @@ internal class NightlyUpdates(private val context: RhymesApplication) {
         val installed = manager.getPackageInfo(context.packageName, flags)
         val incoming = requireNotNull(manager.getPackageArchiveInfo(file.path, flags))
         require(incoming.packageName == context.packageName && incoming.versionName == update.name)
-        require(incoming.longVersionCode == update.code.toLong() && incoming.longVersionCode > installed.longVersionCode)
+        require(incoming.longVersionCode == update.code.toLong() && update.isAvailable(installed.longVersionCode))
         val current = requireNotNull(installed.signingInfo).apkContentsSigners.toSet()
         val next = requireNotNull(incoming.signingInfo).apkContentsSigners.toSet()
         if (current.isEmpty() || current != next) throw IncompatibleUpdate()

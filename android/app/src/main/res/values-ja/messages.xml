@@ -1,6 +1,8 @@
 <resources>
     <string name="text_about">"情報"</string>
     <string name="text_a_companion_app_for_maimai_dx_and">"maimai DX と CHUNITHM のサポートアプリです。"</string>
+    <string name="auto_check_updates">アップデートを自動確認</string>
+    <string name="auto_check_updates_detail">起動時に一度確認し、新しいバージョンがあればお知らせします</string>
     <string name="text_check_for_updates">"更新を確認"</string>
     <string name="text_app">"アプリ"</string>
     <string name="text_preparing_logs">"ログを作成中…"</string>

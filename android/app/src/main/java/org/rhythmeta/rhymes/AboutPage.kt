@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +47,8 @@ import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
-internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
+internal fun AboutPage(updates: NightlyUpdates, check: () -> Unit, back: () -> Unit, licenses: () -> Unit) {
+    var automatic by remember(updates) { mutableStateOf(updates.autoCheck) }
     val handler = LocalUriHandler.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -64,9 +66,14 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
                     .padding(horizontal = 12.dp, vertical = 4.dp))
             Text(appString(R.string.text_a_companion_app_for_maimai_dx_and), style = MochiTheme.textStyles.subhead,
                 color = MochiTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
-            UpdateButton()
+            UpdateButton(check)
         }
         MochiListSection(header = appString(R.string.text_app)) {
+            Setting("refresh-cw", appString(R.string.auto_check_updates), appString(R.string.auto_check_updates_detail),
+                toggle = automatic) {
+                automatic = !automatic
+                updates.autoCheck = automatic
+            }
             Setting("bug", if (sharing) appString(R.string.text_preparing_logs) else appString(R.string.text_send_logs), appString(R.string.text_share_device_info_and_recent_app_warnings)) {
                 if (!sharing) {
                     sharing = true
@@ -106,9 +113,25 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
 private enum class UpdateStep { Checking, Current, Available, Downloading, Ready, Failed, Incompatible }
 
 @Composable
-private fun UpdateButton() {
+private fun UpdateButton(check: () -> Unit) {
+    Row(
+        modifier = Modifier.padding(top = 12.dp)
+            .clip(MochiCapsule)
+            .background(MochiTheme.colorScheme.primary.copy(alpha = 0.1f))
+            .clickable(role = Role.Button, onClick = check)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Symbol("refresh-cw", size = 15)
+        Text(appString(R.string.text_check_for_updates), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+internal fun AppUpdateHost(updates: NightlyUpdates, checkRequested: Boolean, onHandled: () -> Unit) {
     val context = LocalContext.current
-    val updates = remember { NightlyUpdates(context.applicationContext as RhymesApplication) }
+    var silent by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val sheet = rememberMochiSheetState()
     var step by remember { mutableStateOf(UpdateStep.Checking) }
@@ -132,8 +155,14 @@ private fun UpdateButton() {
             try {
                 if (download == null) {
                     val latest = updates.check()
+                    val available = latest.isAvailable(BuildConfig.VERSION_CODE.toLong())
+                    if (silent && (!available || !updates.autoCheck)) return@launch
                     update = latest
-                    step = if (latest.code > BuildConfig.VERSION_CODE) UpdateStep.Available else UpdateStep.Current
+                    step = if (available) UpdateStep.Available else UpdateStep.Current
+                    if (silent) {
+                        silent = false
+                        sheet.show()
+                    }
                 } else {
                     file = updates.download(download) { percent = it }
                     step = UpdateStep.Ready
@@ -163,17 +192,22 @@ private fun UpdateButton() {
         if (step == UpdateStep.Ready && context.packageManager.canRequestPackageInstalls()) install()
     }
 
-    Row(
-        modifier = Modifier.padding(top = 12.dp)
-            .clip(MochiCapsule)
-            .background(MochiTheme.colorScheme.primary.copy(alpha = 0.1f))
-            .clickable(role = Role.Button) { request(); sheet.show() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Symbol("refresh-cw", size = 15)
-        Text(appString(R.string.text_check_for_updates), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.primary)
+    // A manual check can reveal an in-flight startup check without starting another request.
+    var startupHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(checkRequested) {
+        if (checkRequested) {
+            startupHandled = true
+            silent = false
+            if (task?.isActive != true) request()
+            sheet.show()
+            onHandled()
+        } else if (!startupHandled) {
+            startupHandled = true
+            if (updates.autoCheck) {
+                silent = true
+                request()
+            }
+        }
     }
 
     MochiSheet(state = sheet, onDismiss = {

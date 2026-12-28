@@ -19,7 +19,9 @@ The app runs on **Android 10 or later** and supports Simplified Chinese, Traditi
 
 [Open GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml), sign in and download `rhymes.apk` directly from the latest successful run’s artifacts. Use **Settings → About → Check for updates** for subsequent builds. Updates require matching signatures, so a local debug build usually cannot be updated in place with a release APK.
 
-When you check for updates, rhymes queries ip.sb and, if necessary, ipwho.is for the location of your public IP. The updater uses only the country or region code and does not store the IP. It tries GH-Proxy first for mainland Chinese IPs and nightly.link first elsewhere or if the lookup fails. If the manifest lookup fails, it tries the other service. APK downloads use GH-Proxy.
+Enable **Automatically check for updates** in About to check once at startup. The panel opens only when an update is available. This option is off by default. Debug builds also offer release builds with the same version code.
+
+During manual and automatic checks, rhymes queries ip.sb and, if necessary, ipwho.is for the location of your public IP. The updater uses only the country or region code and does not store the IP. It tries GH-Proxy first for mainland Chinese IPs and nightly.link first elsewhere or if the lookup fails. If the manifest lookup fails, it tries the other service. APK downloads use GH-Proxy.
 
 ## Getting started
 

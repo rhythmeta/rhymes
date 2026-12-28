@@ -19,7 +19,9 @@ rhymes 把 [maimaid](https://github.com/rhythmeta/maimaid) 和 [chunithmd](https
 
 [打开 GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml)，登录后从最新成功构建的 Artifacts 直接下载并安装 `rhymes.apk`。后续可在 **设置 → 关于 → 检查更新** 获取新版本。更新要求签名一致，本地 Debug 版通常无法直接覆盖安装发布版。
 
-手动检查更新时，应用会向 ip.sb 查询公网出口 IP 的归属地，失败时再查询 ipwho.is。选线路时只使用国家或地区代码，不保存 IP。中国大陆出口优先使用 GH-Proxy，其他地区或探测失败时优先使用 nightly.link。清单获取失败时会尝试另一条线路。APK 通过 GH-Proxy 下载。
+在「关于」页开启 **自动检查更新** 后，每次启动会检查一次，仅在有更新时弹出面板。此选项默认关闭。Debug 版也会提示同版本号的发布包。
+
+手动或自动检查更新时，应用会向 ip.sb 查询公网出口 IP 的归属地，失败时再查询 ipwho.is。选线路时只使用国家或地区代码，不保存 IP。中国大陆出口优先使用 GH-Proxy，其他地区或探测失败时优先使用 nightly.link。清单获取失败时会尝试另一条线路。APK 通过 GH-Proxy 下载。
 
 ## 第一次使用
 

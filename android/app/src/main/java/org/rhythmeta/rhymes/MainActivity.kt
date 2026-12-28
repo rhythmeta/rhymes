@@ -257,6 +257,8 @@ internal fun Rhymes(
     val collectionToast = rememberMochiToastState()
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
     val cloud = app.cloud
+    val nightlyUpdates = remember(app) { NightlyUpdates(app) }
+    var checkRequested by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     fun imeVisible(): Boolean =
@@ -470,7 +472,9 @@ internal fun Rhymes(
                     activateSwitcherProfile, save, ::back,
                     { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
             }
-            Page.ABOUT -> AboutPage(::back) { open(Page.LICENSES) }
+            Page.ABOUT -> AboutPage(nightlyUpdates, check = { checkRequested = true }, back = ::back) {
+                open(Page.LICENSES)
+            }
             Page.LICENSES -> LicensePage(::back) { document ->
                 if (nav.current == route) nav.push("${Page.LICENSE_TEXT.name}:${document.name}")
             }
@@ -624,4 +628,5 @@ internal fun Rhymes(
         }
     }
     }
+    AppUpdateHost(nightlyUpdates, checkRequested) { checkRequested = false }
 }
