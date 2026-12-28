@@ -74,6 +74,7 @@ internal fun CollectibleDetailPage(
                 }
             }
         }
+        if (entry.kind == "partner") item("partner:${entry.id}") { PartnerSection(entry.id, toast) }
         if (title || entry.kind == "icon") item {
             MochiButton(onClick = {
                 busy = true
@@ -105,7 +106,9 @@ internal fun CollectibleDetailPage(
                 MochiListSection(header = label) {
                     related.forEach { other ->
                         MochiListRow(other.displayName, subtitle = "ID ${other.id}", chevron = true,
-                            leading = { Box(Modifier.size(56.dp)) { CollectibleArtwork(other) } },
+                            leadingStyle = MochiListLeadingStyle.Tile,
+                            leadingSize = if (kind == "partner") 72.dp else 56.dp,
+                            leading = { CollectibleArtwork(other) },
                             onClick = { showItem(other, null) })
                     }
                 }
@@ -135,7 +138,8 @@ private suspend fun applyCollectible(
         save { library -> library.edit(library.profiles.first { it.id == profileId }.copy(title = entry.name)) }
         return
     }
-    val request = ImageRequest.Builder(context).data(requireNotNull(entry.imageUrl)).allowHardware(false).build()
+    val artwork = requireNotNull(CollectibleImages.resolve(context, requireNotNull(entry.imageUrl)))
+    val request = ImageRequest.Builder(context).data(artwork).allowHardware(false).build()
     val bitmap = requireNotNull(context.imageLoader.execute(request).drawable).toBitmap()
     val avatars = AvatarFiles(context)
     withContext(NonCancellable) {

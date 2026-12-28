@@ -12,14 +12,21 @@ class ChartFit(
 
 data class ConstantChange(val version: String, val value: Double, val change: Double?)
 
-fun CatalogChart.changes(versions: VersionIndex): List<ConstantChange> {
-    val order = versions.options(Game.MAIMAI).asReversed().withIndex().associate { it.value to it.index }
+fun CatalogChart.changes(versions: VersionIndex, game: Game = Game.MAIMAI): List<ConstantChange> {
+    if (constants.size < 2) return emptyList()
+    val order = versions.options(game).asReversed().withIndex().associate { it.value to it.index }
+    val history = constants.mapNotNull { (raw, value) ->
+        val name = raw.trim()
+        if (name.isEmpty() || !value.isFinite()) return@mapNotNull null
+        val version = if (name in order) name else versions.canonical(game, name)
+        version to value
+    }.sortedWith(compareBy({ order[it.first] ?: Int.MAX_VALUE }, { it.first.lowercase() }))
     val changes = mutableListOf<ConstantChange>()
-    for ((name, value) in constants.entries.sortedWith(compareBy({ order[it.key] ?: Int.MAX_VALUE }, { it.key }))) {
+    for ((version, value) in history) {
         val previous = changes.lastOrNull()?.value
-        if (value != previous && name.isNotBlank()) {
-            changes += ConstantChange(versions.badge(Game.MAIMAI, name), value, previous?.let { value - it })
-        }
+        if (value == previous) continue
+        val delta = previous?.let { ((value - it) * 10).roundToLong() / 10.0 }
+        changes += ConstantChange(versions.badge(game, version), value, delta)
     }
     return if (changes.size < 2) emptyList() else changes.asReversed()
 }

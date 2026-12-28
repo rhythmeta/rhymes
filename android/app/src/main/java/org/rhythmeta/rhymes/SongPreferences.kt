@@ -10,12 +10,14 @@ internal enum class SongSort(val label: String) {
     DEFAULT("默认顺序"), TIME("时间"), TITLE("曲名"), CONSTANT("最高定数")
 }
 
-internal class SongPreferences(context: Context, val game: Game) {
-    private val store = context.getSharedPreferences("songs_${game.name}", Context.MODE_PRIVATE)
+internal class SongPreferences(context: Context, val game: Game, collections: Boolean = false) {
+    private val store = context.getSharedPreferences(
+        if (collections) "collections_${game.name}" else "songs_${game.name}", Context.MODE_PRIVATE)
     private val defaults = CatalogFilters.defaults(game)
-    var sort by mutableStateOf(SongSort.entries.firstOrNull { it.name == store.getString("sort", null) } ?: SongSort.TIME)
+    var sort by mutableStateOf(SongSort.entries.firstOrNull { it.name == store.getString("sort", null) } ?:
+        if (collections) SongSort.DEFAULT else SongSort.TIME)
         private set
-    var ascending by mutableStateOf(store.getBoolean("ascending", false))
+    var ascending by mutableStateOf(store.getBoolean("ascending", collections))
         private set
     var grid by mutableStateOf(store.getBoolean("grid", false))
         private set

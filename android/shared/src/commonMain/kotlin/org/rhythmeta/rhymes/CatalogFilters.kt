@@ -16,11 +16,16 @@ data class CatalogFilters(
     val playableOnly: Boolean = true,
     val hideDeleted: Boolean = false,
 ) {
-    fun matches(song: CatalogSong, favorites: Set<String>): Boolean {
+    fun matches(song: CatalogSong, favorites: Set<String>, chart: CatalogChart? = null): Boolean {
         if (favoritesOnly && song.id !in favorites) return false
         if (playableOnly && !song.playable || hideDeleted && !song.available) return false
         if (categories.isNotEmpty() && song.category !in categories) return false
         if (versions.isNotEmpty() && song.version !in versions) return false
+        if (chart != null) {
+            if (playableOnly && !chart.playable) return false
+            if (types.isNotEmpty() && chart.type.lowercase() !in types) return false
+            return difficulties.isEmpty() || matchesDifficulty(chart.type, chart.difficulty, chart.filterLevel)
+        }
         // The two selectors need not match the same chart in the legacy clients.
         if (types.isNotEmpty() && song.charts.none { it.type.lowercase() in types }) return false
         return difficulties.isEmpty() || song.charts.any {

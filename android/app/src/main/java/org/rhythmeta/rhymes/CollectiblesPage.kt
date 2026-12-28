@@ -7,11 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
@@ -143,8 +141,7 @@ internal fun CollectibleArtwork(item: Collectible, large: Boolean = false) {
     val url = item.imageUrl
     Box(size, contentAlignment = Alignment.Center) {
         var missing by remember(url) { mutableStateOf(url == null) }
-        if (url != null) AsyncImage(url, item.displayName, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-            onError = { missing = true }, onSuccess = { missing = false })
+        if (url != null) CollectibleImage(url, item.displayName, Modifier.fillMaxSize()) { missing = true }
         if (missing) Text("暂无图片", style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
     }
 }

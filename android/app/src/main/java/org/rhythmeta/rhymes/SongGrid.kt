@@ -41,7 +41,7 @@ internal fun gridGap(columns: Int) = if (columns == 3) 8.dp else 4.dp
 internal fun SongGridRow(
     entries: List<SongRow>, start: Int, columns: Int, game: Game,
     scores: Map<Triple<String, String, String>, ResultValue>,
-    zoom: SongGridZoom, showSong: (String) -> Unit,
+    zoom: SongGridZoom, showSong: (SongRow) -> Unit, remove: ((BackupCollectionItem) -> Unit)?,
 ) {
     val compact = columns == 5
     val radius = if (compact) 10.dp else 14.dp
@@ -69,29 +69,31 @@ internal fun SongGridRow(
                         song.charts.any { it.level() == "宴" || it.type == "宴" }
                 } ?: charts.any { it.level() == "宴" || it.type == "宴" })
             }
-            MochiSurface(
-                Modifier.weight(1f).aspectRatio(1f)
-                    .mochiNavSource(row.source, radius, surface)
-                    .border(1.dp, outline, shape),
-                shape = shape, color = surface, onClick = { showSong(row.source) },
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    Jacket(row, Modifier.fillMaxSize())
-                    if (utage || charts.isNotEmpty()) {
-                        Row(Modifier.align(Alignment.BottomEnd)
-                            .padding(if (compact) 4.dp else 6.dp)
-                            .background(dotSurface, RoundedCornerShape(50))
-                            .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            if (utage) {
-                                Text("宴", color = Color(0xFFBC357F),
-                                    style = MochiTheme.textStyles.footnote.copy(
-                                        fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black),
-                                    maxLines = 1)
+            SongItemMenu(row, remove, Modifier.weight(1f).aspectRatio(1f)) { cell ->
+                MochiSurface(
+                    cell
+                        .mochiNavSource(row.source, radius, surface)
+                        .border(1.dp, outline, shape),
+                    shape = shape, color = surface, onClick = { showSong(row) },
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        Jacket(row, Modifier.fillMaxSize())
+                        if (utage || charts.isNotEmpty()) {
+                            Row(Modifier.align(Alignment.BottomEnd)
+                                .padding(if (compact) 4.dp else 6.dp)
+                                .background(dotSurface, RoundedCornerShape(50))
+                                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                if (utage) {
+                                    Text("宴", color = Color(0xFFBC357F),
+                                        style = MochiTheme.textStyles.footnote.copy(
+                                            fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black),
+                                        maxLines = 1)
+                                }
+                                SongScoreDots(row, game, charts, scores, dark, compact, onCover = true)
                             }
-                            SongScoreDots(row, game, charts, scores, dark, compact, onCover = true)
                         }
                     }
                 }

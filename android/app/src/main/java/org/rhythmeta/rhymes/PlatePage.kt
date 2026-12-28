@@ -17,14 +17,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.*
@@ -246,8 +244,8 @@ private fun PlateSummary(title: String, subtitle: String, image: String?, done: 
         }
         if (image != null) {
             var failed by remember(image) { mutableStateOf(false) }
-            if (!failed) AsyncImage(image, title, modifier = Modifier.fillMaxWidth().aspectRatio(720f / 116f)
-                .clip(MochiRoundedRectangle(9.dp)), contentScale = ContentScale.Fit, onError = { failed = true })
+            if (!failed) CollectibleImage(image, title, modifier = Modifier.fillMaxWidth().aspectRatio(720f / 116f)
+                .clip(MochiRoundedRectangle(9.dp))) { failed = true }
         }
         MochiProgressBar(fraction, Modifier.fillMaxWidth(), height = 7.dp, color = accent)
         Row {

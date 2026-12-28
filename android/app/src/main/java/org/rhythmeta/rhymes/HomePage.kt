@@ -56,7 +56,7 @@ internal fun HomePage(
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
-    openBest: () -> Unit, openAliases: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, openConstants: () -> Unit,
+    openBest: () -> Unit, openAliases: () -> Unit, openCollections: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, openConstants: () -> Unit,
     openRecommendations: () -> Unit, openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
@@ -141,6 +141,7 @@ internal fun HomePage(
             onItemClick = if (editing) null else { tool: Tool ->
                 when (tool.id) {
                     "aliases" -> openAliases()
+                    "collections" -> openCollections()
                     "random" -> openRandom()
                     "plate" -> openPlate()
                     "constants" -> openConstants()
@@ -163,6 +164,7 @@ internal fun HomePage(
                         "collectibles" -> Modifier.mochiNavSource(Page.COLLECTIBLES.name, 24.dp, container)
                         "plate" -> Modifier.mochiNavSource(Page.PLATE.name, 24.dp, container)
                         "constants" -> Modifier.mochiNavSource(Page.CONSTANTS.name, 24.dp, container)
+                        "collections" -> Modifier.mochiNavSource(Page.COLLECTIONS.name, 24.dp, container)
                         "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
                         else -> Modifier
                     })

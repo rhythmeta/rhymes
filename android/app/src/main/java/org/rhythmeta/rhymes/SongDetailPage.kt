@@ -121,7 +121,7 @@ private fun SongDetailContent(
         }
     }
     var selected by rememberSaveable {
-        val initial = charts.firstOrNull { game == Game.MAIMAI && it.scoreType(game) == preferredChart }
+        val initial = charts.firstOrNull { it.type == preferredChart || (game == Game.MAIMAI && it.scoreType(game) == preferredChart) }
         mutableStateOf(initial?.type ?: types.firstOrNull())
     }
     val type = selected?.takeIf { it in types } ?: types.firstOrNull()
@@ -135,6 +135,7 @@ private fun SongDetailContent(
             .sortedByDescending { it.playedAt }
     }
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
+    val folderSheet = rememberMochiSheetState()
     var folderChart by remember { mutableStateOf<CatalogChart?>(null) }
     var pending by remember { mutableStateOf<Play?>(null) }
     var confirm by remember { mutableStateOf(false) }
@@ -229,7 +230,10 @@ private fun SongDetailContent(
                     else records.filter { it.chartType == chartType && it.difficulty == chart.level() }
                 }
                 ChartDetails(chart, game, scores, detail, mainVersion, versions ?: VersionIndex.bundled,
-                    collect = if (song == null) null else ({ folderChart = chart; sheet.show() }),
+                    collected = song != null && library.collectionItems[game].orEmpty().any {
+                        it.songId == song.id && it.chartType.equals(chart.type, true) && it.difficulty.equals(chart.difficulty, true)
+                    },
+                    collect = if (song == null) null else ({ folderChart = chart; folderSheet.show() }),
                     delete = { pending = it; confirm = true }) { constant, best ->
                     val level = chart.level()
                     scoreEntry = ScoreEntryTarget(
@@ -277,10 +281,12 @@ private fun SongDetailContent(
     }
     MochiDialog(visible = failed, onDismissRequest = { failed = false }, title = "保存失败", message = "请重试。",
         actions = persistentListOf(MochiDialogAction("好") { failed = false }))
-    MochiSheet(state = sheet, onDismiss = { scoreEntry = null; folderChart = null }) {
+    MochiSheet(state = folderSheet, onDismiss = { folderChart = null }) {
         folderChart?.let { chart ->
-            if (song != null) ChartFolders(game, song.id, chart, library, { sheet.hide() }, save)
+            if (song != null) ChartFolders(profile, song.id, chart, library, { folderSheet.hide() }, save)
         }
+    }
+    MochiSheet(state = sheet, onDismiss = { scoreEntry = null }) {
         scoreEntry?.let { target ->
             RecordScoreSheet(
                 profile = profile,
@@ -334,7 +340,7 @@ private fun ChartTypes(
 @Composable
 private fun ChartDetails(
     chart: CatalogChart, game: Game, scores: List<Play>, colors: DetailColors,
-    mainVersion: String?, versions: VersionIndex, collect: (() -> Unit)?, delete: (Play) -> Unit,
+    mainVersion: String?, versions: VersionIndex, collected: Boolean, collect: (() -> Unit)?, delete: (Play) -> Unit,
     record: (Double, Play?) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -398,18 +404,8 @@ private fun ChartDetails(
                 }
                 BestChartScore(best, chart, constant, game, colors)
                 chart.fit?.let { ChartFitStats(it) }
-                val changes = remember(chart, versions) { chart.changes(versions) }
-                if (changes.isNotEmpty()) ChartSection("定数变化历史", colors) {
-                    changes.forEach { change ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Text(change.version, modifier = Modifier.weight(1f), style = styles.subhead)
-                            Text("%.1f".format(Locale.ROOT, change.value), style = styles.subhead)
-                            change.change?.let {
-                                Text("  %+.1f".format(Locale.ROOT, it), style = styles.subhead, color = colors.accent)
-                            }
-                        }
-                    }
-                }
+                val changes = remember(chart, versions, game) { chart.changes(versions, game) }
+                if (changes.isNotEmpty()) ConstantHistory(changes, colors, accent)
                 chart.notes?.let { NoteStatistics(it, game, colors) }
                 if (constant != null) RatingTable(game, constant, best, colors)
                 chart.notes?.let { Tolerance(it, game, colors) }
@@ -417,7 +413,8 @@ private fun ChartDetails(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (constant != null || level in listOf("WE", "宴"))
                         ChartAction("记录成绩", "square-pen") { record(constant ?: 0.0, best) }
-                    if (collect != null) ChartAction("加入收藏夹", "folder", collect)
+                    if (collect != null) ChartAction(if (collected) "已加入收藏夹" else "加入收藏夹",
+                        if (collected) "folder-heart" else "folder-plus", collect)
                 }
             }
         }
@@ -439,46 +436,68 @@ internal fun Chevron(expanded: Boolean, color: Color) {
 }
 
 @Composable
-private fun ChartFolders(game: Game, song: String, chart: CatalogChart, library: Library,
+private fun ChartFolders(profile: Profile, song: String, chart: CatalogChart, library: Library,
     close: () -> Unit, save: suspend ((Library) -> Library) -> Unit) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
+    val game = profile.game
+    val catalog = LocalCatalogs.current[game]
+    val (grouped, tracks) = rememberFolderContents(library, profile, catalog)
+    val entry = remember(song, chart) { SharedChart(song, chart.type, chart.difficulty) }
+    val folders = library.collections[game].orEmpty()
+    val items = library.collectionItems[game].orEmpty()
+    val selected = remember(items, entry) { items.filter { it.matchesChart(entry) }.map { it.collectionId }.toSet() }
+    val ordered = remember(folders) { folders.sortedBy { it.sortIndex } }
+    var creating by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    fun BackupCollectionItem.matches(id: String) = collectionId == id && songId == song &&
-        chartType.equals(chart.type, true) && difficulty.equals(chart.difficulty, true)
-    fun toggle(folder: BackupCollection?) {
+    fun change(id: String?, title: String = "") {
         if (busy) return
         busy = true
-        val title = name.trim()
+        error = false
+        val include = id !in selected
         scope.launch {
             try {
                 save { data ->
                     val now = System.currentTimeMillis()
-                    val folders = data.collections[game].orEmpty()
-                    val target = folder ?: BackupCollection(UUID.randomUUID().toString(), title, folders.size, now, now)
-                    val items = data.collectionItems[game].orEmpty()
-                    val next = if (items.any { it.matches(target.id) }) items.filterNot { it.matches(target.id) }
-                        else items + BackupCollectionItem(UUID.randomUUID().toString(), target.id, song,
-                            chart.type, chart.difficulty, items.count { it.collectionId == target.id }, now, now)
-                    data.copy(collections = data.collections + (game to if (folder == null) folders + target else folders),
-                        collectionItems = data.collectionItems + (game to next))
+                    if (id == null) data.addFolder(SharedFolder(game, title, listOf(entry)),
+                        UUID.randomUUID().toString(), now) { UUID.randomUUID().toString() }
+                    else data.setMembership(game, id, entry, include, now) { UUID.randomUUID().toString() }
                 }
-                close()
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { error = true; busy = false }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { error = true }
+            finally { busy = false }
         }
     }
-    ProfileSheetLayout("加入收藏夹", close, busy) {
-        if (error) Text("保存失败，请重试。", color = MochiTheme.colorScheme.error)
-        val folders = library.collections[game].orEmpty()
-        if (folders.isNotEmpty()) MochiListSection {
-            folders.sortedBy { it.sortIndex }.forEach { folder ->
-                val added = library.collectionItems[game].orEmpty().any { it.matches(folder.id) }
-                MochiListRow(folder.name, subtitle = if (added) "已加入，点按移除" else null,
-                    trailing = { Symbol(if (added) "check" else "plus") }, enabled = !busy, onClick = { toggle(folder) })
+    MochiLazySheetScaffold(
+        modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
+        header = {
+            MochiSheetHeader("加入收藏夹", navigationIcon = {
+                MochiBarIconButton(close, enabled = !busy) { Symbol("x", MochiTheme.colorScheme.onSurface, label = "关闭") }
+            }, actions = {
+                MochiBarIconButton(close, enabled = !busy) { Symbol("check", label = "完成") }
+            })
+        },
+        contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (error) item { Text("保存失败，请重试。", color = MochiTheme.colorScheme.error) }
+        item {
+            MochiListSection {
+                MochiListRow("新建收藏夹", leading = { Symbol("folder-plus") },
+                    enabled = !busy, onClick = { creating = true })
             }
         }
-        MochiTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "新收藏夹名称", maxLength = 80)
-        Action("新建并加入", !busy && name.isNotBlank() && folders.none { it.name == name.trim() }) { toggle(null) }
+        if (folders.isEmpty()) item {
+            MochiEmptyState("还没有收藏夹", message = "新建收藏夹即可收下这张谱面。", icon = { Symbol("folder-heart", size = 38) })
+        }
+        if (ordered.isNotEmpty()) mochiListSection(key = "collections") {
+            rows(ordered.size, key = { ordered[it].id }) { index ->
+                val folder = ordered[index]
+                FolderRow(folder, grouped[folder.id].orEmpty(), tracks, catalog, profile,
+                    checked = folder.id in selected, enabled = !busy) { change(folder.id) }
+            }
+        }
+    }
+    FolderNameDialog(creating, folders, busy, { creating = false }, confirmLabel = "新建并加入") {
+        change(null, it)
     }
 }

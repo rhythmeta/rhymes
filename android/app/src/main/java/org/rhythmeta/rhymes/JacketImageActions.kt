@@ -94,7 +94,7 @@ private suspend fun jacketFile(context: Context, model: String?, title: String):
             .take(80)
             .ifEmpty { "rhymes-cover" }
         val destination = File(directory, "$safeTitle.$extension")
-        val local = File(model)
+        val local = CollectibleImages.resolve(context, model) ?: File(model)
         if (local.isFile) {
             local.copyTo(destination, overwrite = true)
         } else {

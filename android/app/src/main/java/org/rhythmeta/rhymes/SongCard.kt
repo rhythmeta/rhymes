@@ -71,7 +71,7 @@ internal fun SongCard(
     val surface = MochiDefaults.groupedContainer()
     val dark = surface.luminance() < 0.5f
     val charts = remember(row, game) { row.progressCharts(game) }
-    val level = charts.firstOrNull()?.level().orEmpty()
+    val level = (row.actualChart ?: charts.firstOrNull())?.level().orEmpty()
     val accent = chartColor(game, level, dark)
     val shape = RoundedCornerShape(14.dp)
     val title = remember(row) { row.displayTitle }

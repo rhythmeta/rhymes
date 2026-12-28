@@ -91,12 +91,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleLogin(intent)
+        handleLink(intent)
     }
 
-    private fun handleLogin(intent: Intent) {
+    private var collectionLink by mutableStateOf<String?>(null)
+
+    private fun handleLink(intent: Intent) {
         val uri = intent.data ?: return
-        if (uri.scheme == "rhymes" && uri.host == "auth" && uri.path == "/callback") {
+        if ((uri.scheme == "rhymes" && uri.host == "collection") ||
+            (uri.scheme == "https" && uri.host == "dash.rhythmeta.org" && uri.path?.startsWith("/collection/") == true)) {
+            collectionLink = uri.toString()
+            intent.data = null
+        } else if (uri.scheme == "rhymes" && uri.host == "auth" && uri.path == "/callback") {
             (application as RhymesApplication).cloud.callback(uri.toString())
             intent.data = null
         }
@@ -104,7 +110,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleLogin(intent)
+        handleLink(intent)
         enableEdgeToEdge()
         setContent {
             val updates = (application as RhymesApplication).updates
@@ -148,7 +154,7 @@ class MainActivity : ComponentActivity() {
                     if (failed) Text("无法读取本地档案，原始数据已保留。")
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
-                        Rhymes(library, theme, onThemeChange = { transform ->
+                        Rhymes(library, theme, collectionLink, { collectionLink = null }, onThemeChange = { transform ->
                             val next = transform(theme)
                             reveal.revealIfShadeChanges(theme.mode.isDark(systemDark), next.mode.isDark(systemDark)) {
                                 theme = next
@@ -214,17 +220,19 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
 
 @Composable
 internal fun Rhymes(
     stored: Library,
     theme: ThemeSettings,
+    collectionLink: String?, consumeLink: () -> Unit,
     onThemeChange: ((ThemeSettings) -> ThemeSettings) -> Unit,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
     val tabs = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator(Page.HOME.name)
+    val collectionToast = rememberMochiToastState()
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
     val cloud = app.cloud
     val keyboard = LocalSoftwareKeyboardController.current
@@ -259,6 +267,12 @@ internal fun Rhymes(
         } else stored
     }
     val profile = library.active
+    LaunchedEffect(collectionLink, profile?.id) {
+        if (collectionLink != null) {
+            val target = if (profile == null) Page.CREATE else Page.COLLECTIONS
+            if (nav.current != target.name) nav.push(target.name)
+        }
+    }
     val favorites = library.favorites[profile?.game] ?: app.songPreferences[profile?.game]?.favorites.orEmpty()
     val catalog = LocalCatalogs.current[profile?.game]
     val tracks = catalog?.songs?.get(profile?.server).orEmpty()
@@ -334,6 +348,7 @@ internal fun Rhymes(
                 openCollectibles = { open(if (profile == null) Page.CREATE else Page.COLLECTIBLES, Page.COLLECTIBLES.name) },
                 openPlate = { open(if (profile == null) Page.CREATE else Page.PLATE, Page.PLATE.name) },
                 openConstants = { open(if (profile == null) Page.CREATE else Page.CONSTANTS, Page.CONSTANTS.name) },
+                openCollections = { open(if (profile == null) Page.CREATE else Page.COLLECTIONS, Page.COLLECTIONS.name) },
                 openRandom = { open(if (profile == null) Page.CREATE else Page.RANDOM, Page.RANDOM.name) },
                 openBest = { open(if (profile == null) Page.CREATE else Page.BEST, Page.BEST.name) },
                 staticData = { open(Page.STATIC_DATA) },
@@ -359,6 +374,17 @@ internal fun Rhymes(
             )
             Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
+            Page.COLLECTIONS, Page.FOLDER -> {
+                if (profile == null) LaunchedEffect(route) { back() }
+                else CollectionsPage(profile, library, catalog, history, favorites, { open(Page.STATIC_DATA) },
+                    route.substringAfter(':', "").ifEmpty { null },
+                    collectionToast, if (nav.current == route && page == Page.COLLECTIONS) collectionLink else null,
+                    consumeLink, save, ::back,
+                    openFolder = { id -> if (nav.current == route) nav.push("FOLDER:$id") },
+                    openSong = { id, from, chart -> open(Page.SONG, from, "catalog:$id", chart) })
+                // Keep a single host inside the navigator's window glass scope during transitions.
+                if (nav.current == route) MochiToastHost(collectionToast)
+            }
             Page.SONG -> {
                 val args = remember(route) { route.split(':', limit = 3) }
                 val preferredChart = args.getOrNull(1)?.takeIf { it.isNotEmpty() }

@@ -77,6 +77,45 @@ internal fun ChartFitStats(stat: ChartFit) {
 }
 
 @Composable
+internal fun ConstantHistory(changes: List<ConstantChange>, colors: DetailColors, accent: Color) {
+    ChartSection("定数变化历史", colors) {
+        val theme = MochiTheme.colorScheme
+        val styles = MochiTheme.textStyles
+        val increase = if (theme.isDark) Color(0xFFFF8989) else Color(0xFFBF4141)
+        val decrease = if (theme.isDark) Color(0xFF65D991) else Color(0xFF208247)
+        val values = remember(changes) {
+            changes.map { entry ->
+                val decimal = entry.value.toBigDecimal().stripTrailingZeros()
+                decimal.setScale(maxOf(1, decimal.scale())).toPlainString()
+            }
+        }
+        Column(Modifier.fillMaxWidth().clip(MochiRoundedRectangle(10.dp))) {
+            changes.forEachIndexed { index, entry ->
+                val background = if (index % 2 == 0) theme.onSurface.copy(alpha = 0.035f) else Color.Transparent
+                Row(Modifier.fillMaxWidth().background(background).padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(entry.version, modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        style = styles.footnote, color = theme.onSurfaceVariant)
+                    entry.change?.takeIf { it != 0.0 }?.let { delta ->
+                        val up = delta > 0
+                        val tint = if (up) increase else decrease
+                        Text("%+.1f".format(Locale.ROOT, delta), color = tint,
+                            style = styles.footnote.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                        Spacer(Modifier.width(2.dp))
+                        Symbol(if (up) "arrow-up" else "arrow-down", tint, 16)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Box(Modifier.widthIn(min = 38.dp), contentAlignment = Alignment.CenterEnd) {
+                        Text(values[index], color = accent,
+                            style = styles.subhead.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors) {
     val entries = remember(notes, game) { notes.breakdown(game) }
     if (entries.isEmpty()) return
