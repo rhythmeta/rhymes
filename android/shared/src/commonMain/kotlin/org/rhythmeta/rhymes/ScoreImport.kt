@@ -47,17 +47,31 @@ private fun JsonObject.int(name: String) = (get(name) as? JsonPrimitive)?.intOrN
 private val spaces = Regex("\\s+")
 private fun titleKey(title: String) = title.trim().replace(spaces, " ")
 private val weTitle = Regex("^(?:\\[([^]]+)]|【([^】]+)】)\\s*(.+)$")
-private data class Chart(val song: CatalogSong, val sheet: CatalogChart)
+internal data class ImportChart(val song: CatalogSong, val sheet: CatalogChart)
 
-private class ChartMatcher(val profile: Profile, val catalog: InstalledCatalog, val version: String) {
+internal class ChartMatcher(val profile: Profile, val catalog: InstalledCatalog, val version: String) {
     private val game = profile.game
     private val mai = game == Game.MAIMAI
     private val now = Clock.System.now().toEpochMilliseconds()
     private val charts = catalog.songs[profile.server].orEmpty().flatMap { song ->
-        song.charts.map { Chart(song, it) }
+        song.charts.map { ImportChart(song, it) }
     }
     private val ids = charts.groupBy { it.sheet.providerId ?: it.song.id.toIntOrNull() }
     private val titles = charts.groupBy { titleKey(it.song.title).lowercase() }
+
+    fun match(title: String, level: String, tag: String?, type: String = "", id: Int = 0): ImportChart? {
+        val key = titleKey(title)
+        fun candidates(list: List<ImportChart>?) = list.orEmpty().filter { (_, sheet) ->
+            sheet.scoreType(game) == type && sheet.level() == level &&
+                (tag.isNullOrBlank() || sheet.difficulty.removeSurrounding("【", "】").removeSurrounding("[", "]") == tag)
+        }
+        val matches = if (mai && id > 0) candidates(ids[id]) else emptyList()
+        return matches.ifEmpty {
+            if (title.isEmpty()) return null
+            val byName = candidates(titles[key.lowercase()])
+            byName.filter { titleKey(it.song.title) == key }.ifEmpty { byName }
+        }.singleOrNull()
+    }
 
     fun decode(row: JsonObject, lxns: Boolean, songs: Map<Int?, JsonObject>): Play? {
         val index = row.int("level_index") ?: return null
@@ -81,17 +95,7 @@ private class ChartMatcher(val profile: Profile, val catalog: InstalledCatalog, 
         val tag = if (level != "WE") null else we?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
             ?: (remote?.get("difficulties") as? JsonArray)?.filterIsInstance<JsonObject>()
                 ?.singleOrNull { it.int("difficulty") == 5 }?.string("kanji")?.removeSurrounding("【", "】")
-        val key = titleKey(we?.groupValues?.get(3) ?: title)
-        fun candidates(list: List<Chart>?) = list.orEmpty().filter { (_, sheet) ->
-            sheet.scoreType(game) == type && sheet.level() == level &&
-                (tag.isNullOrBlank() || sheet.difficulty.removeSurrounding("【", "】").removeSurrounding("[", "]") == tag)
-        }
-        val matches = if (mai && id > 0) candidates(ids[id]) else emptyList()
-        val (song, chart) = matches.ifEmpty {
-            if (title.isEmpty()) return null
-            val byName = candidates(titles[key.lowercase()])
-            byName.filter { titleKey(it.song.title) == key }.ifEmpty { byName }
-        }.singleOrNull() ?: return null
+        val (song, chart) = match(we?.groupValues?.get(3) ?: title, level, tag, type, id) ?: return null
 
         val dx = if (mai) row.int("dx_score") ?: row.int("dxScore") ?: 0 else 0
         val total = chart.notes?.total ?: 0

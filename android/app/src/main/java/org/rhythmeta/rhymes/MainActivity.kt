@@ -226,7 +226,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ASTRO_DX, OTOGAME, SGWCMAID }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
@@ -384,6 +384,7 @@ internal fun Rhymes(
                 theme = { open(Page.THEME) },
                 sgwcmaid = ::openCabinet,
                 otogame = { open(Page.OTOGAME) },
+                archive = { if (profile?.game == Game.CHUNITHM) open(Page.ARCHIVE) },
                 astroDx = { open(Page.ASTRO_DX) },
                 importScores = { open(if (it == ScoreSource.FISH) Page.FISH_IMPORT else Page.LXNS_IMPORT) },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
@@ -410,6 +411,11 @@ internal fun Rhymes(
                 if (jp == null) LaunchedEffect(route) { back() }
                 else OtogamePage(app.otogame, jp, best, library.profiles.filter { it.server == Server.JP },
                     activateSwitcherProfile, save, ::back, { open(Page.STATIC_DATA) })
+            }
+            Page.ARCHIVE -> {
+                if (profile?.game != Game.CHUNITHM) LaunchedEffect(route) { back() }
+                else ArchiveImportPage(profile, best, catalog, library.profiles.filter { it.game == Game.CHUNITHM },
+                    activateSwitcherProfile, save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
             }
             Page.ASTRO_DX -> AstroDxImportPage(
                 profile?.takeIf { it.game == Game.MAIMAI }, best,

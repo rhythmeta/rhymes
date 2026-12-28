@@ -43,7 +43,7 @@ internal fun RootPages(
     account: () -> Unit,
     theme: () -> Unit,
     importScores: (ScoreSource) -> Unit,
-    astroDx: () -> Unit,
+    archive: () -> Unit, astroDx: () -> Unit,
     otogame: () -> Unit,
     sgwcmaid: (String) -> Unit,
     favorites: Set<String>,
@@ -67,7 +67,7 @@ internal fun RootPages(
                     profiles = { profiles(null) },
                     restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
             }
-            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, importScores, astroDx, otogame, { sgwcmaid("") }, ::pending)
+            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, importScores, archive, astroDx, otogame, { sgwcmaid("") }, ::pending)
         }
     }
     MochiDialog(visible = notice != null, onDismissRequest = { notice = null },
