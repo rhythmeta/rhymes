@@ -15,6 +15,12 @@ rhymes 把 [maimaid](https://github.com/rhythmeta/maimaid) 和 [chunithmd](https
 
 **Android 10 及以上**可用，支持简体中文、繁体中文、英语和日语。项目仍在开发中，iOS 目前只有 SwiftUI 工程骨架。下文介绍 Android 客户端。
 
+## Android 下载与更新
+
+[打开 GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml)，登录后从最新成功构建的 Artifacts 直接下载并安装 `rhymes.apk`。后续可在 **设置 → 关于 → 检查更新** 获取新版本。更新要求签名一致，本地 Debug 版通常无法直接覆盖安装发布版。
+
+手动检查更新时，应用会向 ip.sb 查询公网出口 IP 的归属地，失败时再查询 ipwho.is。选线路时只使用国家或地区代码，不保存 IP。中国大陆出口优先使用 GH-Proxy，其他地区或探测失败时优先使用 nightly.link。清单获取失败时会尝试另一条线路。APK 通过 GH-Proxy 下载。
+
 ## 第一次使用
 
 1. 在「设置 → 玩家档案」新建档案，选择游戏和服务器（日服、国际服或国服）。同一款游戏可以建立多个档案，创建后不能更改所属游戏。
@@ -68,6 +74,8 @@ rhymes 把 [maimaid](https://github.com/rhythmeta/maimaid) 和 [chunithmd](https
 
 构建入口在 [android/](android/)。准备好 JDK 和 Android SDK，安装项目指定的 SDK Platform 37.2，并通过 Android Studio 或 `android/local.properties` 配置 SDK 路径。本项目使用 Gradle Wrapper，开发环境使用 JDK 25 构建通过。
 
+本地和 CI 构建都用 `git rev-list --count HEAD` 的提交数作为 Android 版本号（`versionCode`）。请使用完整的 Git 历史。浅克隆或源码压缩包可通过环境变量 `RHYMES_BUILD_NUMBER` 指定对应的提交数。
+
 在仓库根目录执行以下命令。
 
 ```sh
@@ -78,6 +86,8 @@ cd android
 生成的 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。如需安装到已连接并授权 USB 调试的设备，在 `android/` 下运行 `./gradlew :app:installDebug`。
 
 普通构建无需私有部署文件。可选配置由 [app/build.gradle.kts](android/app/build.gradle.kts) 读取。配置会进入 APK，请勿提交私有文件或在公开构建中嵌入敏感信息。
+
+[发布工作流](.github/workflows/build-apk.yml) 在 `main` 分支构建通用 APK。请在 GitHub Actions Secrets 中配置 Base64 编码的 PKCS#12 密钥库 `ANDROID_KEYSTORE_BASE64`、密钥库密码 `ANDROID_KEYSTORE_PASSWORD`、别名 `ANDROID_KEY_ALIAS` 和密钥密码 `ANDROID_KEY_PASSWORD`。应用通过固定名称 `rhymes-update` 和 `rhymes.apk` 获取更新清单与安装包。
 
 ## 代码结构
 

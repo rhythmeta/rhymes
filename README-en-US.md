@@ -15,6 +15,12 @@ rhymes brings features from [maimaid](https://github.com/rhythmeta/maimaid) and 
 
 The app runs on **Android 10 or later** and supports Simplified Chinese, Traditional Chinese, English and Japanese. Development is ongoing. The iOS project is currently a SwiftUI scaffold. This guide covers Android.
 
+## Android downloads and updates
+
+[Open GitHub Actions](https://github.com/rhythmeta/rhymes/actions/workflows/build-apk.yml), sign in and download `rhymes.apk` directly from the latest successful run’s artifacts. Use **Settings → About → Check for updates** for subsequent builds. Updates require matching signatures, so a local debug build usually cannot be updated in place with a release APK.
+
+When you check for updates, rhymes queries ip.sb and, if necessary, ipwho.is for the location of your public IP. The updater uses only the country or region code and does not store the IP. It tries GH-Proxy first for mainland Chinese IPs and nightly.link first elsewhere or if the lookup fails. If the manifest lookup fails, it tries the other service. APK downloads use GH-Proxy.
+
 ## Getting started
 
 1. Go to **Settings → Profiles** and choose a game and server (Japan, International or China). You can create multiple profiles for the same game. A profile’s game is fixed once you create it.
@@ -68,6 +74,8 @@ Third-party sources may require an account, authorization or a save file. SGWCMA
 
 Open [android/](android/) in Android Studio or use the included Gradle Wrapper. Install a JDK and Android SDK Platform 37.2. Configure the SDK path in Android Studio or in `android/local.properties`. The project has been built with JDK 25.
 
+Local and CI builds use the commit count from `git rev-list --count HEAD` as the Android `versionCode`. Use a full Git checkout. For shallow clones or source archives, set `RHYMES_BUILD_NUMBER` to the corresponding full commit count.
+
 From the repository root, run the following commands.
 
 ```sh
@@ -78,6 +86,8 @@ cd android
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. To install it on a connected device with USB debugging authorized, run `./gradlew :app:installDebug` from `android/`.
 
 A standard build needs no private deployment files. [app/build.gradle.kts](android/app/build.gradle.kts) reads optional configuration. These values are packaged into the APK. Keep private files out of version control and sensitive values out of public builds.
+
+The [release workflow](.github/workflows/build-apk.yml) builds a universal APK on `main`. Set the GitHub Actions secrets `ANDROID_KEYSTORE_BASE64` (Base64-encoded PKCS#12 keystore), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The updater looks for the fixed artifact names `rhymes-update` and `rhymes.apk` for the manifest and installer.
 
 ## Repository layout
 

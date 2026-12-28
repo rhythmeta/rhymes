@@ -42,6 +42,13 @@ class EgressIpService(
     private var cached: EgressIp? = null
     private var cachedAt = 0L
 
+    // A routing hint must not wait for the longer diagnostic lookup or reuse an
+    // address cached before a network change. Do not retain the returned IP.
+    suspend fun routingCountry(): String? = withContext(Dispatchers.IO) {
+        val probe = http.newBuilder().callTimeout(1500, TimeUnit.MILLISECONDS).build()
+        fetchGeoJson(IP_SB_URL, probe)?.countryCode ?: fetchGeoJson(IPWHOIS_URL, probe)?.countryCode
+    }
+
     suspend fun resolve(force: Boolean = false): EgressIp? = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         if (!force) {
@@ -65,20 +72,20 @@ class EgressIpService(
         null
     }
 
-    private fun fetchGeoJson(url: String): EgressIp? = try {
-        val text = get(url) ?: return null
+    private fun fetchGeoJson(url: String, client: OkHttpClient = http): EgressIp? = try {
+        val text = get(url, client) ?: return null
         parseGeoJson(text, json)
     } catch (error: Exception) {
         null
     }
 
-    private fun get(url: String): String? {
+    private fun get(url: String, client: OkHttpClient = http): String? {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/json, text/plain")
             .header("User-Agent", "rhymes-android")
             .build()
-        http.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             return response.body?.string()?.takeIf { it.isNotBlank() }
         }
