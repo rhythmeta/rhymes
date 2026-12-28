@@ -137,14 +137,14 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
             PreviewStage(clock, options, profile.name, rating, art, jacket) { full = false }
         }
     } else MochiLazyCompactTitleScaffold(
-        title = "谱面预览", listState = rememberLazyListState(), contentSpacing = 12.dp,
+        title = appString(R.string.text_chart_preview), listState = rememberLazyListState(), contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             val source = data as? PreviewData.Mai
             if (source != null && clock != null) {
                 if (sharing) MochiActivityIndicator()
                 else MochiBarIconDropdown(expanded = formats, onExpandedChange = { formats = it },
-                    items = ChartPackageFormat.entries.map { MochiItem("分享 .${it.fileSuffix} 谱面包") }.toImmutableList(),
+                    items = ChartPackageFormat.entries.map { MochiItem(appString(R.string.text_share_chart_pack, it.fileSuffix)) }.toImmutableList(),
                     onItemClick = { choice ->
                         formats = false
                         val format = ChartPackageFormat.entries[choice]
@@ -152,12 +152,12 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
                         scope.launch {
                             try {
                                 val file = packageChart(context, repository, source, song.title, selected.difficulty, jacket, format)
-                                shareChartPackage(activity, file, format, "分享谱面包")
+                                shareChartPackage(activity, file, format, appString(R.string.text_share_chart_pack_detail))
                             } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { toast.show("谱面打包失败，请稍后重试") }
+                            catch (_: Exception) { toast.show(appString(R.string.text_could_not_package_charts_try_again_later)) }
                             finally { sharing = false }
                         }
-                    }) { Symbol("share-2", label = "分享谱面包") }
+                    }) { Symbol("share-2", label = appString(R.string.text_share_chart_pack_detail)) }
             }
         },
     ) {
@@ -175,15 +175,15 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
         if (clock == null || artError) item {
             when {
                 error is ChartUnavailable -> MochiEmptyState(
-                    "暂无可预览的谱面", Modifier.padding(top = 48.dp),
-                    message = "这首歌的当前谱面尚未收录，请稍后再试。",
+                    appString(R.string.text_no_chart_preview), Modifier.padding(top = 48.dp),
+                    message = appString(R.string.text_this_chart_is_not_available_yet_try),
                     icon = { Symbol("music", size = 44) },
-                    action = { MochiButton({ retry++ }) { Text("重试") } },
+                    action = { MochiButton({ retry++ }) { Text(appString(R.string.text_retry)) } },
                 )
                 artError || error != null -> MochiListSection {
-                    MochiListRow(if (artError) "预览画面加载失败" else "谱面加载失败",
-                        subtitle = "请稍后重试。", leading = { Symbol("cloud-off") })
-                    MochiListRow("重试", onClick = { retry++ }, chevron = true)
+                    MochiListRow(if (artError) appString(R.string.text_could_not_load_preview) else appString(R.string.text_could_not_load_chart),
+                        subtitle = appString(R.string.text_try_again_later), leading = { Symbol("cloud-off") })
+                    MochiListRow(appString(R.string.text_retry), onClick = { retry++ }, chevron = true)
                 }
                 else -> Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                     MochiActivityIndicator()
@@ -209,8 +209,8 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
             item { if (options.mai) ChartDensityLegend() else ChuniLegend() }
             if (clock.audioError || clock.data.track == null) item {
                 MochiListSection {
-                    if (clock.audioError) MochiListRow("音频加载失败，点按重试", onClick = { clock.attempt++ })
-                    else MochiListRow("暂无音频")
+                    if (clock.audioError) MochiListRow(appString(R.string.text_audio_failed_to_load_tap_to_retry), onClick = { clock.attempt++ })
+                    else MochiListRow(appString(R.string.text_no_audio))
                 }
             }
             item { options.InlineSettings() }
@@ -296,7 +296,7 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, name: 
             } finally { clock.finish() }
         })
         if (clock.waiting || (!options.mai && art == null)) MochiActivityIndicator()
-        else if (!clock.playing && !clock.scrubbing) MochiBarIconButton(clock::toggle) { Symbol("play", Color.White, 32, "播放") }
+        else if (!clock.playing && !clock.scrubbing) MochiBarIconButton(clock::toggle) { Symbol("play", Color.White, 32, appString(R.string.text_play)) }
         if (full && !disabled) {
             AnimatedVisibility(
                 visible = reveal != 0 || clock.scrubbing,
@@ -333,7 +333,7 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, name: 
             ) {
                 Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = .48f), MochiCapsule),
                     contentAlignment = Alignment.Center) {
-                    Symbol("minimize", Color.White, label = "退出全屏")
+                    Symbol("minimize", Color.White, label = appString(R.string.text_exit_fullscreen))
                 }
             }
         }
@@ -356,7 +356,7 @@ private fun MaiStage(data: PreviewData.Mai, clock: PreviewPlayback, options: Pre
         }
     }
     val renderer = clock.visuals.maiRenderer
-    val config = options.m.toRenderConfig("连击", "无保护")
+    val config = options.m.toRenderConfig(appString(R.string.text_combo), appString(R.string.text_no_ex))
     val stage = if (full) config.copy(showBpm = false, showNoteTotal = false, showBreakCount = false) else config
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val side = if (full) minOf(maxHeight, maxWidth * .6f) else maxWidth
@@ -394,22 +394,22 @@ private fun Transport(clock: PreviewPlayback, options: PreviewOptions, enterFull
     Box(Modifier.fillMaxWidth()) {
         MochiBarIconButton({ options.muted = !options.muted }, modifier = Modifier.align(Alignment.CenterStart),
             enabled = options.mai || !clock.waiting) {
-            Symbol(if (options.muted) "volume-x" else "volume-2", label = if (options.muted) "开启打击音效" else "关闭打击音效")
+            Symbol(if (options.muted) "volume-x" else "volume-2", label = if (options.muted) appString(R.string.text_enable_hit_sounds) else appString(R.string.text_disable_hit_sounds))
         }
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically) {
             MochiBarIconButton({ clock.jump(true) }, enabled = !clock.waiting) {
-                Symbol("chevron-left", label = "上一小节")
+                Symbol("chevron-left", label = appString(R.string.text_previous_measure))
             }
             MochiBarIconButton(clock::toggle, enabled = !clock.waiting) {
-                Symbol(if (clock.playing) "pause" else "play", label = if (clock.playing) "暂停" else "播放")
+                Symbol(if (clock.playing) "pause" else "play", label = if (clock.playing) appString(R.string.text_pause) else appString(R.string.text_play))
             }
             MochiBarIconButton({ clock.jump(false) }, enabled = !clock.waiting) {
-                Symbol("chevron-right", label = "下一小节")
+                Symbol("chevron-right", label = appString(R.string.text_next_measure))
             }
         }
         MochiBarIconButton(enterFullscreen, modifier = Modifier.align(Alignment.CenterEnd)) {
-            Symbol("maximize", label = "全屏")
+            Symbol("maximize", label = appString(R.string.text_full_screen))
         }
     }
 }

@@ -42,7 +42,7 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
     var sharing by remember { mutableStateOf(false) }
     var showNotice by remember { mutableStateOf(false) }
 
-    MochiLargeTitleScaffold("关于", navigationIcon = { MochiBackButton(onClick = back) }) {
+    MochiLargeTitleScaffold(appString(R.string.text_about), navigationIcon = { MochiBackButton(onClick = back) }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(112.dp).scale(1.5f))
             Text(stringResource(R.string.app_name), style = MochiTheme.textStyles.largeTitle)
@@ -51,7 +51,7 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
                 modifier = Modifier.padding(top = 10.dp)
                     .background(MochiTheme.colorScheme.primary, MochiCapsule)
                     .padding(horizontal = 12.dp, vertical = 4.dp))
-            Text("maimai DX 与 CHUNITHM 的伴侣应用。", style = MochiTheme.textStyles.subhead,
+            Text(appString(R.string.text_a_companion_app_for_maimai_dx_and), style = MochiTheme.textStyles.subhead,
                 color = MochiTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
             Row(
                 modifier = Modifier.padding(top = 12.dp)
@@ -63,11 +63,11 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Symbol("refresh-cw", size = 15)
-                Text("检查更新", style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.primary)
+                Text(appString(R.string.text_check_for_updates), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.primary)
             }
         }
-        MochiListSection(header = "应用") {
-            Setting("bug", if (sharing) "正在生成日志…" else "发送日志", "分享设备信息和应用近期的警告与错误日志") {
+        MochiListSection(header = appString(R.string.text_app)) {
+            Setting("bug", if (sharing) appString(R.string.text_preparing_logs) else appString(R.string.text_send_logs), appString(R.string.text_share_device_info_and_recent_app_warnings)) {
                 if (!sharing) {
                     sharing = true
                     scope.launch {
@@ -76,7 +76,7 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
-                            Toast.makeText(context, "无法分享日志，请稍后重试", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, appString(R.string.text_could_not_share_logs_try_again_later), Toast.LENGTH_SHORT).show()
                         } finally {
                             sharing = false
                         }
@@ -85,25 +85,25 @@ internal fun AboutPage(back: () -> Unit, licenses: () -> Unit) {
             }
         }
         AuthorSection()
-        MochiListSection(header = "项目") {
-            Setting("git-branch", "GitHub 仓库", "rhythmeta/rhymes") {
+        MochiListSection(header = appString(R.string.text_project)) {
+            Setting("git-branch", appString(R.string.text_github_repository), "rhythmeta/rhymes") {
                 runCatching { handler.openUri("https://github.com/rhythmeta/rhymes") }.onFailure {
-                    Toast.makeText(context, "无法打开 GitHub 仓库", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.text_could_not_open_the_github_repository), Toast.LENGTH_SHORT).show()
                 }
             }
-            Setting("file-text", "开源许可证", "查看项目与第三方依赖的许可信息", action = licenses)
+            Setting("file-text", appString(R.string.text_open_source_licenses), appString(R.string.text_licenses_for_rhymes_and_its_dependencies), action = licenses)
         }
-        MochiListSection(header = "鸣谢") {
+        MochiListSection(header = appString(R.string.text_credits)) {
             CreditsPlayground(credits, onOpen = { url ->
                 runCatching { handler.openUri(url) }.onFailure {
-                    Toast.makeText(context, "无法打开链接", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.text_could_not_open_link), Toast.LENGTH_SHORT).show()
                 }
             })
         }
     }
     MochiDialog(visible = showNotice, onDismissRequest = { showNotice = false },
-        title = "检查更新", message = "此功能尚未接入 rhymes。",
-        actions = persistentListOf(MochiDialogAction("好") { showNotice = false }))
+        title = appString(R.string.text_check_for_updates), message = appString(R.string.text_this_feature_is_not_yet_available_in),
+        actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { showNotice = false }))
 }
 
 @Composable
@@ -112,10 +112,10 @@ private fun AuthorSection() {
     val handler = LocalUriHandler.current
     fun openProfile() {
         runCatching { handler.openUri("https://github.com/Shikochin") }.onFailure {
-            Toast.makeText(context, "无法打开 GitHub 主页", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.text_could_not_open_github_profile), Toast.LENGTH_SHORT).show()
         }
     }
-    MochiListSection(header = "作者") {
+    MochiListSection(header = appString(R.string.text_developer)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = MochiListDefaults.RowPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -125,7 +125,7 @@ private fun AuthorSection() {
                 Box(Modifier.matchParentSize().background(MochiAvatarDefaults.Gradient),
                     contentAlignment = Alignment.Center) {
                     Text("西", style = MochiTheme.textStyles.body, color = Color.White)
-                    AsyncImage("https://avatars.githubusercontent.com/u/60309542?v=4", "作者头像",
+                    AsyncImage("https://avatars.githubusercontent.com/u/60309542?v=4", appString(R.string.text_developer_avatar),
                         Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 }
             }

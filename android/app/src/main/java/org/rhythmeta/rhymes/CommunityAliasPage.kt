@@ -59,7 +59,7 @@ internal fun CommunityAliasPage(
                 }.thenBy { songs[it.key]?.title?.lowercase() ?: it.key.lowercase() })
         }
         MochiLazyLargeTitleScaffold(
-            title = "社区别名", listState = list, contentSpacing = 16.dp,
+            title = appString(R.string.text_community_aliases), listState = list, contentSpacing = 16.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
             onRefresh = {
                 pulling = true
@@ -74,29 +74,29 @@ internal fun CommunityAliasPage(
                 MochiSegmentedControl(tab, {
                     tab = it
                     scope.launch { list.scrollToItem(0) }
-                }, persistentListOf("候选", "已通过"), Modifier.fillMaxWidth())
+                }, persistentListOf(appString(R.string.text_candidates), appString(R.string.text_approved)), Modifier.fillMaxWidth())
             }
             board.syncError?.let { error ->
                 item("sync-error") {
-                    AliasMessage("别名同步失败", "$error\n已有的本地别名仍可使用。", "重新同步") {
+                    AliasMessage(appString(R.string.text_alias_sync_failed), appString(R.string.text_nlocal_aliases_are_still_available, error), appString(R.string.text_sync_again)) {
                         scope.launch { board.sync(true) }
                     }
                 }
             }
             if (tab == 0) {
                 if (user == null) item("login") {
-                    AliasMessage("需要登录", "登录后可以投稿和参与社区别名投票。", "登录 Rhythmeta", login)
+                    AliasMessage(appString(R.string.text_sign_in_required), appString(R.string.text_sign_in_to_submit_and_vote_on), appString(R.string.text_sign_in_to_rhythmeta), login)
                 }
                 board.error?.let { error ->
                     item("error") {
-                        AliasMessage("加载或投票失败", error, "重试") { scope.launch { board.load() } }
+                        AliasMessage(appString(R.string.text_could_not_load_votes_or_submit_your), error, appString(R.string.text_retry)) { scope.launch { board.load() } }
                     }
                 }
                 if (!pulling && (board.updating != null || (candidates.isEmpty() && board.loading))) item("candidate-progress") {
                     MochiProgressBar(Modifier.fillMaxWidth())
                 }
                 if (user != null && !board.loading && candidates.isEmpty() && board.error == null) item {
-                    AliasMessage("当前没有投票中的候选别名", "新的候选别名会在公示期显示于此。")
+                    AliasMessage(appString(R.string.text_no_aliases_are_being_voted_on), appString(R.string.text_new_candidates_will_appear_here_during_their))
                 }
                 candidates.forEach { (id, entries) ->
                     mochiListSection("candidates:${id.length}:$id") {
@@ -113,7 +113,7 @@ internal fun CommunityAliasPage(
                 if (board.more) item("more") {
                     MochiButton(onClick = { scope.launch { board.load(true) } },
                         enabled = !board.busy, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (board.loading) "正在加载…" else "加载更多")
+                        Text(if (board.loading) appString(R.string.text_loading) else appString(R.string.text_load_more))
                     }
                 }
             } else {
@@ -121,7 +121,7 @@ internal fun CommunityAliasPage(
                     MochiProgressBar(Modifier.fillMaxWidth())
                 }
                 if (approved.isEmpty() && !board.syncing) item {
-                    AliasMessage("暂无已通过的别名", "通过审核的社区别名会显示在这里。")
+                    AliasMessage(appString(R.string.text_no_approved_aliases_yet), appString(R.string.text_approved_community_aliases_appear_here))
                 }
                 approved.forEach { (id, entries) ->
                     mochiListSection("approved:${id.length}:$id") {
@@ -133,7 +133,7 @@ internal fun CommunityAliasPage(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AliasTitle(alias.aliasText, Modifier.weight(1f))
                                     if ((id to alias.aliasText.lowercase()) in board.mine) {
-                                        MochiBadge("我投稿的")
+                                        MochiBadge(appString(R.string.text_my_submissions))
                                     }
                                 }
                                 aliasDate(alias.approvedAt, true)?.let { AliasCaption(it) }
@@ -160,7 +160,7 @@ private fun AliasHeader(
     MochiListRow(
         title = row?.displayTitle ?: song?.title ?: id,
         modifier = Modifier.mochiNavSource(from, 18.dp, MochiDefaults.groupedContainer()),
-        subtitle = "$count 个候选别名",
+        subtitle = appString(R.string.text_candidates_detail, count),
         leadingStyle = MochiListLeadingStyle.Tile, leadingSize = 46.dp,
         leading = { if (row != null) Jacket(row, jacket) else Symbol("music") },
         onClick = row?.let { { open(it.source, from) } }, chevron = row != null,
@@ -184,7 +184,7 @@ private fun AliasMessage(title: String, message: String, action: String? = null,
             icon = { Symbol("messages-square", size = 44) })
     } else {
         MochiListSection {
-            MochiListRow(title, subtitle = message, leading = { Symbol(if (action == "登录 Rhythmeta") "user-round" else "cloud-off") })
+            MochiListRow(title, subtitle = message, leading = { Symbol(if (action == appString(R.string.text_sign_in_to_rhythmeta)) "user-round" else "cloud-off") })
             MochiListRow(action, onClick = click, chevron = true)
         }
     }
@@ -200,7 +200,7 @@ private fun CandidateRow(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AliasTitle(row.aliasText, Modifier.weight(1f))
-            AliasCaption("截止 ${aliasDate(row.voteCloseAt, false) ?: "--"}")
+            AliasCaption(appString(R.string.text_ends, aliasDate(row.voteCloseAt, false) ?: "--"))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -213,7 +213,7 @@ private fun CandidateRow(
                     !enabled && !updating -> colors.onSurfaceVariant
                     else -> accent
                 }
-                val label = (if (selected) "取消" else "") + if (support) "支持" else "反对"
+                val label = (if (selected) appString(R.string.text_cancel) else "") + if (support) appString(R.string.text_support) else appString(R.string.text_oppose)
                 Row(Modifier.weight(1f).clip(MochiCapsule)
                     .background(if (selected) accent else accent.copy(alpha = .10f))
                     .combinedClickable(enabled = enabled, interactionSource = null,
@@ -232,10 +232,10 @@ private fun CandidateRow(
         }
     }
     if (admin) MochiDialog(visible = confirm, onDismissRequest = { confirm = false },
-        title = if (approve) "直接通过这个别名？" else "直接拒绝这个别名？", message = row.aliasText,
+        title = if (approve) appString(R.string.text_approve_this_alias_directly) else appString(R.string.text_reject_this_alias_directly), message = row.aliasText,
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-            MochiDialogAction(if (approve) "设为通过" else "设为拒绝", enabled = enabled) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+            MochiDialogAction(if (approve) appString(R.string.text_mark_as_approved) else appString(R.string.text_mark_as_rejected), enabled = enabled) {
                 confirm = false
                 update(approve, true)
             },

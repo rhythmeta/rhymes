@@ -1,0 +1,93 @@
+package org.rhythmeta.rhymes
+
+/** Shared code can also run without an Android application, including on iOS. */
+enum class SharedMessage(private val fallback: String) {
+    Collections("收藏夹"),
+    Charts("@1 张谱面"),
+    SubmissionFailedTryAgainLater("投稿失败，请稍后重试。"),
+    NetImportFailedCheckYourConnectionAnd("NET 导入失败，请检查网络后重试。"),
+    SubmittedForCommunityVoting("投稿成功，已进入社区投票"),
+    DailySubmissionLimitReachedTryTomorrow("今日投稿次数已用完，请明天再试。"),
+    SignInToRhythmetaFirst("请先登录 Rhythmeta 账户。"),
+    EnterAValidAliasOf164("请输入 1–64 个字符的有效别名。"),
+    ThisAliasIsAlreadyInTheLibrary("曲库中已存在这个别名。"),
+    AModeratorRejectedThisAliasItCannot("这个别名已被管理员驳回，暂时不能再次投稿。"),
+    ThisAliasOrSubmissionAlreadyExists("社区中已存在这个别名或相同投稿。"),
+    CannotParseBackupProtobuf("@1 备份格式无法解析（Protobuf）。"),
+    IncorrectBackupIdentifierOrVersion("@1 备份标识或版本不匹配。"),
+    BackupMustContainExactlyOneActiveProfile("@1 备份必须包含且仅包含一个当前档案。"),
+    EntryInvalidOrDuplicateId("@1 第 @2 项的 ID 无效或重复。"),
+    Profile("档案"),
+    ProfileDetail("第 @1 个档案"),
+    InvalidName("@1 名称无效。"),
+    AvatarExceeds16Mib("@1 头像超过 16 MiB。"),
+    UnsupportedServer("@1 服务器不受支持。"),
+    PlayHistoryDetail("游玩记录"),
+    CollectionItem("收藏"),
+    CollectionItemHasNoCollectionOrSong("第 @1 条收藏缺少对应的收藏夹或歌曲 ID。"),
+    ProfileNotFound("@1 找不到所属档案。"),
+    InvalidChartKey("@1 谱面键无效。"),
+    ScoreOutOfRange("@1 成绩超出范围。"),
+    InvalidChartConstant("@1 谱面定数无效。"),
+    BestScore("第 @1 条最佳成绩"),
+    PlayDetail("第 @1 条游玩记录"),
+    InvalidBackupSize("备份大小无效。"),
+    CannotDecompressBackupCheckFileIntegrity("无法解压备份，请检查备份文件是否完整。"),
+    UnpackedSizeDiffersFromTheCloudRecord("解压后的备份大小与云端记录不符。"),
+    ProfileCountDiffersFromTheCloudRecord("备份档案数量与云端记录不符。"),
+    InvalidRhymesBackupHeader("rhymes 备份文件头无效。"),
+    InvalidRhymesBackupPartitionSize("rhymes 备份分区大小无效。"),
+    BackupExceedsThe16MibUncompressedLimit("备份超过服务端 16 MiB 解压上限"),
+    CannotIdentifySongFromChartKeyUpdate("@1 无法从谱面键识别歌曲，请更新曲库。"),
+    MissingDifficulty("@1 缺少谱面难度。"),
+    CannotReadLocalLibraryDownloadAgain("本地曲库无法读取，请重新下载"),
+    CheckFailedHttp("检查失败 · HTTP @1"),
+    CannotSaveLibraryCheckAvailableStorage("无法保存曲库，请检查存储空间"),
+    VerificationFailedDownloadAgain("数据校验失败，请重新下载"),
+    RequestFailedCheckConnectionAndStorageThen("请求失败，请检查网络和存储空间后重试"),
+    DownloadFailedHttp("下载失败 · HTTP @1"),
+    Mode("@1 · 模式 @2"),
+    RequestFailed("请求失败 (@1)"),
+    AliasSyncIncompleteTryAgain("社区别名同步不完整，请重试。"),
+    UnsupportedBackupVersion("不支持此备份版本。"),
+    BackupIsEmptyOrExceeds64Mib("备份文件为空或超过 64 MiB。"),
+    InvalidBackupDownloadUrl("云端返回的备份下载地址无效。"),
+    DownloadExceedsTheRecordedBackupSize("下载内容超过备份记录的大小。"),
+    IncompleteBackupDownloadAgain("备份下载不完整，请重新下载。"),
+    Sha256MismatchDownloadAgain("备份 SHA-256 校验不一致，请重新下载。"),
+    NetSessionExpiredAuthorizeAgain("NET 登录已失效，请重新授权。"),
+    InvalidAuthorizationLinkGetANewOne("授权链接不正确，请重新获取授权链接。"),
+    UnexpectedNetResponseFormatTryLater("NET 返回的数据格式不正确，请稍后重试。"),
+    DownloadSongDataFirstDetail("请先下载静态歌曲数据。"),
+    ProfileChangedImportAgain("当前档案已更改，请重新导入。"),
+    SelectAChunithmChinaProfile("需要启用一个 CHUNITHM 国服档案。"),
+    CannotSaveScoresCheckTheTargetProfileDetail("无法保存成绩，请检查目标档案和设备剩余存储空间后重试。"),
+    CannotConnectToNetCheckYourConnection("连接 NET 服务器失败，请检查网络后重试。"),
+    MissingBpmInSimaiFile("Simai 文件缺少 BPM 声明"),
+    IncompleteOrDamagedShareCode("分享码不完整或已损坏"),
+    CollectionIsTooLarge("收藏夹数据过大"),
+    UnexpectedExtraDataInShareCode("分享码含有多余数据"),
+    UnknownVersion("未知版本"),
+    AttackOrWorse("ATTACK 及以下"),
+    JusticeOrWorse("JUSTICE 及以下"),
+    ExceptJustice("JUSTICE 以外"),
+    BetweenSongs("曲间 @1"),
+    Every1000Combos("每 1000 连击 @1"),
+    AttackOrBetter("ATTACK 以上 @1"),
+    Random("随机 @1"),
+    RandomPool("随机曲池"),
+    Estimated("（估算）"),
+    Provisional("（暂定）"),
+    ;
+
+    operator fun invoke(vararg args: Any?): String {
+        localize?.let { return it(this, args) }
+        if (args.isEmpty()) return fallback
+        return parameter.replace(fallback) { args[it.groupValues[1].toInt() - 1].toString() }
+    }
+
+    companion object {
+        private val parameter = Regex("@([0-9]+)")
+        var localize: ((SharedMessage, Array<out Any?>) -> String)? = null
+    }
+}

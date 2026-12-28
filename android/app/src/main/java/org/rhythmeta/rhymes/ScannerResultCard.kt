@@ -64,7 +64,7 @@ internal fun ScannerResultCard(
                     MochiMarqueeText(hit.song.title, Modifier.weight(1f), color = colors.onSurface, style = title)
                 }
                 if (chart == null || accent == null) {
-                    val subtitle = if (hit.isScore) "未匹配到谱面" else hit.song.artist
+                    val subtitle = if (hit.isScore) appString(R.string.text_no_matching_charts) else hit.song.artist
                     MochiMarqueeText(subtitle, Modifier.fillMaxWidth(), color = colors.onSurfaceVariant,
                         style = body.copy(fontSize = 10.sp, lineHeight = 12.sp))
                 } else {
@@ -93,7 +93,7 @@ internal fun ScannerResultCard(
             }
             Spacer(Modifier.width(4.dp))
             if (!hit.isScore || chart != null) Symbol(if (saved) "check" else "chevron-right", colors.onSurfaceVariant.copy(alpha = .4f), 24,
-                label = if (saved) "已保存" else null)
+                label = if (saved) appString(R.string.text_saved) else null)
             Spacer(Modifier.width(16.dp))
         }
     }

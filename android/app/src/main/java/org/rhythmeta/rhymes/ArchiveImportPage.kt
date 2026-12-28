@@ -52,16 +52,16 @@ internal fun ArchiveImportPage(
         importing = profile
         notice = null
         scope.launch {
-            var failure = "无法读取文件，请重新选择存档。"
+            var failure = appString(R.string.text_cannot_read_file_select_the_save_again)
             try {
                 val archive = withContext(Dispatchers.IO) {
                     resolver.openInputStream(uri)?.use(::readChuniArchive) ?: throw InvalidChuniArchive()
                 }
-                failure = "无法加载曲目索引，请检查网络连接后重试。"
+                failure = appString(R.string.text_cannot_load_the_song_index_check_your)
                 val batch = withContext(Dispatchers.Default) {
                     archive.batch(profile, catalog, profile.versionLabel(catalog.versions))
                 }
-                failure = "请检查目标档案和设备剩余存储空间后重试。"
+                failure = appString(R.string.text_check_the_target_profile_and_available_storage)
                 ensureActive()
                 lateinit var result: ImportSummary
                 withContext(NonCancellable) {
@@ -72,48 +72,48 @@ internal fun ArchiveImportPage(
                     }
                 }
                 val title = when {
-                    result.updated > 0 -> "导入完成"
-                    result.fetched == result.skipped -> "未匹配到谱面"
-                    else -> "没有新成绩"
+                    result.updated > 0 -> appString(R.string.text_import_complete)
+                    result.fetched == result.skipped -> appString(R.string.text_no_matching_charts)
+                    else -> appString(R.string.text_no_new_scores)
                 }
                 notice = ImportNotice(title, "${profile.name} · CHUNITHM · ${profile.server.displayName}",
                     result, showMatched = true, showDuplicates = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: InvalidChuniArchive) {
-                notice = ImportNotice("存档无效", "请选择包含游玩记录或最高成绩的 CHUNITHM 存档 JSON 文件。")
+                notice = ImportNotice(appString(R.string.text_invalid_save), appString(R.string.text_select_a_chunithm_json_save_with_play))
             } catch (_: Exception) {
-                notice = ImportNotice("导入失败", failure)
+                notice = ImportNotice(appString(R.string.text_import_failed), failure)
             } finally {
                 importing = null
             }
         }
     }
 
-    MochiLargeTitleScaffold("存档导入", navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
+    MochiLargeTitleScaffold(appString(R.string.text_import_save), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
         MochiListSection {
-            MochiListRow("CHUNITHM", subtitle = "将 JSON 存档中的游玩记录和最高成绩合并到当前档案。存档在本机读取，匹配谱面时需要联网获取曲目索引。",
+            MochiListRow("CHUNITHM", subtitle = appString(R.string.text_merge_play_history_and_high_scores_into),
                 leading = { Symbol("file-input") })
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         HomeProfileCard(profile, best, profiles, activate, openProfiles)
-        MochiListSectionHeader("步骤 1 · 选择 JSON 文件")
+        MochiListSectionHeader(appString(R.string.text_step_1_choose_json_file))
         if (name.isNotBlank()) MochiListSection { MochiListRow(name, leading = { Symbol("file-text") }) }
-        ImportButton("选择 JSON 文件", "file-input", primary = false, enabled = !busy) {
+        ImportButton(appString(R.string.text_choose_json_file), "file-input", primary = false, enabled = !busy) {
             pickingFor = profile.id
             picker.launch(arrayOf("application/json", "text/json", "text/plain", "application/octet-stream"))
         }
-        MochiListSectionHeader("步骤 2 · 导入")
+        MochiListSectionHeader(appString(R.string.text_step_2_import))
         if (!ready) MochiListSection {
-            MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true)
+            MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true)
         }
         importing?.let { target ->
             MochiListSection {
-                MochiListRow("正在导入成绩…", subtitle = "${target.name} · ${target.server.displayName}",
+                MochiListRow(appString(R.string.text_importing_scores), subtitle = "${target.name} · ${target.server.displayName}",
                     leading = { MochiActivityIndicator(size = 22.dp) })
             }
         }
-        ImportButton(if (busy) "正在导入…" else "导入成绩", "download",
+        ImportButton(if (busy) appString(R.string.text_importing) else appString(R.string.text_import_scores), "download",
             enabled = !busy && ready && selected != null, click = ::importFile)
         notice?.let { ImportResultCard(it) }
     }

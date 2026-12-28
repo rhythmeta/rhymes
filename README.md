@@ -1,3 +1,97 @@
-# rhymes
+<p align="center">
+  <img src="ios/rhymes/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="96" alt="rhymes">
+</p>
 
-WIP.
+<h1 align="center">rhymes</h1>
+
+<p align="center">
+  <strong>maimai DX 与 CHUNITHM 的随身成绩本</strong><br>
+  查谱面、记成绩、看 Best 50，挑出下一首想练的歌。
+</p>
+
+<p align="center"><b>简体中文</b> · <a href="README-en-US.md">English</a></p>
+
+rhymes 把 [maimaid](https://github.com/rhythmeta/maimaid) 和 [chunithmd](https://github.com/rhythmeta/chunithmd) 的常用功能放进同一个应用。每个玩家档案对应一款游戏和一个服务器，切换档案就能切换游戏。档案、成绩和游玩记录保存在本机，无需登录即可使用核心功能。
+
+**Android 10 及以上**可用，支持简体中文、繁体中文、英语和日语。项目仍在开发中，iOS 目前只有 SwiftUI 工程骨架。下文介绍 Android 客户端。
+
+## 第一次使用
+
+1. 在「设置 → 玩家档案」新建档案，选择游戏和服务器（日服、国际服或国服）。同一款游戏可以建立多个档案，创建后不能更改所属游戏。
+2. 打开「设置 → 静态数据 → 曲库」，下载对应游戏的曲库。默认只显示当前服务器可玩的歌曲。想查其他地区的谱面时，在筛选里打开「显示不可玩歌曲」。
+3. 在「歌曲」里搜索曲名、艺术家或别名，打开谱面手动录入成绩。也可以从「扫描」识别照片，或在「设置 → 成绩同步」批量导入。
+4. 回到主页查看 Rating 和 Best 50。打开「吃分推荐」，对照当前成绩、目标评级和预计增益，选择下次要练的谱面。
+
+已有旧客户端的云端备份？下载曲库后可直接[引继档案和成绩](#从旧客户端迁移)。
+
+## 两款游戏，一套工具
+
+| 功能 | maimai DX | CHUNITHM |
+| --- | --- | --- |
+| 默认 Best 50 | 旧曲 B35 + 新曲 B15 | 旧曲 B30 + 新曲 N20 |
+| 成绩详情 | 达成率、DX 分数、FC、FS | 分数、CLEAR、COMBO、CHAIN |
+| 特殊谱面 | 宴谱面 | WORLD’S END |
+| 段位与课程 | 各版本段位认定曲目 | 历代课程与曲目 |
+
+- **复盘成绩**。查看单曲历史、评级分布和谱面定数变化。Best 表可调整新旧曲数量，Best 表和定数表均可保存或分享为图片。
+- **选曲和练习**。预览谱面，调整播放速度和镜像。把练习谱面加入收藏夹，用链接或分享码发给朋友，也可以按筛选条件随机选曲。
+- **拍照录入**。在「设置 → 静态数据 → 扫描」按需下载运行库、共享 OCR 和对应游戏的识别模型。准备好后可用相机或相册图片离线识别，核对谱面与成绩后保存。
+- **桌面小组件**。在「设置 → 小组件」预览 2×2 的 rhymes 小组件。它沿用主题字体，可跟随当前档案或固定显示一个档案。所有小组件共用这一选择。
+- **社区与收藏品**。两款游戏都能浏览社区别名、投稿和投票。maimai DX 还可按名称或 ID 查找称号、头像、姓名框和搭档等收藏品。
+
+## 成绩导入
+
+「设置 → 成绩同步」会按当前游戏和服务器显示入口。发起导入后，即使切换档案，成绩仍会写入本次选定的档案。
+
+| 适用档案 | 导入来源 |
+| --- | --- |
+| 两款游戏 | 水鱼查分器（Diving Fish）、落雪咖啡屋（LXNS） |
+| 两款游戏的日服档案 | Otogame 近期游玩记录 |
+| maimai DX | AstroDX v3 / v4 本机存档，可手动选取文件或通过 Shizuku 读取 |
+| maimai DX 国服 | SGWCMAID |
+| maimai DX 国际服 | SDGA |
+| CHUNITHM | 包含游玩记录或最高成绩的 JSON 存档 |
+| CHUNITHM 国服 | CHUNITHM NET，需微信授权 |
+
+第三方来源需要相应的账号、授权或存档。SGWCMAID 和 SDGA 还取决于构建时的部署配置。遇到未匹配的谱面，先确认目标档案的游戏和服务器，再更新曲库。
+
+## 从旧客户端迁移
+
+1. 在 maimaid 或 chunithmd 中将数据备份到 Rhythmeta。
+2. 在 rhymes 中下载对应游戏的曲库，进入「设置 → 云端账户」，登录同一 Rhythmeta 账户并刷新备份列表。
+3. 选择旧客户端的备份，确认引继。两款游戏可按任意顺序导入，也可先迁移一款，日后再补另一款。
+4. 核对档案、成绩和收藏后，手动创建一份 rhymes 备份。
+
+> **引继会合并，恢复会替换。** 引继旧客户端备份会保留本机已有记录和当前档案。恢复 rhymes 备份会替换两款游戏的本地档案、成绩和收藏。恢复前请先备份当前数据，并妥善保管备份下载链接。
+
+## 从源码构建 Android
+
+构建入口在 [android/](android/)。准备好 JDK 和 Android SDK，安装项目指定的 SDK Platform 37.2，并通过 Android Studio 或 `android/local.properties` 配置 SDK 路径。本项目使用 Gradle Wrapper，开发环境使用 JDK 25 构建通过。
+
+在仓库根目录执行以下命令。
+
+```sh
+cd android
+./gradlew :app:assembleDebug
+```
+
+生成的 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。如需安装到已连接并授权 USB 调试的设备，在 `android/` 下运行 `./gradlew :app:installDebug`。
+
+普通构建无需私有部署文件。可选配置由 [app/build.gradle.kts](android/app/build.gradle.kts) 读取。配置会进入 APK，请勿提交私有文件或在公开构建中嵌入敏感信息。
+
+## 代码结构
+
+| 目录 | 内容 |
+| --- | --- |
+| [android/app](android/app/) | Kotlin、Jetpack Compose 与 Mochi Compose 界面，扫描、图片导出和桌面小组件 |
+| [android/shared](android/shared/) | Kotlin Multiplatform 模块，包含曲库、成绩、Rating、备份及平台适配 |
+| [ios](ios/) | SwiftUI 工程骨架 |
+| [scripts/profile_versions.py](scripts/profile_versions.py) | 从两个游戏的静态数据包更新离线版本信息 |
+
+## 致谢与许可
+
+感谢曲库、查分器、谱面资源的维护者，以及参与标注、反馈和开发的玩家。完整鸣谢与第三方许可可在「设置 → 关于」查看。
+
+rhymes 是非官方玩家工具。游戏名称、商标和相关素材归各自权利人所有。
+
+项目许可为 `GPL-3.0-only AND LicenseRef-GPLNC-1.0`，包含 No-Claude 附加条款。请阅读 [LICENSE 英文原文](LICENSE) 和 [中文译本](LICENSE.zh-CN)，以英文原文为准。

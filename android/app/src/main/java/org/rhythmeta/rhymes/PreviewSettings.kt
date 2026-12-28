@@ -65,66 +65,66 @@ private fun SettingsGroup(title: String, icon: String, content: @Composable Colu
 @Composable
 internal fun PreviewOptions.InlineSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SettingsGroup("速度", "gauge") {
-            if (mai) SettingsSliderRow("流速", m.hiSpeed.toFloat(), "%.2f".format(m.hiSpeed), 3f..9f, 23) {
+        SettingsGroup(appString(R.string.text_speed), "gauge") {
+            if (mai) SettingsSliderRow(appString(R.string.text_hi_speed), m.hiSpeed.toFloat(), "%.2f".format(m.hiSpeed), 3f..9f, 23) {
                 m = m.copy(hiSpeed = it.toDouble().quarterSpeed())
-            } else SettingsSliderRow("流速", c.speedRow.toFloat(), ChartMotion.speedLabel(c.speedRow), 0f..61f, 60) {
+            } else SettingsSliderRow(appString(R.string.text_hi_speed), c.speedRow.toFloat(), ChartMotion.speedLabel(c.speedRow), 0f..61f, 60) {
                 c = c.copy(speedRow = it.roundToInt())
             }
-            Adjust("播放速度", speed, .1f..2f, if (mai) 100 else 20,
+            Adjust(appString(R.string.text_playback_speed), speed, .1f..2f, if (mai) 100 else 20,
                 suffix = if (mai) "x" else "×", snapPoint = 1f) { rate ->
                 if (mai) m = m.copy(playbackSpeed = rate.toDouble()) else c = c.copy(rate = rate)
             }
-            Adjust("节奏解析速度", rhythm.toFloat(), .5f..2f, suffix = if (mai) "x" else "×") {
+            Adjust(appString(R.string.text_rhythm_lane_speed), rhythm.toFloat(), .5f..2f, suffix = if (mai) "x" else "×") {
                 if (mai) m = m.copy(rhythmSpeed = it.toDouble()) else c = c.copy(rhythmSpeed = it)
             }
-            if (mai) Adjust("星星延迟", m.slideDelay.toFloat(), -1f..1f, 10, snapPoint = 0f, snapRadius = .08f) {
+            if (mai) Adjust(appString(R.string.text_slide_delay), m.slideDelay.toFloat(), -1f..1f, 10, snapPoint = 0f, snapRadius = .08f) {
                 m = m.copy(slideDelay = it.toDouble())
             }
-            Toggle("保持谱面流速", keep) {
+            Toggle(appString(R.string.text_keep_chart_speed), keep) {
                 if (mai) m = m.copy(alwaysKeepHiSpeed = it) else c = c.copy(keepSpeed = it)
             }
         }
-        SettingsGroup("显示", "monitor") {
+        SettingsGroup(appString(R.string.text_display), "monitor") {
             if (mai) {
-                OptionRow("镜像", null, listOf("无", "左右", "上下", "旋转"), m.mirrorMode.ordinal) {
+                OptionRow(appString(R.string.text_mirror), null, listOf(appString(R.string.text_none), appString(R.string.text_horizontal), appString(R.string.text_vertical), appString(R.string.text_rotate)), m.mirrorMode.ordinal) {
                     m = m.copy(mirrorMode = MirrorMode.entries[it])
                 }
-                OptionRow("判定线", null, listOf("隐藏", "无线", "简约", "感应区"), m.judgmentLineDesign.ordinal) {
+                OptionRow(appString(R.string.text_judgment_line), null, listOf(appString(R.string.text_hidden), appString(R.string.text_no_line), appString(R.string.text_simple), appString(R.string.text_sensor)), m.judgmentLineDesign.ordinal) {
                     m = m.copy(judgmentLineDesign = JudgmentLineDesign.entries[it])
                 }
-                MochiListSectionHeader("效果")
-                Toggle("Slide 箭头旋转", m.slideRotation) { m = m.copy(slideRotation = it) }
-                Toggle("粉色 Slide 头", m.pinkSlideStart) { m = m.copy(pinkSlideStart = it) }
-                Toggle("高亮 EX", m.highlightExNotes) { m = m.copy(highlightExNotes = it) }
-                Toggle("Break Slide 常规色", m.normalColorBreakSlide) { m = m.copy(normalColorBreakSlide = it) }
-                Toggle("烟花", m.showFireworks) { m = m.copy(showFireworks = it) }
-                Toggle("打击特效", m.showHitEffect) { m = m.copy(showHitEffect = it) }
-                MochiListSectionHeader("画面内计数")
-                Toggle("画面内连击数", m.showNoteTotal) { m = m.copy(showNoteTotal = it) }
-                Toggle("画面内绝赞数", m.showBreakCount) { m = m.copy(showBreakCount = it) }
+                MochiListSectionHeader(appString(R.string.text_effects))
+                Toggle(appString(R.string.text_slide_arrow_rotation), m.slideRotation) { m = m.copy(slideRotation = it) }
+                Toggle(appString(R.string.text_pink_slide_head), m.pinkSlideStart) { m = m.copy(pinkSlideStart = it) }
+                Toggle(appString(R.string.text_highlight_ex), m.highlightExNotes) { m = m.copy(highlightExNotes = it) }
+                Toggle(appString(R.string.text_normal_break_slide_color), m.normalColorBreakSlide) { m = m.copy(normalColorBreakSlide = it) }
+                Toggle(appString(R.string.text_fireworks), m.showFireworks) { m = m.copy(showFireworks = it) }
+                Toggle(appString(R.string.text_hit_effects), m.showHitEffect) { m = m.copy(showHitEffect = it) }
+                MochiListSectionHeader(appString(R.string.text_in_canvas_counters))
+                Toggle(appString(R.string.text_combo_counter), m.showNoteTotal) { m = m.copy(showNoteTotal = it) }
+                Toggle(appString(R.string.text_break_counter), m.showBreakCount) { m = m.copy(showBreakCount = it) }
             } else {
-                Toggle("谱面镜像", c.mirror) { c = c.copy(mirror = it) }
-                Toggle("判定显示", c.showJudge) { c = c.copy(showJudge = it) }
-                Toggle("打击特效显示", c.showHitEffects) { c = c.copy(showHitEffects = it) }
-                OptionRow("判定显示位置", null, listOf("下","中","上","天"), c.judgePosition) { c = c.copy(judgePosition = it) }
-                OptionRow("轨道分割线", null, listOf("关闭","2","4","8","16"), c.divider) { c = c.copy(divider = it) }
-                SettingsSliderRow("挡板位置", c.wall.toFloat(), c.wall.toString(), 1f..17f, 15) { c = c.copy(wall = it.roundToInt()) }
+                Toggle(appString(R.string.text_mirror_detail), c.mirror) { c = c.copy(mirror = it) }
+                Toggle(appString(R.string.text_judgments), c.showJudge) { c = c.copy(showJudge = it) }
+                Toggle(appString(R.string.text_hit_effects_detail), c.showHitEffects) { c = c.copy(showHitEffects = it) }
+                OptionRow(appString(R.string.text_judgment_position), null, listOf(appString(R.string.text_low),appString(R.string.text_middle),appString(R.string.text_high),appString(R.string.text_top)), c.judgePosition) { c = c.copy(judgePosition = it) }
+                OptionRow(appString(R.string.text_lane_dividers), null, listOf(appString(R.string.text_close),"2","4","8","16"), c.divider) { c = c.copy(divider = it) }
+                SettingsSliderRow(appString(R.string.text_lane_cover_position), c.wall.toFloat(), c.wall.toString(), 1f..17f, 15) { c = c.copy(wall = it.roundToInt()) }
             }
         }
-        SettingsGroup("音频", "volume-2") {
-            Adjust("音乐音量", if (mai) m.musicVolume else c.music) {
+        SettingsGroup(appString(R.string.text_audio), "volume-2") {
+            Adjust(appString(R.string.text_music_volume), if (mai) m.musicVolume else c.music) {
                 if (mai) m = m.copy(musicVolume = it) else c = c.copy(music = it)
             }
             if (mai) {
-                Adjust("正解音音量", m.answerVolume) { m = m.copy(answerVolume = it) }
-                Adjust("打击音效音量", m.judgeVolume) { m = m.copy(judgeVolume = it) }
-                OffsetRow("音乐偏移 (ms)", m.musicOffsetMs) { m = m.copy(musicOffsetMs = it) }
-                OffsetRow("音效偏移 (ms)", m.sfxOffsetMs) { m = m.copy(sfxOffsetMs = it) }
-            } else Adjust("音效音量", c.effects) { c = c.copy(effects = it) }
+                Adjust(appString(R.string.text_answer_volume), m.answerVolume) { m = m.copy(answerVolume = it) }
+                Adjust(appString(R.string.text_judge_sfx_volume), m.judgeVolume) { m = m.copy(judgeVolume = it) }
+                OffsetRow(appString(R.string.text_music_offset_ms), m.musicOffsetMs) { m = m.copy(musicOffsetMs = it) }
+                OffsetRow(appString(R.string.text_sfx_offset_ms), m.sfxOffsetMs) { m = m.copy(sfxOffsetMs = it) }
+            } else Adjust(appString(R.string.text_effect_volume), c.effects) { c = c.copy(effects = it) }
         }
-        SettingsGroup("杂项", "sliders-horizontal") {
-            Toggle("禁用全屏模式手势操作", lock) {
+        SettingsGroup(appString(R.string.text_miscellaneous), "sliders-horizontal") {
+            Toggle(appString(R.string.text_disable_fullscreen_gestures), lock) {
                 if (mai) m = m.copy(disableFullscreenGestures = it) else c = c.copy(disableFullscreenGestures = it)
             }
         }

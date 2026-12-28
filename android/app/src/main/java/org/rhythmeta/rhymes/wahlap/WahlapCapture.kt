@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.wahlap
 
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.appString
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -109,7 +111,7 @@ object WahlapCapture {
                 this.sessionState = null
                 this.appContext = null
                 this.returnRequest = null
-                notifyErrorLocked("无法启动本地服务，请重试。")
+                notifyErrorLocked(appString(R.string.text_cannot_start_local_service_try_again))
                 return
             }
             desiredRunning = true
@@ -126,7 +128,7 @@ object WahlapCapture {
                 this.sessionState = null
                 this.appContext = null
                 this.returnRequest = null
-                notifyErrorLocked("无法启动本地服务，请重试。")
+                notifyErrorLocked(appString(R.string.text_cannot_start_local_service_try_again))
                 return
             }
             val session = generation
@@ -140,7 +142,7 @@ object WahlapCapture {
                     true
                 }
                 if (session != generation) return@launch
-                if (finished == null) onError("导入超时，请重新启动服务。")
+                if (finished == null) onError(appString(R.string.text_import_timed_out_restart_the_service))
                 else stop(appContext)
             }
         }
@@ -206,7 +208,7 @@ object WahlapCapture {
             stopServersLocked()
             clearHooking()
             if (wasDesired) {
-                notifyErrorLocked(errorMessage ?: "无法启动本地服务，请重试。")
+                notifyErrorLocked(errorMessage ?: appString(R.string.text_cannot_start_local_service_try_again))
             }
             authUrlSupplier = null
             onAuthCaptured = null
@@ -255,8 +257,8 @@ object WahlapCapture {
     private fun postReturnNotification(context: Context, state: WahlapImportState?) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
-            NotificationChannel(RETURN_CHANNEL, "NET 导入返回", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "从微信返回 rhymes 查看 NET 导入结果"
+            NotificationChannel(RETURN_CHANNEL, appString(R.string.text_return_from_net_import), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = appString(R.string.text_return_to_rhymes_from_wechat_to_view)
             },
         )
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(NetLinks.RETURN_URI), context, MainActivity::class.java)
@@ -266,11 +268,11 @@ object WahlapCapture {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val title = when {
-            state?.result != null -> "成绩导入完成"
-            state?.cancelled == true -> "已取消导入"
-            else -> "NET 导入已结束"
+            state?.result != null -> appString(R.string.text_score_import_complete)
+            state?.cancelled == true -> appString(R.string.text_import_canceled)
+            else -> appString(R.string.text_net_import_finished)
         }
-        val text = if (state?.result != null) "点击返回 rhymes 查看导入结果" else "点击返回 rhymes 查看详情"
+        val text = if (state?.result != null) appString(R.string.text_tap_to_return_to_rhymes_for_import) else appString(R.string.text_tap_to_view_details_in_rhymes)
         val notification = Notification.Builder(context, RETURN_CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(title)
@@ -313,7 +315,7 @@ object WahlapCapture {
                 try {
                     if (synchronized(lock) { desiredRunning && callback === onAuthCaptured }) callback(url)
                 } catch (e: Exception) {
-                    notifyError("NET 导入失败，请检查网络后重试。")
+                    notifyError(appString(R.string.text_net_import_failed_check_your_connection_and))
                 }
             }
         }

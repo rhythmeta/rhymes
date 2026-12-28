@@ -75,16 +75,15 @@ internal class CloudAccount(private val app: RhymesApplication) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: ActivityNotFoundException) {
-                message = "无法打开登录页，请安装或启用支持通行密钥的浏览器。"
+                message = appString(R.string.text_install_or_enable_a_browser_that_supports)
             } catch (e: RhythmetaApiError) {
-                message = if (e.status == 401) "登录已过期，请重新登录。" else "云端请求失败（${e.status}），请稍后重试。"
+                message = if (e.status == 401) appString(R.string.text_session_expired_sign_in_again) else appString(R.string.text_cloud_request_failed_try_again_later, e.status)
             } catch (e: BackupImportError) {
                 message = e.message
             } catch (e: IllegalArgumentException) {
-                message = e.message?.takeIf { it.startsWith("请先") || it.startsWith("备份超过") }
-                    ?: "云端返回的数据格式无效，请刷新后重试。"
+                message = appString(R.string.text_invalid_cloud_response_refresh_and_retry)
             } catch (_: Exception) {
-                message = "操作失败，请检查网络和存储空间后重试。"
+                message = appString(R.string.text_check_your_connection_and_available_storage_then)
             } finally {
                 user = api.session.value?.user
                 if (user == null) backups = emptyMap()
@@ -120,14 +119,14 @@ internal class CloudAccount(private val app: RhymesApplication) {
             try {
                 api.handleCallback(uri)
             } catch (_: IllegalArgumentException) {
-                return@runTask "登录回调无效或已过期，请重新登录。"
+                return@runTask appString(R.string.text_invalid_or_expired_sign_in_link_sign)
             }
             reload()
-            "已登录 Rhythmeta"
+            appString(R.string.text_signed_in_to_rhythmeta)
         }
     }
 
-    fun logout() = runTask(CloudTask.Logout) { api.logout(); "已退出登录" }
+    fun logout() = runTask(CloudTask.Logout) { api.logout(); appString(R.string.text_signed_out) }
 
     private fun local(encoded: String?): Library {
         val data = encoded?.let(Library::decode) ?: Library()
@@ -139,7 +138,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         val images = data.profiles.mapNotNull { p -> p.avatarFile?.let { p.id to avatars.bytes(it) } }.toMap()
         api.backup(BackupCodec.encode(data, images), data.profiles.size, Build.MODEL.ifBlank { "Android" })
         reload()
-        "已创建 rhymes 备份"
+        appString(R.string.text_created_a_rhymes_backup)
     }
 
     fun restore(backup: CloudBackup) = runTask(CloudTask.Restore(backup.id)) {
@@ -152,26 +151,26 @@ internal class CloudAccount(private val app: RhymesApplication) {
             for (part in parts) {
                 val game = Game.entries.single { it.backupName == part.game }
                 val catalog = app.updates.status(game).value.installed
-                require(catalog != null || replace || part.scores.isEmpty() && part.playRecords.isEmpty()) {
-                    "请先在静态数据中下载 ${games[game.ordinal]} 曲库，再引继成绩。"
+                if (catalog == null && !replace && (part.scores.isNotEmpty() || part.playRecords.isNotEmpty())) {
+                    throw BackupImportError(appString(R.string.text_download_the_library_in_game_data_before, games[game.ordinal]))
                 }
                 val files = part.profiles.mapIndexedNotNull { index, profile ->
                     if (profile.avatar.isEmpty() || merged.profiles.any { it.game == game && it.sourceId == profile.id }) null
                     else try {
                         profile.id to avatars.stage(profile.avatar).also(staged::add)
                     } catch (e: IllegalArgumentException) {
-                        throw BackupImportError("第 ${index + 1} 个档案的头像格式或尺寸不受支持。", e)
+                        throw BackupImportError(appString(R.string.text_unsupported_avatar_format_or_size_in_profile, index + 1), e)
                     }
                 }.toMap()
                 merged = try {
                     merged.mergeBackup(part, catalog, files, Profile::versionLabel)
                 } catch (e: IllegalArgumentException) {
-                    throw BackupImportError("${part.game} 档案或成绩合并失败，本机数据未更改。", e)
+                    throw BackupImportError(appString(R.string.text_could_not_merge_profiles_or_scores_local, part.game), e)
                 }
             }
             val encoded = merged.encode()
             app.store.edit { prefs ->
-                if (prefs[libraryKey] != baseline) throw BackupImportError("本机档案已变更，请重试引继或恢复。")
+                if (prefs[libraryKey] != baseline) throw BackupImportError(appString(R.string.text_local_profiles_changed_retry_the_transfer_or))
                 prefs[libraryKey] = encoded
             }
         } catch (error: Exception) {
@@ -179,7 +178,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             throw error
         }
         if (replace) local(baseline).profiles.forEach { avatars.remove(it.avatarFile) }
-        "已${if (replace) "恢复" else "合并"}，当前共 ${merged.profiles.size} 个档案、${merged.plays.count { !it.bestOnly }} 条游玩记录。"
+        appString(R.string.text_complete_profiles_plays, if (replace) appString(R.string.text_restore) else appString(R.string.text_merge), merged.profiles.size, merged.plays.count { !it.bestOnly })
     }
 }
 
@@ -197,15 +196,15 @@ private fun CloudAccountSummary(user: RhythmetaUser?) {
             MochiIonicon(if (user == null) "person-circle" else "person", style = MochiIconStyle.Filled, size = 64.dp,
                 tint = muted, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(user?.handle ?: "登录云端", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(user?.handle ?: appString(R.string.text_cloud_sign_in), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = styles.navTitle.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp))
-                Text(user?.email ?: "通过邮箱登录以启用安全的云端同步", style = styles.subhead, color = muted)
+                Text(user?.email ?: appString(R.string.text_sign_in_with_email_to_enable_secure), style = styles.subhead, color = muted)
             }
         }
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Symbol("lock", muted, 14)
-            Text("账户信息用于启用云端同步，令牌会加密存储在本机。", style = styles.footnote, color = muted)
+            Text(appString(R.string.text_account_information_enables_cloud_sync_tokens_are), style = styles.footnote, color = muted)
         }
     }
 }
@@ -214,7 +213,7 @@ private fun CloudAccountSummary(user: RhythmetaUser?) {
 private fun CloudLoginActions(cloud: CloudAccount, openRegistration: (String) -> Unit) {
     val context = LocalContext.current
     MochiListSection(header = "Rhythmeta") {
-        CloudActionRow("登录", "log-in", !cloud.busy, loading = cloud.active == CloudTask.Login) {
+        CloudActionRow(appString(R.string.text_sign_in), "log-in", !cloud.busy, loading = cloud.active == CloudTask.Login) {
             // Keep passkey sign-in and the MFA challenge in the same browser session.
             cloud.login("login") { url ->
                 CustomTabsIntent.Builder()
@@ -225,7 +224,7 @@ private fun CloudLoginActions(cloud: CloudAccount, openRegistration: (String) ->
                     .launchUrl(context, url.toUri())
             }
         }
-        CloudActionRow("注册", "circle-plus", !cloud.busy, loading = cloud.active == CloudTask.Register) {
+        CloudActionRow(appString(R.string.text_create_account), "circle-plus", !cloud.busy, loading = cloud.active == CloudTask.Register) {
             cloud.login("register", openRegistration)
         }
     }
@@ -260,12 +259,12 @@ private fun CloudSnapshots(
     }
     MochiSegmentedControl(source, { source = it }, clients, Modifier.fillMaxWidth())
     if (legacy) {
-        MochiListSection(footer = "引继前请先下载对应游戏的曲库。引继会合并本机数据，保留旧客户端的云端备份。") {
-            MochiListRow("管理静态曲库", onClick = staticData, chevron = true)
+        MochiListSection(footer = appString(R.string.text_download_the_game_library_first_transferring_merges)) {
+            MochiListRow(appString(R.string.text_manage_game_data), onClick = staticData, chevron = true)
         }
     }
     if (entries.isNullOrEmpty() && !cloud.busy) {
-        Text(if (entries == null) "请刷新备份列表。" else "暂无云备份。",
+        Text(if (entries == null) appString(R.string.text_refresh_the_backup_list) else appString(R.string.text_no_cloud_backups_yet),
             modifier = Modifier.padding(16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
     }
     entries.orEmpty().forEach { entry ->
@@ -273,9 +272,9 @@ private fun CloudSnapshots(
             runCatching { formatter.format(Instant.parse(entry.committedAt)) }.getOrDefault(entry.committedAt)
         }
         MochiListSection(header = date) {
-            MochiListRow(entry.deviceName, value = "${entry.profileCount} 个档案")
+            MochiListRow(entry.deviceName, value = appString(R.string.text_profiles, entry.profileCount))
             CloudActionRow(
-                if (legacy) "引继 $client 备份" else "从云端恢复", "cloud-download", !cloud.busy,
+                if (legacy) appString(R.string.text_transfer_backup, client) else appString(R.string.text_restore_from_cloud), "cloud-download", !cloud.busy,
                 loading = cloud.active == CloudTask.Restore(entry.id),
             ) {
                 select(entry)
@@ -299,14 +298,14 @@ private fun CloudLogout(cloud: CloudAccount) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (cloud.active == CloudTask.Logout) MochiActivityIndicator(size = 24.dp, color = red)
             else Symbol("log-out", red, 24)
-            Text("退出登录")
+            Text(appString(R.string.text_sign_out))
         }
     }
     MochiDialog(visible = confirm, onDismissRequest = { confirm = false },
-        title = "退出登录", message = "确定退出当前账号吗？本机档案和成绩会保留。",
+        title = appString(R.string.text_sign_out), message = appString(R.string.text_sign_out_of_this_account_profiles_and),
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-            MochiDialogAction("退出登录", MochiDialogActionRole.Destructive, enabled = !cloud.busy) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+            MochiDialogAction(appString(R.string.text_sign_out), MochiDialogActionRole.Destructive, enabled = !cloud.busy) {
                 confirm = false
                 cloud.logout()
             },
@@ -333,7 +332,7 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
         }
     }
     MochiLargeTitleScaffold(
-        title = "云端账户",
+        title = appString(R.string.text_cloud_account),
         navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp,
     ) {
@@ -342,11 +341,11 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
             CloudLoginActions(cloud) { registrationUrl = it }
             return@MochiLargeTitleScaffold
         }
-        MochiListSection(header = "数据同步",
-            footer = "手动创建 rhymes 备份，保留最近三份。持有下载链接的人可读取备份，请勿分享。") {
-            CloudActionRow("备份到云端", "cloud-upload", enabled && library.active != null,
+        MochiListSection(header = appString(R.string.text_data_sync),
+            footer = appString(R.string.text_create_a_rhymes_backup_manually_the_last)) {
+            CloudActionRow(appString(R.string.text_back_up_to_cloud), "cloud-upload", enabled && library.active != null,
                 loading = cloud.active == CloudTask.Backup, onClick = cloud::backup)
-            CloudActionRow("刷新备份列表", "refresh-cw", enabled,
+            CloudActionRow(appString(R.string.text_refresh_backups), "refresh-cw", enabled,
                 loading = cloud.active == CloudTask.Refresh, onClick = cloud::refresh)
         }
         CloudSnapshots(cloud, staticData) { selected = it; confirm = true }
@@ -373,12 +372,12 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
     selected?.let { entry ->
         val restore = entry.game == "rhymes"
         MochiDialog(visible = confirm, onDismissRequest = { confirm = false },
-            title = if (restore) "恢复 rhymes 备份？" else "引继 ${entry.game}？",
-            message = if (restore) "将替换两个游戏的本地档案、成绩与收藏。建议先备份当前数据。"
-                else "下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。",
+            title = if (restore) appString(R.string.text_restore_rhymes_backup) else appString(R.string.text_transfer, entry.game),
+            message = if (restore) appString(R.string.text_this_replaces_local_profiles_scores_and_collections)
+                else appString(R.string.text_download_and_verify_the_backup_then_merge),
             actions = persistentListOf(
-                MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-                MochiDialogAction(if (restore) "替换并恢复" else "合并", enabled = enabled) {
+                MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+                MochiDialogAction(if (restore) appString(R.string.text_replace_and_restore) else appString(R.string.text_merge), enabled = enabled) {
                     confirm = false
                     cloud.restore(entry)
                 },

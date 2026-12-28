@@ -59,7 +59,7 @@ import ui.feice.mochi.theme.PaletteStyle
 private val manualModes = listOf(ColorSchemeMode.System, ColorSchemeMode.Light, ColorSchemeMode.Dark)
 private val wallpaperModes = listOf(ColorSchemeMode.MonetSystem, ColorSchemeMode.MonetLight, ColorSchemeMode.MonetDark)
 
-private val topBarLabels = persistentListOf("毛玻璃", "渐变模糊", "实色渐隐", "半透明渐隐")
+private val topBarLabels get() = persistentListOf(appString(R.string.text_frosted_glass), appString(R.string.text_gradient_blur), appString(R.string.text_solid_fade), appString(R.string.text_translucent_fade))
 private val topBarStyles = listOf(
     MochiTopBarStyle.Frosted, MochiTopBarStyle.GradientBlur,
     MochiTopBarStyle.SolidFade, MochiTopBarStyle.TranslucentFade,
@@ -113,31 +113,31 @@ internal fun AppearancePage(
     }
 
     MochiLazyLargeTitleScaffold(
-        title = "主题",
+        title = appString(R.string.text_theme),
         navigationIcon = { MochiBackButton(onClick = back) },
     ) {
         item { ThemeColorPalette() }
         item {
-            MochiListSection(header = "主题") {
+            MochiListSection(header = appString(R.string.text_theme)) {
                 Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     MochiSegmentedControl(
                         selectedIndex = modeIndex,
                         onSelect = { index -> onChange { it.copy(mode = modes[index]) } },
                         items = persistentListOf(
-                            "跟随系统",
-                            "浅色",
-                            "深色",
+                            appString(R.string.text_system),
+                            appString(R.string.text_light),
+                            appString(R.string.text_dark),
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 ThemeDropdownRow(
-                    "配色预设", "layers", ColorPreset.entries.map { it.label }, settings.preset.ordinal,
+                    appString(R.string.text_color_preset), "layers", ColorPreset.entries.map { it.label }, settings.preset.ordinal,
                 ) { index -> onChange { it.copy(preset = ColorPreset.entries[index]) } }
                 if (settings.preset == ColorPreset.CUSTOM) {
                     MochiListRow(
-                        title = "跟随壁纸",
-                        subtitle = if (wallpaperSupported) "使用系统壁纸配色生成主题" else "需要 Android 12 或更高版本",
+                        title = appString(R.string.text_match_wallpaper),
+                        subtitle = if (wallpaperSupported) appString(R.string.text_use_wallpaper_colors_for_the_theme) else appString(R.string.text_requires_android_12_or_later),
                         leading = { MochiIonicon("image") },
                         enabled = wallpaperSupported,
                         trailing = {
@@ -153,42 +153,42 @@ internal fun AppearancePage(
                     )
                     if (!followWallpaper) {
                         MochiListRow(
-                            title = "强调色",
-                            subtitle = "生成应用的整体配色方案",
+                            title = appString(R.string.text_accent_color),
+                            subtitle = appString(R.string.text_generate_a_color_scheme_for_the_app),
                             leading = { MochiIonicon("color-palette") },
                             trailing = {
                                 MochiColorWell(
                                     color = settings.accentColor,
                                     onColorChange = { color -> onChange { it.copy(accentColor = color) } },
-                                    title = "强调色",
+                                    title = appString(R.string.text_accent_color),
                                     supportsAlpha = false,
                                 )
                             },
                         )
                     }
-                    ThemeDropdownRow("色彩风格", "color-filter", paletteLabels, paletteIndex) { index ->
+                    ThemeDropdownRow(appString(R.string.text_color_style), "color-filter", paletteLabels, paletteIndex) { index ->
                         onChange { it.copy(paletteStyle = paletteStyles[index]) }
                     }
                 }
             }
         }
         item {
-            MochiListSection(header = "字体") {
-                ThemeDropdownRow("拉丁字体", "text", WesternFont.entries.map { it.label }, fonts.western.ordinal) {
+            MochiListSection(header = appString(R.string.text_fonts)) {
+                ThemeDropdownRow(appString(R.string.text_latin_font), "text", WesternFont.entries.map { it.label }, fonts.western.ordinal) {
                     choose(fonts.copy(western = WesternFont.entries[it]))
                 }
-                ThemeDropdownRow("CJK 字体", "language", CjkFont.entries.map { it.label }, fonts.cjk.ordinal) {
+                ThemeDropdownRow(appString(R.string.text_cjk_font), "language", CjkFont.entries.map { it.label }, fonts.cjk.ordinal) {
                     choose(fonts.copy(cjk = CjkFont.entries[it]))
                 }
                 if (!cached) {
-                    MochiListRow(title = "下载字体", onClick = { choose(fonts) })
+                    MochiListRow(title = appString(R.string.text_download_font), onClick = { choose(fonts) })
                 }
             }
         }
         item {
-            MochiListSection(header = "材质") {
+            MochiListSection(header = appString(R.string.text_materials)) {
                 MochiListRow(
-                    title = "液态玻璃",
+                    title = appString(R.string.text_liquid_glass),
                     leading = { MochiIonicon("water") },
                     trailing = {
                         MochiSwitch(
@@ -198,15 +198,15 @@ internal fun AppearancePage(
                     },
                 )
                 ThemeDropdownRow(
-                    "顶栏样式", "albums", topBarLabels, topBarStyles.indexOf(settings.topBarStyle),
+                    appString(R.string.text_top_bar_style), "albums", topBarLabels, topBarStyles.indexOf(settings.topBarStyle),
                 ) { index -> onChange { it.copy(topBarStyle = topBarStyles[index]) } }
             }
         }
         item {
-            MochiListSection(header = "交互与显示") {
+            MochiListSection(header = appString(R.string.text_interaction_display)) {
                 MochiListRow(
-                    title = "预测性返回手势",
-                    subtitle = if (predictiveBackSupported) "返回时预览上一个页面" else "需要 Android 14 或更高版本",
+                    title = appString(R.string.text_predictive_back_gesture),
+                    subtitle = if (predictiveBackSupported) appString(R.string.text_preview_the_previous_screen_when_going_back) else appString(R.string.text_requires_android_14_or_later),
                     leading = { MochiIonicon("arrow-back-circle") },
                     enabled = predictiveBackSupported,
                     trailing = {
@@ -218,8 +218,8 @@ internal fun AppearancePage(
                     },
                 )
                 MochiListRow(
-                    title = "界面缩放",
-                    subtitle = "调整界面元素的大小",
+                    title = appString(R.string.text_display_size),
+                    subtitle = appString(R.string.text_adjust_the_size_of_interface_elements),
                     value = "${(draftScale * 100).roundToInt()}%",
                     leading = { MochiIonicon("resize") },
                 )
@@ -238,19 +238,19 @@ internal fun AppearancePage(
         visible = showDownload,
         onDismissRequest = { if (downloading == null) showDownload = false },
         dismissOnBack = downloading == null,
-        title = "下载字体",
+        title = appString(R.string.text_download_font),
         message = when {
-            downloading != null -> progress?.let { "正在下载 ${(it * 100).roundToInt()}%" } ?: "正在下载…"
-            failed -> "下载失败，请检查网络和可用存储空间后重试。"
-            else -> "首次使用需要下载字体。Noto 字体较大，建议使用 Wi-Fi。"
+            downloading != null -> progress?.let { appString(R.string.text_download_percent, (it * 100).roundToInt()) } ?: appString(R.string.text_downloading)
+            failed -> appString(R.string.text_download_failed_check_your_connection_and_available)
+            else -> appString(R.string.text_download_the_font_before_first_use_wi)
         },
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) {
                 downloading?.cancel()
                 downloading = null
                 showDownload = false
             },
-            MochiDialogAction(if (failed) "重试" else "下载", enabled = downloading == null) {
+            MochiDialogAction(if (failed) appString(R.string.text_retry) else appString(R.string.text_download), enabled = downloading == null) {
                 failed = false
                 progress = null
                 downloading = scope.launch {
@@ -326,16 +326,16 @@ private data class ThemeColorSwatch(
 private fun ThemeColorPalette() {
     val colors = MochiTheme.colorScheme
     val swatches = listOf(
-        ThemeColorSwatch("主色", "primary", colors.primary, colors.onPrimary),
-        ThemeColorSwatch("主色容器", "primaryContainer", colors.primaryContainer, colors.onPrimaryContainer),
-        ThemeColorSwatch("次要色", "secondary", colors.secondary, colors.onSecondary),
-        ThemeColorSwatch("次要色容器", "secondaryContainer", colors.secondaryContainer, colors.onSecondaryContainer),
-        ThemeColorSwatch("第三色", "tertiary", colors.tertiary, colors.onTertiary),
-        ThemeColorSwatch("第三色容器", "tertiaryContainer", colors.tertiaryContainer, colors.onTertiaryContainer),
+        ThemeColorSwatch(appString(R.string.text_primary), "primary", colors.primary, colors.onPrimary),
+        ThemeColorSwatch(appString(R.string.text_primary_container), "primaryContainer", colors.primaryContainer, colors.onPrimaryContainer),
+        ThemeColorSwatch(appString(R.string.text_secondary), "secondary", colors.secondary, colors.onSecondary),
+        ThemeColorSwatch(appString(R.string.text_secondary_container), "secondaryContainer", colors.secondaryContainer, colors.onSecondaryContainer),
+        ThemeColorSwatch(appString(R.string.text_tertiary), "tertiary", colors.tertiary, colors.onTertiary),
+        ThemeColorSwatch(appString(R.string.text_tertiary_container), "tertiaryContainer", colors.tertiaryContainer, colors.onTertiaryContainer),
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        MochiListSectionHeader("主题色")
+        MochiListSectionHeader(appString(R.string.text_theme_color))
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp),

@@ -47,25 +47,25 @@ internal fun RecommendationPage(
     val old = rememberLazyListState()
     val entries = if (tab == 0) result?.recent else result?.old
     MochiLazyLargeTitleScaffold(
-        "吃分推荐", navigationIcon = { MochiBackButton(onClick = back) },
+        appString(R.string.text_rating_targets), navigationIcon = { MochiBackButton(onClick = back) },
         listState = if (tab == 0) recent else old, contentSpacing = 10.dp,
     ) {
         if (catalog == null) {
             item {
-                MochiEmptyState("请先下载曲库", Modifier.fillMaxWidth().padding(top = 48.dp),
-                    action = { MochiButton(onClick = staticData) { Text("静态数据") } })
+                MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
+                    action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
             }
             return@MochiLazyLargeTitleScaffold
         }
         item("tabs") {
             MochiSegmentedControl(tab, { tab = it },
-                persistentListOf("新曲", "旧曲"), Modifier.fillMaxWidth())
+                persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title)), Modifier.fillMaxWidth())
         }
         when {
             entries == null -> item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
             entries.isEmpty() -> item {
-                MochiEmptyState("暂无可提分的谱面", Modifier.fillMaxWidth().padding(top = 48.dp),
-                    message = "当前分组没有能提高 Rating 的评级目标。",
+                MochiEmptyState(appString(R.string.text_no_rating_gains_available), Modifier.fillMaxWidth().padding(top = 48.dp),
+                    message = appString(R.string.text_no_target_ranks_in_this_group_would),
                     icon = { Symbol("trending-up", size = 42) })
             }
             else -> items(entries, key = { it.key }, contentType = { "recommendation" }) { entry ->
@@ -99,7 +99,7 @@ private fun RecommendationCard(
             else -> "+%.2f".format(Locale.ROOT, entry.gain)
         }
     }
-    val level = remember(entry) { "定数 %.1f".format(Locale.ROOT, entry.constant) }
+    val level = remember(entry) { appString(R.string.text_constant_1_f).format(Locale.ROOT, entry.constant) }
     MochiSurface(Modifier.fillMaxWidth().mochiNavSource(from, 16.dp, surface),
         shape = MochiRoundedRectangle(16.dp), color = surface, onClick = open) {
         Row(Modifier.fillMaxWidth().heightIn(min = 84.dp).padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -113,7 +113,7 @@ private fun RecommendationCard(
                     style = type.body.copy(fontWeight = FontWeight.Bold, lineHeight = 21.sp))
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(entry.current?.display() ?: "未游玩", Modifier.weight(1f, fill = false),
+                    Text(entry.current?.display() ?: appString(R.string.text_not_played), Modifier.weight(1f, fill = false),
                         style = type.subhead, color = colors.onSurfaceVariant, maxLines = 1, minFontScale = .7f)
                     entry.current?.rank?.name?.let { ScoreBadge(it, rankTint(it)) }
                 }
@@ -127,7 +127,7 @@ private fun RecommendationCard(
                         ScoreBadge(if (dx) "DX" else "STD", tint)
                     }
                     val rank = entry.target.name
-                    ScoreBadge(if (mai) "目标：$rank" else "目标 $rank", rankTint(rank))
+                    ScoreBadge(if (mai) appString(R.string.text_target, rank) else appString(R.string.text_target_detail, rank), rankTint(rank))
                 }
             }
             Spacer(Modifier.width(8.dp))

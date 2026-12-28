@@ -41,17 +41,17 @@ internal class ImportSession(val api: ScoreImport) {
     }
 
     fun disconnect(profile: Profile, report: ShowNotice) = perform(profile, report) {
-        phase = "正在解除授权"
+        phase = appString(R.string.text_revoking_access)
         withContext(Dispatchers.IO) { api.disconnect() }
     }
 
     fun start(profile: Profile, catalog: InstalledCatalog, save: suspend ((Library) -> Library) -> Unit,
               code: String? = null, report: ShowNotice) = perform(profile, report) {
         if (!connected) {
-            phase = "正在请求授权"
+            phase = appString(R.string.text_requesting_access)
             if (api.source == ScoreSource.FISH) {
                 api.authorizeFish { url, userCode ->
-                    phase = "等待水鱼授权"
+                    phase = appString(R.string.text_waiting_for_diving_fish)
                     deviceCode = userCode
                     deviceUrl = url
                     browserUrl = url
@@ -67,13 +67,13 @@ internal class ImportSession(val api: ScoreImport) {
             }
             connected = true
         }
-        phase = "正在获取成绩"
+        phase = appString(R.string.text_fetching_scores)
         val batch = withContext(Dispatchers.Default) {
             api.fetch(profile, catalog, profile.versionLabel(catalog.versions))
         }
         ensureActive()
         saving = true
-        phase = "正在保存成绩"
+        phase = appString(R.string.text_saving_scores_detail)
         lateinit var result: ImportSummary
         save { current ->
             val (next, summary) = batch.merge(current)
@@ -81,10 +81,10 @@ internal class ImportSession(val api: ScoreImport) {
             next
         }
         val title = when {
-            result.updated > 0 -> "导入完成"
-            result.fetched == 0 -> "未获取到成绩"
-            result.skipped == result.fetched -> "未匹配到谱面"
-            else -> "没有新成绩"
+            result.updated > 0 -> appString(R.string.text_import_complete)
+            result.fetched == 0 -> appString(R.string.text_no_scores_received)
+            result.skipped == result.fetched -> appString(R.string.text_no_matching_charts)
+            else -> appString(R.string.text_no_new_scores)
         }
         report(ImportNotice(title, "${profile.name} · ${games[profile.game.ordinal]} · ${profile.server.displayName}", result))
     }
@@ -107,16 +107,16 @@ internal class ImportSession(val api: ScoreImport) {
                     else -> null
                 }
                 val message = when (error) {
-                    "invalid_grant", "unauthorized", "missing_pkce", "expired_token" -> "授权已失效，请重新授权。"
-                    "invalid_client", "unauthorized_client", "invalid_scope", "forbidden" -> "请检查应用的客户端 ID 和成绩读取权限。"
-                    "access_denied" -> "授权已被拒绝。"
-                    "invalid_code" -> "请检查粘贴的授权码。"
-                    "player_missing" -> "该账户没有对应游戏的玩家数据。"
-                    "rate_limited" -> "请求过于频繁，请稍后重试。"
-                    "invalid_response" -> "查分器返回的数据格式异常。"
-                    else -> if (saving) "无法保存成绩，请检查目标档案和存储空间。" else "无法完成请求，请检查网络后重试。"
+                    "invalid_grant", "unauthorized", "missing_pkce", "expired_token" -> appString(R.string.text_authorization_expired_authorize_again)
+                    "invalid_client", "unauthorized_client", "invalid_scope", "forbidden" -> appString(R.string.text_check_the_client_id_and_score_read)
+                    "access_denied" -> appString(R.string.text_access_denied)
+                    "invalid_code" -> appString(R.string.text_check_the_authorization_code_you_pasted)
+                    "player_missing" -> appString(R.string.text_this_account_has_no_player_data_for)
+                    "rate_limited" -> appString(R.string.text_too_many_requests_try_again_later)
+                    "invalid_response" -> appString(R.string.text_unexpected_response_from_score_service)
+                    else -> if (saving) appString(R.string.text_cannot_save_scores_check_the_target_profile) else appString(R.string.text_request_failed_check_your_connection_and_retry)
                 }
-                report(ImportNotice("操作失败", message))
+                report(ImportNotice(appString(R.string.text_action_failed), message))
             } finally {
                 connected = api.connected()
                 deviceUrl = null
@@ -136,7 +136,7 @@ internal fun ScoreImportPage(
     back: () -> Unit, profiles: () -> Unit, staticData: () -> Unit,
 ) {
     val fish = session.api.source == ScoreSource.FISH
-    val name = if (fish) "水鱼查分器" else "落雪咖啡屋"
+    val name = if (fish) appString(R.string.text_diving_fish) else appString(R.string.text_lxns)
     val target = session.target
     val catalog = LocalCatalogs.current[player?.game]
     val focus = LocalFocusManager.current
@@ -151,15 +151,15 @@ internal fun ScoreImportPage(
     }
     MochiLargeTitleScaffold(title = name, navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
         MochiListSection {
-            MochiListRow(title = if (session.connected) "已授权" else "尚未授权",
-                subtitle = if (target != null && target.id != player?.id) "本次任务仍归属 ${target.name} · ${games[target.game.ordinal]} · ${target.server.displayName}。"
-                    else "授权可在本机所有档案间复用，成绩仅导入下方档案。",
+            MochiListRow(title = if (session.connected) appString(R.string.text_authorized) else appString(R.string.text_not_authorized),
+                subtitle = if (target != null && target.id != player?.id) appString(R.string.text_this_task_is_still_assigned_to, target.name, games[target.game.ordinal], target.server.displayName)
+                    else appString(R.string.text_all_local_profiles_can_reuse_this_authorization),
                 leading = { Symbol(if (fish) "fish" else "snowflake", size = 28) })
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         if (player == null) {
             MochiListSection {
-                MochiListRow("请选择或创建玩家档案", onClick = profiles, chevron = true)
+                MochiListRow(appString(R.string.text_select_or_create_a_profile), onClick = profiles, chevron = true)
             }
         } else {
             HomeProfileCard(
@@ -171,31 +171,31 @@ internal fun ScoreImportPage(
         if (session.busy) {
             MochiListSection {
                 MochiListRow(session.phase, leading = { MochiActivityIndicator(size = 22.dp) },
-                    subtitle = session.deviceCode.takeIf { it.isNotEmpty() }?.let { "设备验证码  $it" })
+                    subtitle = session.deviceCode.takeIf { it.isNotEmpty() }?.let { appString(R.string.text_device_code, it) })
             }
             session.deviceUrl?.let { url ->
-                ImportButton("返回授权页面", "globe", primary = false) { session.browserUrl = url }
+                ImportButton(appString(R.string.text_back_to_authorization), "globe", primary = false) { session.browserUrl = url }
             }
             if (!session.saving) MochiButton(onClick = session::cancel, modifier = Modifier.fillMaxWidth(),
-                style = MochiButtonStyle.Tonal) { Text("取消") }
+                style = MochiButtonStyle.Tonal) { Text(appString(R.string.text_cancel)) }
         } else {
             if (player == null) return@MochiLargeTitleScaffold
             if (catalog == null || catalog.songs[player.server].isNullOrEmpty()) {
                 MochiListSection {
-                    MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true)
+                    MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true)
                 }
                 return@MochiLargeTitleScaffold
             }
             val linked = session.connected
             if (!linked && !fish) {
-                MochiListSection(header = "授权码", footer = "在内置浏览器完成授权，复制授权码后返回此处粘贴。") {
+                MochiListSection(header = appString(R.string.text_authorization_code), footer = appString(R.string.text_authorize_in_the_in_app_browser_copy)) {
                     Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                        MochiTextField(code, { code = it.take(4096) }, Modifier.fillMaxWidth(), placeholder = "粘贴落雪授权码")
+                        MochiTextField(code, { code = it.take(4096) }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_paste_lxns_code))
                     }
                 }
             }
             if (!linked && !fish) {
-                ImportButton("打开授权页面", "globe", primary = false) {
+                ImportButton(appString(R.string.text_open_authorization_page), "globe", primary = false) {
                     focus.clearFocus()
                     code = ""
                     val pending = session.api.pendingUrl()
@@ -203,22 +203,22 @@ internal fun ScoreImportPage(
                     else session.start(player, catalog, save, report = report)
                 }
             }
-            ImportButton(if (linked) "快速导入" else "授权并导入", if (linked) "refresh-cw" else "download",
+            ImportButton(if (linked) appString(R.string.text_quick_import) else appString(R.string.text_authorize_and_import), if (linked) "refresh-cw" else "download",
                 enabled = linked || fish || code.isNotBlank()) {
                 focus.clearFocus()
                 session.start(player, catalog, save, code.takeIf { !linked && !fish }, report)
             }
             if (linked) {
-                ImportButton("解除授权", "unlink", primary = false) { confirm = true }
+                ImportButton(appString(R.string.text_revoke_access), "unlink", primary = false) { confirm = true }
             }
         }
     }
     MochiBrowserSheet(browser, onDismiss = { session.browserUrl = null })
-    MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = "解除${name}授权？",
-        message = "本机所有档案都需要重新授权。已经导入的成绩会保留。",
+    MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = appString(R.string.text_revoke_access_detail, name),
+        message = appString(R.string.text_all_profiles_on_this_device_will_need),
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-            MochiDialogAction("解除授权", MochiDialogActionRole.Destructive) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+            MochiDialogAction(appString(R.string.text_revoke_access), MochiDialogActionRole.Destructive) {
                 confirm = false
                 if (player != null) session.disconnect(player, report)
             },
@@ -247,23 +247,23 @@ internal fun ImportResultCard(notice: ImportNotice) {
             if (summary != null) {
                 Row(Modifier.fillMaxWidth()) {
                     val counts = buildList {
-                        add((if (notice.showMatched) "读取" else "获取") to summary.fetched)
-                        if (notice.showMatched) add("匹配" to summary.fetched - summary.skipped)
-                        add("更新" to summary.updated)
-                        if (notice.showDuplicates) add("重复" to summary.fetched - summary.skipped - summary.updated)
-                        add((if (notice.showDuplicates) "未匹配" else "跳过") to summary.skipped)
+                        add((if (notice.showMatched) appString(R.string.text_read) else appString(R.string.text_fetched)) to summary.fetched)
+                        if (notice.showMatched) add(appString(R.string.text_matched) to summary.fetched - summary.skipped)
+                        add(appString(R.string.text_updated_detail) to summary.updated)
+                        if (notice.showDuplicates) add(appString(R.string.text_duplicates) to summary.fetched - summary.skipped - summary.updated)
+                        add((if (notice.showDuplicates) appString(R.string.text_unmatched) else appString(R.string.text_skipped)) to summary.skipped)
                     }
                     for ((label, count) in counts) {
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(count.toString(), style = type.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (label == "更新" && count > 0) colors.primary else colors.onSurface)
+                                color = if (label == appString(R.string.text_updated_detail) && count > 0) colors.primary else colors.onSurface)
                             Text(label, style = type.footnote, color = colors.onSurfaceVariant)
                         }
                     }
                 }
                 if (summary.skipped > 0) {
-                    Text("部分成绩无效或未匹配到谱面，请检查曲库是否为最新版本。",
+                    Text(appString(R.string.text_some_scores_are_invalid_or_have_no),
                         style = type.footnote, color = colors.onSurfaceVariant)
                 }
             }

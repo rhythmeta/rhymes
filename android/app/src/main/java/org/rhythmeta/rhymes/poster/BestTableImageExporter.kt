@@ -89,8 +89,8 @@ internal object BestTableImageExporter {
         assets: AssetManager,
     ) : PosterPainter(assets, darkTheme) {
         private val entries = newEntries + bestEntries
-        private val newSection = PosterSection("新曲", "N$newCount", "NEW RATING", newEntries, newCount, NEW_ACCENT)
-        private val oldSection = PosterSection("旧曲", "B$bestCount", "OLD RATING", bestEntries, bestCount, OLD_ACCENT)
+        private val newSection = PosterSection(appString(R.string.best50_export_new_title), "N$newCount", "NEW RATING", newEntries, newCount, NEW_ACCENT)
+        private val oldSection = PosterSection(appString(R.string.best50_export_old_title), "B$bestCount", "OLD RATING", bestEntries, bestCount, OLD_ACCENT)
         private val sections = listOf(newSection, oldSection).filter { it.entries.isNotEmpty() }
         private val hasFilter = filterDifficulties.isNotEmpty()
         // Even without a filter the header ends at the filter hairline, keeping the same 12 px
@@ -158,7 +158,7 @@ internal object BestTableImageExporter {
 
             drawText(
                 canvas,
-                "玩家 Rating",
+                appString(R.string.text_player_rating),
                 LOGICAL_WIDTH - 49f,
                 58f,
                 12f,
@@ -171,8 +171,8 @@ internal object BestTableImageExporter {
             strokeLine(canvas, PADDING, 165f, RIGHT_EDGE, 165f, withAlpha(palette.accent, 0.17f))
 
             drawSummaryPills(canvas)
-            drawDistribution(canvas, ChuniPosterStats.rankBuckets(entries), "RANK 分布", 558f)
-            drawDistribution(canvas, ChuniPosterStats.constantBuckets(entries), "定数 分布", 1001f)
+            drawDistribution(canvas, ChuniPosterStats.rankBuckets(entries), appString(R.string.best50_export_rank_distribution), 558f)
+            drawDistribution(canvas, ChuniPosterStats.constantBuckets(entries), appString(R.string.text_constant_distribution), 1001f)
         }
 
         private fun drawAvatar(canvas: Canvas) {
@@ -344,13 +344,13 @@ internal object BestTableImageExporter {
 
         private fun drawFilterSummary(canvas: Canvas) {
             strokeLine(canvas, PADDING, FILTER_TOP, RIGHT_EDGE, FILTER_TOP, withAlpha(palette.accent, 0.17f))
-            drawText(canvas, "筛选成绩", 58f, 251f, 12f, palette.primary, weight = 650)
+            drawText(canvas, appString(R.string.best50_export_filter_title), 58f, 251f, 12f, palette.primary, weight = 650)
 
             // Row 2: the user's selected difficulty filters, low → high, each in its own colour
             // and with the slashes in the primary text colour (ULTIMA is striped, like the app).
             val rowTwo = 276f
             var cursor = 58f
-            cursor += drawText(canvas, "难度", cursor, rowTwo, 9.5f, palette.secondary, weight = 500) + 8f
+            cursor += drawText(canvas, appString(R.string.best50_export_filter_difficulty), cursor, rowTwo, 9.5f, palette.secondary, weight = 500) + 8f
             filterDifficulties
                 .sortedBy { difficultyOrder(it.lowercase(Locale.ROOT)) }
                 .forEachIndexed { index, difficulty ->
@@ -491,7 +491,7 @@ internal object BestTableImageExporter {
             }
             entry.play.sync?.let { chain ->
                 // The chain mark is the least important badge, so it stays an outlined pill.
-                drawOutlineBadge(canvas, chain, cursor, baseline, (chainTone(chain) ?: return@let).first)
+                drawOutlineBadge(canvas, gameLabel(chain), cursor, baseline, (chainTone(chain) ?: return@let).first)
             }
         }
 
@@ -512,10 +512,10 @@ internal object BestTableImageExporter {
         // --- Empty state and footer -----------------------------------------------------------
 
         private fun drawEmptyState(canvas: Canvas) {
-            drawText(canvas, "暂无可用的成绩", LOGICAL_WIDTH / 2f, sectionsTop + 90f, 25f, palette.secondary, weight = 600, align = Paint.Align.CENTER)
+            drawText(canvas, appString(R.string.text_no_scores_available), LOGICAL_WIDTH / 2f, sectionsTop + 90f, 25f, palette.secondary, weight = 600, align = Paint.Align.CENTER)
             drawText(
                 canvas,
-                "导入成绩或手动记录后再导出 Best 50",
+                appString(R.string.text_import_or_enter_scores_before_exporting_best),
                 LOGICAL_WIDTH / 2f,
                 sectionsTop + 128f,
                 14f,

@@ -48,16 +48,16 @@ internal fun OtogamePage(
                     return@launch
                 }
                 val data = catalog ?: return@launch
-                progress = "正在获取游玩记录…"
+                progress = appString(R.string.text_fetching_play_history)
                 val batch = withContext(Dispatchers.Default) {
                     client.fetch(player, data, player.versionLabel(data.versions),
                         normalize = { Normalizer.normalize(it, Normalizer.Form.NFKC) }) { page, total ->
-                        progress = "已获取 $page / $total 页"
+                        progress = appString(R.string.text_fetched_pages, page, total)
                     }
                 }
                 ensureActive()
                 saving = true
-                progress = "正在保存成绩…"
+                progress = appString(R.string.text_saving_scores)
                 lateinit var summary: ImportSummary
                 var ratingUpdates = 0
                 withContext(NonCancellable) {
@@ -69,26 +69,26 @@ internal fun OtogamePage(
                     }
                 }
                 val title = when {
-                    summary.updated > 0 -> "游玩记录已导入"
-                    ratingUpdates > 0 -> "最佳成绩已更新"
-                    summary.skipped > 0 && summary.skipped == summary.fetched -> "未匹配到谱面"
-                    else -> "没有新的游玩记录"
+                    summary.updated > 0 -> appString(R.string.text_play_history_imported)
+                    ratingUpdates > 0 -> appString(R.string.text_best_scores_updated)
+                    summary.skipped > 0 && summary.skipped == summary.fetched -> appString(R.string.text_no_matching_charts)
+                    else -> appString(R.string.text_no_new_plays_found)
                 }
-                val extra = if (ratingUpdates > 0) "\nDX Pass 另更新了 $ratingUpdates 张谱面的最佳成绩。" else ""
-                notice = ImportNotice(title, "${player.name} · ${games[player.game.ordinal]} · 日服$extra",
+                val extra = if (ratingUpdates > 0) appString(R.string.text_ndx_pass_also_updated_best_scores_for, ratingUpdates) else ""
+                notice = ImportNotice(title, appString(R.string.text_profile_japan_summary, player.name, games[player.game.ordinal], extra),
                     summary, showDuplicates = true)
             } catch (_: TimeoutCancellationException) {
-                notice = ImportNotice("未检测到登录状态", "请在登录页确认已进入游戏曲库，关闭后重新检测。")
+                notice = ImportNotice(appString(R.string.text_no_sign_in_detected), appString(R.string.text_open_the_game_library_on_the_sign))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: OtogameExpired) {
                 client.disconnect()
-                notice = ImportNotice("登录已失效", "请重新登录 Otogame。")
+                notice = ImportNotice(appString(R.string.text_session_expired), appString(R.string.text_sign_in_to_otogame_again))
             } catch (_: Exception) {
                 notice = when {
-                    saving -> ImportNotice("保存失败", "请检查目标档案和剩余存储空间。")
-                    login -> ImportNotice("登录检测失败", "请检查网络和对应游戏的登录状态后重试。")
-                    else -> ImportNotice("同步失败", "无法获取 Otogame 游玩记录，请检查网络或重新登录。")
+                    saving -> ImportNotice(appString(R.string.text_could_not_save), appString(R.string.text_check_the_target_profile_and_available_storage_detail))
+                    login -> ImportNotice(appString(R.string.text_could_not_check_sign_in_status), appString(R.string.text_check_your_connection_and_game_sign_in))
+                    else -> ImportNotice(appString(R.string.text_sync_failed), appString(R.string.text_cannot_fetch_otogame_play_history_check_your))
                 }
             } finally {
                 checking?.cancel()
@@ -103,23 +103,23 @@ internal fun OtogamePage(
         task.start()
     }
 
-    MochiLargeTitleScaffold(title = "从 Otogame 导入", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLargeTitleScaffold(title = appString(R.string.text_import_from_otogame), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
             MochiListRow("Otogame", leading = { Symbol("history") },
-                subtitle = if (player.game == Game.MAIMAI) "同步最近四页日服游玩记录。有 DX Pass Rating 数据时，也会更新最佳成绩。"
-                    else "同步最近四页日服游玩记录，自动跳过重复记录。")
+                subtitle = if (player.game == Game.MAIMAI) appString(R.string.text_sync_the_last_four_pages_of_japanese)
+                    else appString(R.string.text_sync_the_last_four_pages_of_japanese_detail))
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         HomeProfileCard(player, best, profiles, activate, {})
         notice?.let { ImportResultCard(it) }
-        MochiListSection(header = "步骤 1 · 登录",
-            footer = if (!connected) "登录后进入游戏曲库，关闭浏览器即可检测登录状态。"
-                else "日服档案共用本次登录。断开连接会清除应用内的授权，浏览器仍可能保持登录。") {
+        MochiListSection(header = appString(R.string.text_step_1_sign_in),
+            footer = if (!connected) appString(R.string.text_after_signing_in_open_the_song_library)
+                else appString(R.string.text_japanese_profiles_share_this_session_disconnecting_clears)) {
             MochiListRow(when {
-                verifying -> "正在检测登录状态…"
-                connected -> "已登录 Otogame"
-                else -> "打开 Otogame 登录页面"
+                verifying -> appString(R.string.text_checking_sign_in_status)
+                connected -> appString(R.string.text_signed_in_to_otogame)
+                else -> appString(R.string.text_open_otogame_sign_in_page)
             }, leading = {
                 if (verifying) MochiActivityIndicator(size = 20.dp)
                 else MorphSymbol(if (connected) "check" else "globe")
@@ -128,29 +128,29 @@ internal fun OtogamePage(
                     browser.open(player.game.otogameUrl)
                 }))
             if (connected) {
-                MochiListRow("断开连接", leading = { Symbol("unlink") }, enabled = !busy, onClick = {
+                MochiListRow(appString(R.string.text_disconnect), leading = { Symbol("unlink") }, enabled = !busy, onClick = {
                     client.disconnect()
                     connected = false
                     notice = null
                 })
             } else if (verifying) {
-                MochiListRow("取消检测", leading = { Symbol("x") }, onClick = { job?.cancel() })
+                MochiListRow(appString(R.string.text_stop_checking), leading = { Symbol("x") }, onClick = { job?.cancel() })
             } else if (!busy) {
-                MochiListRow("重新检测登录状态", leading = { Symbol("refresh-cw") }, onClick = { runTask(true) })
+                MochiListRow(appString(R.string.text_check_sign_in_again), leading = { Symbol("refresh-cw") }, onClick = { runTask(true) })
             }
         }
         if (busy && !verifying) {
             MochiListSection {
                 MochiListRow(progress, leading = { MochiActivityIndicator(size = 22.dp) },
-                    subtitle = taskProfile?.let { "${it.name} · ${games[it.game.ordinal]} · 日服" })
+                    subtitle = taskProfile?.let { appString(R.string.text_profile_japan, it.name, games[it.game.ordinal]) })
             }
-            if (!saving) ImportButton("取消", "x", primary = false) { job?.cancel() }
+            if (!saving) ImportButton(appString(R.string.text_cancel), "x", primary = false) { job?.cancel() }
         } else if (connected) {
-            MochiListSectionHeader("步骤 2 · 导入")
+            MochiListSectionHeader(appString(R.string.text_step_2_import))
             if (catalog?.songs?.get(Server.JP).isNullOrEmpty()) {
-                MochiListSection { MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true) }
+                MochiListSection { MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true) }
             } else {
-                ImportButton("同步游玩记录", "refresh-cw") { runTask(false) }
+                ImportButton(appString(R.string.text_sync_play_history), "refresh-cw") { runTask(false) }
             }
         }
     }

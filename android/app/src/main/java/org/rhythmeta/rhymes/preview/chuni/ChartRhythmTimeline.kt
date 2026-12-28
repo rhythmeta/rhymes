@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.preview.chuni
 
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.appString
 import org.rhythmeta.rhymes.preview.chuni.*
 
 import androidx.compose.foundation.Canvas
@@ -54,7 +56,7 @@ internal fun ChartRhythmTimeline(
     val muted = MochiTheme.colorScheme.onSurfaceVariant
     val active = MochiTheme.colorScheme.onSurface
     val measureTick = MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val description = "节奏解析"
+    val description = appString(R.string.text_rhythm_analysis)
     val numberSize = with(density) { 8.sp.toPx() }
     val bpmCaptionSize = with(density) { 8.sp.toPx() }
     val bpmValueSize = with(density) { 13.sp.toPx() }

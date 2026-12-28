@@ -103,7 +103,7 @@ internal class PartnerAnimation(path: String) {
             }
         }
         Box(Modifier.fillMaxWidth()) {
-            Canvas(Modifier.fillMaxWidth().height(312.dp).clickable(onClickLabel = "随机动作和语音") {
+            Canvas(Modifier.fillMaxWidth().height(312.dp).clickable(onClickLabel = appString(R.string.text_random_motion_and_voice)) {
                 selected = (1..3).filterNot { it == selected }.random()
                 replay++
                 onTap()
@@ -124,6 +124,6 @@ internal class PartnerAnimation(path: String) {
             overlay()
         }
         MochiSegmentedControl(selected, { selected = it; replay++ },
-            persistentListOf("待机", "欢迎", "开心", "难过"), Modifier.fillMaxWidth())
+            persistentListOf(appString(R.string.text_idle), appString(R.string.text_welcome), appString(R.string.text_happy), appString(R.string.text_sad)), Modifier.fillMaxWidth())
     }
 }

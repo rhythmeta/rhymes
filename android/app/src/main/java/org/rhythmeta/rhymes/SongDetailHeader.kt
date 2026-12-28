@@ -105,7 +105,7 @@ internal fun SongHeader(
     val styles = MochiTheme.textStyles
     fun copy(value: String) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(value, value))
-        showMessage("已复制")
+        showMessage(appString(R.string.text_copied))
     }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val jacketKey = "jacket:${row.source}"
@@ -130,7 +130,7 @@ internal fun SongHeader(
         }
         Spacer(Modifier.height(14.dp))
         val title = row.displayTitle
-        val artist = song?.artist?.ifBlank { "未知艺术家" } ?: row.subtitle
+        val artist = song?.artist?.ifBlank { appString(R.string.text_unknown_artist) } ?: row.subtitle
         MochiMarqueeText(title, Modifier.fillMaxWidth().clickable { copy(title) },
             color = MochiTheme.colorScheme.onSurface,
             style = styles.headlineMedium.copy(fontWeight = FontWeight.Bold))
@@ -192,7 +192,7 @@ internal fun SongRegions(song: CatalogSong, game: Game, colors: DetailColors) {
     val catalog = LocalCatalogs.current[game]
     val theme = MochiTheme.colorScheme
     val regions = remember(catalog, song) {
-        listOf(Triple(Server.JP, "🇯🇵", "日本"), Triple(Server.INTL, "🌏", "国际"), Triple(Server.CN, "🇨🇳", "中国"))
+        listOf(Triple(Server.JP, "🇯🇵", appString(R.string.text_region_japan)), Triple(Server.INTL, "🌏", appString(R.string.text_region_intl)), Triple(Server.CN, "🇨🇳", appString(R.string.text_region_china)))
             .map { (server, flag, name) ->
                 Triple(flag, name, catalog?.songs?.get(server)?.firstOrNull { it.id == song.id }?.playable == true)
             }
@@ -210,7 +210,7 @@ internal fun SongRegions(song: CatalogSong, game: Game, colors: DetailColors) {
                 } else if (theme.isDark) Color(0xFF8FBC98) else Color(0xFF5F916B)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Symbol(if (song.locked) "lock" else "lock-open", tint, 16)
-                    Text(if (song.locked) "需要解锁" else "无需解锁", color = tint, style = MochiTheme.textStyles.footnote)
+                    Text(if (song.locked) appString(R.string.text_lock_required) else appString(R.string.text_no_lock), color = tint, style = MochiTheme.textStyles.footnote)
                 }
             }
         }
@@ -270,7 +270,7 @@ internal fun SongSearch(title: String, game: Game, colors: DetailColors, showMes
                 } else if (dark) Color(0xFF8BDCF7) else Color(0xFF007EAA)
                 MochiButton(
                     onClick = {
-                        if (!context.openSongSearch(youtube, query)) showMessage("无法打开搜索")
+                        if (!context.openSongSearch(youtube, query)) showMessage(appString(R.string.text_could_not_open_search))
                     },
                     modifier = Modifier.weight(1f),
                     style = MochiButtonStyle.Tonal,

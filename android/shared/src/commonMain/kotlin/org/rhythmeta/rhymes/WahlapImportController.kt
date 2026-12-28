@@ -102,13 +102,13 @@ class WahlapImportController(
 }
 
 internal fun wahlapErrorMessage(code: String?): String = when (code) {
-    "unauthorized" -> "NET 登录已失效，请重新授权。"
-    "invalid_auth_url" -> "授权链接不正确，请重新获取授权链接。"
-    "invalid_response" -> "NET 返回的数据格式不正确，请稍后重试。"
-    "catalog_empty" -> "请先下载静态歌曲数据。"
-    "profile_changed" -> "当前档案已更改，请重新导入。"
-    "profile_ineligible" -> "需要启用一个 CHUNITHM 国服档案。"
-    "save_failed" -> "无法保存成绩，请检查目标档案和设备剩余存储空间后重试。"
-    "http_error" -> "连接 NET 服务器失败，请检查网络后重试。"
-    else -> "NET 导入失败，请检查网络后重试。"
+    "unauthorized" -> SharedMessage.NetSessionExpiredAuthorizeAgain()
+    "invalid_auth_url" -> SharedMessage.InvalidAuthorizationLinkGetANewOne()
+    "invalid_response" -> SharedMessage.UnexpectedNetResponseFormatTryLater()
+    "catalog_empty" -> SharedMessage.DownloadSongDataFirstDetail()
+    "profile_changed" -> SharedMessage.ProfileChangedImportAgain()
+    "profile_ineligible" -> SharedMessage.SelectAChunithmChinaProfile()
+    "save_failed" -> SharedMessage.CannotSaveScoresCheckTheTargetProfileDetail()
+    "http_error" -> SharedMessage.CannotConnectToNetCheckYourConnection()
+    else -> SharedMessage.NetImportFailedCheckYourConnectionAnd()
 }

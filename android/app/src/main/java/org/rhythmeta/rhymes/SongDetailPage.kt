@@ -182,7 +182,7 @@ private fun SongDetailContent(
             if (song != null) MochiBarGroup {
                 visible.firstOrNull()?.let { chart ->
                     MochiBarGroupItem(onClick = { preview(song, chart) }) {
-                        Symbol("play", detail.accent, label = "谱面预览")
+                        Symbol("play", detail.accent, label = appString(R.string.text_chart_preview))
                     }
                 }
                 val liked = song.id in favorites
@@ -198,7 +198,7 @@ private fun SongDetailContent(
                     val style = if (liked) MochiIconStyle.Filled else MochiIconStyle.Outline
                     rememberMochiIonicon("heart", style)?.let { icon ->
                         MorphSymbol(icon, if (liked) Color(0xFFE23D67) else detail.accent, 22,
-                            if (liked) "取消喜爱" else "设为喜爱")
+                            if (liked) appString(R.string.text_remove_from_favorites) else appString(R.string.text_add_to_favorites))
                     }
                 }
             }
@@ -223,8 +223,8 @@ private fun SongDetailContent(
             ChartTypes(types, type) { selected = it }
         }
         if (visible.isEmpty()) item {
-            MochiEmptyState("暂无谱面", Modifier.padding(top = 48.dp),
-                message = "曲库中还没有这首歌的谱面信息。", icon = { Symbol("music", size = 44) })
+            MochiEmptyState(appString(R.string.text_no_charts), Modifier.padding(top = 48.dp),
+                message = appString(R.string.text_no_chart_data_for_this_song_yet), icon = { Symbol("music", size = 44) })
         }
         visible.forEachIndexed { index, chart ->
             item(key = "${chart.type}:${chart.difficulty}:$index") {
@@ -246,7 +246,7 @@ private fun SongDetailContent(
                         key = key ?: "${row.source}:${chart.type}:${chart.difficulty}",
                         title = row.title,
                         displayTitle = row.displayTitle,
-                        artist = song?.artist?.takeIf { it.isNotBlank() } ?: "未知艺术家",
+                        artist = song?.artist?.takeIf { it.isNotBlank() } ?: appString(R.string.text_unknown_artist),
                         difficulty = level,
                         difficultyLabel = difficultyNames[level]
                             ?: chart.difficulty.uppercase().takeIf { it.isNotBlank() }
@@ -266,11 +266,11 @@ private fun SongDetailContent(
         }
     }
     pending?.let { chosen ->
-        MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = "删除游玩记录？",
+        MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = appString(R.string.text_delete_play_record),
             message = "${chosen.title} · ${chosen.result.display()}",
             actions = persistentListOf(
-                MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-                MochiDialogAction("删除") {
+                MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+                MochiDialogAction(appString(R.string.text_delete)) {
                     confirm = false
                     scope.launch {
                         try {
@@ -285,8 +285,8 @@ private fun SongDetailContent(
                     }
                 }))
     }
-    MochiDialog(visible = failed, onDismissRequest = { failed = false }, title = "保存失败", message = "请重试。",
-        actions = persistentListOf(MochiDialogAction("好") { failed = false }))
+    MochiDialog(visible = failed, onDismissRequest = { failed = false }, title = appString(R.string.text_could_not_save), message = appString(R.string.text_try_again),
+        actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { failed = false }))
     MochiSheet(state = folderSheet, onDismiss = { folderChart = null }) {
         folderChart?.let { chart ->
             if (song != null) ChartFolders(profile, song.id, chart, library, { folderSheet.hide() }, save)
@@ -404,9 +404,9 @@ private fun ChartDetails(
         }
         MochiBlurVisibility(visible = expanded) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!chart.playable) Text("当前服务器不可玩", color = colors.accent, style = styles.footnote)
+                if (!chart.playable) Text(appString(R.string.text_unplayable_on_this_server), color = colors.accent, style = styles.footnote)
                 if (game == Game.MAIMAI) chart.version?.takeIf { it.isNotBlank() && it != mainVersion }?.let {
-                    Text("追加版本  ${versions.badge(game, it)}", style = styles.subhead, color = colors.accent)
+                    Text(appString(R.string.text_added_in, versions.badge(game, it)), style = styles.subhead, color = colors.accent)
                 }
                 BestChartScore(best, chart, constant, game, colors)
                 chart.fit?.let { ChartFitStats(it) }
@@ -418,8 +418,8 @@ private fun ChartDetails(
                 ScoreHistory(scores, game, colors, maxDx, delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (constant != null || level in listOf("WE", "宴"))
-                        ChartAction("记录成绩", "square-pen") { record(constant ?: 0.0, best) }
-                    if (collect != null) ChartAction(if (collected) "已加入收藏夹" else "加入收藏夹",
+                        ChartAction(appString(R.string.text_record_score), "square-pen") { record(constant ?: 0.0, best) }
+                    if (collect != null) ChartAction(if (collected) appString(R.string.text_in_collection) else appString(R.string.text_add_to_collection),
                         if (collected) "folder-heart" else "folder-plus", collect)
                 }
             }
@@ -437,8 +437,8 @@ private fun RowScope.ChartAction(label: String, icon: String, action: () -> Unit
 
 @Composable
 internal fun Chevron(expanded: Boolean, color: Color) {
-    val rotation by animateFloatAsState(if (expanded) 90f else 0f, MochiMotionTokens.Settle, label = "谱面展开")
-    Box(Modifier.rotate(rotation)) { Symbol("chevron-right", color, 18, if (expanded) "收起" else "展开") }
+    val rotation by animateFloatAsState(if (expanded) 90f else 0f, MochiMotionTokens.Settle, label = appString(R.string.text_expand_chart))
+    Box(Modifier.rotate(rotation)) { Symbol("chevron-right", color, 18, if (expanded) appString(R.string.text_collapse) else appString(R.string.text_expand)) }
 }
 
 @Composable
@@ -477,23 +477,23 @@ private fun ChartFolders(profile: Profile, song: String, chart: CatalogChart, li
     MochiLazySheetScaffold(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
         header = {
-            MochiSheetHeader("加入收藏夹", navigationIcon = {
-                MochiBarIconButton(close, enabled = !busy) { Symbol("x", MochiTheme.colorScheme.onSurface, label = "关闭") }
+            MochiSheetHeader(appString(R.string.text_add_to_collection), navigationIcon = {
+                MochiBarIconButton(close, enabled = !busy) { Symbol("x", MochiTheme.colorScheme.onSurface, label = appString(R.string.text_close)) }
             }, actions = {
-                MochiBarIconButton(close, enabled = !busy) { Symbol("check", label = "完成") }
+                MochiBarIconButton(close, enabled = !busy) { Symbol("check", label = appString(R.string.text_done)) }
             })
         },
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (error) item { Text("保存失败，请重试。", color = MochiTheme.colorScheme.error) }
+        if (error) item { Text(appString(R.string.text_could_not_save_try_again_detail), color = MochiTheme.colorScheme.error) }
         item {
             MochiListSection {
-                MochiListRow("新建收藏夹", leading = { Symbol("folder-plus") },
+                MochiListRow(appString(R.string.text_new_collection), leading = { Symbol("folder-plus") },
                     enabled = !busy, onClick = { creating = true })
             }
         }
         if (folders.isEmpty()) item {
-            MochiEmptyState("还没有收藏夹", message = "新建收藏夹即可收下这张谱面。", icon = { Symbol("folder-heart", size = 38) })
+            MochiEmptyState(appString(R.string.text_no_collections_yet), message = appString(R.string.text_create_a_collection_to_save_this_chart), icon = { Symbol("folder-heart", size = 38) })
         }
         if (ordered.isNotEmpty()) mochiListSection(key = "collections") {
             rows(ordered.size, key = { ordered[it].id }) { index ->
@@ -503,7 +503,7 @@ private fun ChartFolders(profile: Profile, song: String, chart: CatalogChart, li
             }
         }
     }
-    FolderNameDialog(creating, folders, busy, { creating = false }, confirmLabel = "新建并加入") {
+    FolderNameDialog(creating, folders, busy, { creating = false }, confirmLabel = appString(R.string.text_create_and_add)) {
         change(null, it)
     }
 }

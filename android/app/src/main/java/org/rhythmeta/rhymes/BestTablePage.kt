@@ -78,19 +78,19 @@ internal fun BestTablePage(
     val group = if (tab == 0) recent else old
     val label = if (tab == 0) newLabel else oldLabel
     MochiLazyLargeTitleScaffold(
-        title = "Best 表", listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
+        title = appString(R.string.text_best_scores), listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             MochiBarGroup {
                 MochiBarGroupItem({ sheet.show() }) {
-                    MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = "Best 表设置")
+                    MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = appString(R.string.text_best_settings))
                 }
                 BestExportMenu(profile, catalog, poster, settings) { toast.show(it) }
             }
         },
     ) {
         item("groups") {
-            val tabs = persistentListOf("新曲", "旧曲")
+            val tabs = persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title))
             MochiSegmentedControl(tab, { tab = it }, tabs, Modifier.fillMaxWidth())
         }
         if (best == null) {
@@ -99,7 +99,7 @@ internal fun BestTablePage(
                     val app = LocalContext.current.applicationContext as RhymesApplication
                     val status by app.updates.status(game).collectAsState()
                     if (!status.busy && status.installed == null) {
-                        Text("请先在静态数据中下载 maimai 曲库，下载完成后即可查看 Best 表。")
+                        Text(appString(R.string.text_download_the_maimai_library_in_game_data))
                         return@item
                     }
                 }
@@ -110,9 +110,9 @@ internal fun BestTablePage(
         item("summary") { BestSummary(game, best, recent, old, newLabel, oldLabel, settings) }
         if (group.isEmpty()) item {
             val empty = when {
-                !mai -> "暂无可计入 $label 的成绩"
-                custom -> "没有匹配的歌曲"
-                else -> "暂无数据"
+                !mai -> appString(R.string.text_no_eligible_scores_for, label)
+                custom -> appString(R.string.text_no_matching_songs)
+                else -> appString(R.string.best50_empty)
             }
             Text(empty, Modifier.fillMaxWidth().background(MochiDefaults.groupedContainer(),
                 MochiRoundedRectangle(16.dp)).padding(16.dp), color = MochiTheme.colorScheme.onSurfaceVariant)
@@ -154,15 +154,15 @@ private fun BestSummary(
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (mai) "DX Rating" else "玩家 Rating", style = type.subhead, color = colors.onSurfaceVariant)
+                Text(if (mai) "DX Rating" else appString(R.string.text_player_rating), style = type.subhead, color = colors.onSurfaceVariant)
                 Text(game.format(best.rating), style = type.titleLarge.copy(
                     brush = ratingBrush(game, best.rating), fontSize = 38.sp, lineHeight = 44.sp,
                     fontWeight = FontWeight.ExtraBold), maxLines = 1, minFontScale = 0.7f)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (mai) "旧曲：${oldSum.toInt()}" else "$oldLabel  ${value(oldSum, settings.old)}", color = oldColor, style = type.subhead)
-                Text(if (mai) "新曲：${newSum.toInt()}" else "$newLabel  ${value(newSum, settings.recent)}", color = newColor, style = type.subhead)
-                Text((if (mai) "平均单曲：%.1f" else "平均 %.2f").format(Locale.ROOT, total / count.coerceAtLeast(1)),
+                Text(if (mai) appString(R.string.text_older, oldSum.toInt()) else "$oldLabel  ${value(oldSum, settings.old)}", color = oldColor, style = type.subhead)
+                Text(if (mai) appString(R.string.text_new, newSum.toInt()) else "$newLabel  ${value(newSum, settings.recent)}", color = newColor, style = type.subhead)
+                Text((if (mai) appString(R.string.text_average_per_song_1_f) else appString(R.string.text_avg_2_f)).format(Locale.ROOT, total / count.coerceAtLeast(1)),
                     color = colors.onSurfaceVariant, style = type.footnote)
             }
         }
@@ -171,8 +171,10 @@ private fun BestSummary(
             if (oldSum > 0) Spacer(Modifier.fillMaxHeight().weight(portion(oldSum)).background(oldColor))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text((if (mai) "新曲 %.1f%%" else "$newLabel 占比 %.1f%%").format(Locale.ROOT, portion(newSum) * 100), color = newColor, style = type.footnote)
-            Text((if (mai) "旧曲 %.1f%%" else "$oldLabel 占比 %.1f%%").format(Locale.ROOT, portion(oldSum) * 100), color = oldColor, style = type.footnote)
+            Text(if (mai) appString(R.string.text_new_share, portion(newSum) * 100)
+                else appString(R.string.text_rating_share, newLabel, portion(newSum) * 100), color = newColor, style = type.footnote)
+            Text(if (mai) appString(R.string.text_older_share, portion(oldSum) * 100)
+                else appString(R.string.text_rating_share, oldLabel, portion(oldSum) * 100), color = oldColor, style = type.footnote)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatRow(mai, "", null, colors.onSurfaceVariant)
@@ -191,7 +193,7 @@ private fun StatRow(mai: Boolean, label: String, entries: List<BestEntry>?, tint
         if (score > 0 && it.maxDx > 0) score.toDouble() / it.maxDx else null
     }?.takeIf { it.isNotEmpty() }?.average()
     val average = when {
-        entries == null -> if (mai) "平均达成率" else "平均分数"
+        entries == null -> if (mai) appString(R.string.text_avg_rate) else appString(R.string.text_average_score)
         entries.isEmpty() -> "—"
         mai -> "%.4f%%".format(Locale.ROOT, entries.map { (it.play.result as ResultValue.Mai).achievement }.average())
         else -> "%,d".format(Locale.ROOT, entries.map { (it.play.result as ResultValue.Chuni).score }.average().toInt())
@@ -207,8 +209,8 @@ private fun StatRow(mai: Boolean, label: String, entries: List<BestEntry>?, tint
         }
         cell(average, 1.2f)
         if (mai) {
-            cell(if (entries == null) "DX 分数达成率" else dx?.let { "%.2f%%".format(Locale.ROOT, it * 100) } ?: "—", 1.05f)
-            cell(if (entries == null) "DX 星" else dx?.let { "${dxStars((it * 1000000).toInt(), 1000000)} ★" } ?: "—", .56f)
+            cell(if (entries == null) appString(R.string.text_dx_achievement) else dx?.let { "%.2f%%".format(Locale.ROOT, it * 100) } ?: "—", 1.05f)
+            cell(if (entries == null) appString(R.string.best50_export_filter_dx_stars) else dx?.let { "${dxStars((it * 1000000).toInt(), 1000000)} ★" } ?: "—", .56f)
         }
     }
 }
@@ -264,7 +266,7 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
                 val brush = ratingBrush(game, if (game == Game.MAIMAI) play.rating * 50 else play.rating)
                 MochiBlurText(game.format(play.rating), contentAlignment = Alignment.CenterEnd, style = type.navTitle.copy(brush = brush,
                     fontSize = 23.sp, fontWeight = FontWeight.Bold))
-                MochiBlurText("定数 %.1f".format(Locale.ROOT, play.constant),
+                MochiBlurText(appString(R.string.text_constant_1_f).format(Locale.ROOT, play.constant),
                     contentAlignment = Alignment.CenterEnd, style = type.footnote, color = colors.onSurfaceVariant)
             }
         }

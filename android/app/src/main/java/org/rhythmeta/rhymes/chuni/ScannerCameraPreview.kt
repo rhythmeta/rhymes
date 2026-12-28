@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.chuni
 
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.appString
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -172,7 +174,7 @@ internal fun ScannerCameraPreview(
                                     val frameLandscape = landscapeHeld.get()
                                     val previewRotation = (previewSensorRotation.get() - image.imageInfo.rotationDegrees + 360) % 360
                                     val frame = runCatching { image.toUprightBitmap() }.getOrElse { error ->
-                                        main.execute { if (!disposed) currentError(error.localizedMessage ?: ("识别失败")) }
+                                        main.execute { if (!disposed) currentError(error.localizedMessage ?: (appString(R.string.text_recognition_failed))) }
                                         null
                                     }
                                     if (frame != null) main.execute {
@@ -190,7 +192,7 @@ internal fun ScannerCameraPreview(
                         previewView.post { if (!disposed) updateRotation() }
                         controller.imageCapture = capture
                         currentError(null)
-                    } catch (error: Exception) { currentError(error.localizedMessage ?: ("无法启动相机")) }
+                    } catch (error: Exception) { currentError(error.localizedMessage ?: (appString(R.string.text_cannot_start_camera))) }
                 }
             }, main)
         }

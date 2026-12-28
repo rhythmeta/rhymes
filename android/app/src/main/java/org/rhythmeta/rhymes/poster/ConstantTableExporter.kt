@@ -23,7 +23,7 @@ internal suspend fun exportConstants(
         } finally {
             image.delete()
         }
-    } else context.startActivity(WebpImageExport.chooserIntent(context, image, "定数表"))
+    } else context.startActivity(WebpImageExport.chooserIntent(context, image, appString(R.string.text_chart_constants)))
 }
 
 internal fun InstalledCatalog.localCover(entry: ConstantEntry): String? =

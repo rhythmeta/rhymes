@@ -17,39 +17,41 @@ import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 
-internal enum class LicenseDocument(val title: String, val asset: String) {
-    CHINESE("中文译本", "licenses/LICENSE.zh-CN"),
-    ENGLISH("英文正本", "licenses/LICENSE"),
-    INTER("Inter 字体", "licenses/Inter-OFL.txt"),
-    SORA("Sora 字体", "fonts/Sora-OFL.txt"),
+internal enum class LicenseDocument(private val resource: Int, val asset: String) {
+    CHINESE(R.string.text_chinese_translation, "licenses/LICENSE.zh-CN"),
+    ENGLISH(R.string.text_english_original, "licenses/LICENSE"),
+    INTER(R.string.text_inter_font, "licenses/Inter-OFL.txt"),
+    SORA(R.string.text_sora_font, "fonts/Sora-OFL.txt");
+
+    val title: String get() = appString(resource)
 }
 
 @Composable
 internal fun LicensePage(back: () -> Unit, open: (LicenseDocument) -> Unit) {
-    MochiLazyLargeTitleScaffold("开源许可证", navigationIcon = { MochiBackButton(onClick = back) }) {
+    MochiLazyLargeTitleScaffold(appString(R.string.text_open_source_licenses), navigationIcon = { MochiBackButton(onClick = back) }) {
         item {
-            MochiListSection(header = "项目许可证", footer = "中文译本仅供参考，以英文正本为准。") {
+            MochiListSection(header = appString(R.string.text_project_license), footer = appString(R.string.text_the_chinese_translation_is_for_reference_the)) {
                 MochiListRow("rhymes", subtitle = "GPL-3.0-only AND LicenseRef-GPLNC-1.0")
-                Setting("languages", "中文译本") { open(LicenseDocument.CHINESE) }
-                Setting("file-text", "英文正本") { open(LicenseDocument.ENGLISH) }
+                Setting("languages", appString(R.string.text_chinese_translation)) { open(LicenseDocument.CHINESE) }
+                Setting("file-text", appString(R.string.text_english_original)) { open(LicenseDocument.ENGLISH) }
             }
         }
         item {
-            MochiListSection(header = "第三方依赖") {
-                MochiListRow("AndroidX 与 Jetpack Compose", subtitle = "Apache-2.0")
+            MochiListSection(header = appString(R.string.text_third_party_libraries)) {
+                MochiListRow(appString(R.string.text_androidx_and_jetpack_compose), subtitle = "Apache-2.0")
                 MochiListRow("Coil", subtitle = "Apache-2.0")
                 MochiListRow("jFLAC", subtitle = "LGPL-2.1")
                 MochiListRow("JOrbis", subtitle = "LGPL-2.1")
-                MochiListRow("Kotlin 与 kotlinx 系列库", subtitle = "Apache-2.0")
+                MochiListRow(appString(R.string.text_kotlin_and_kotlinx_libraries), subtitle = "Apache-2.0")
                 MochiListRow("Ktor", subtitle = "Apache-2.0")
                 MochiListRow("Material Components", subtitle = "Apache-2.0")
-                MochiListRow("Mochi Compose、Icons、iOS 与 Nothing", subtitle = "Apache-2.0")
-                MochiListRow("OkHttp 与 Okio", subtitle = "Apache-2.0")
+                MochiListRow(appString(R.string.text_mochi_compose_icons_ios_and_nothing), subtitle = "Apache-2.0")
+                MochiListRow(appString(R.string.text_okhttp_and_okio), subtitle = "Apache-2.0")
                 MochiListRow("ONNX Runtime", subtitle = "MIT")
-                MochiListRow("Shizuku API 与 Provider", subtitle = "MIT")
+                MochiListRow(appString(R.string.text_shizuku_api_and_provider), subtitle = "MIT")
                 MochiListRow("ZXing", subtitle = "Apache-2.0")
-                Setting("type", "Inter 字体", "SIL OFL 1.1") { open(LicenseDocument.INTER) }
-                Setting("type", "Sora 字体", "SIL OFL 1.1") { open(LicenseDocument.SORA) }
+                Setting("type", appString(R.string.text_inter_font), "SIL OFL 1.1") { open(LicenseDocument.INTER) }
+                Setting("type", appString(R.string.text_sora_font), "SIL OFL 1.1") { open(LicenseDocument.SORA) }
             }
         }
     }
@@ -58,13 +60,13 @@ internal fun LicensePage(back: () -> Unit, open: (LicenseDocument) -> Unit) {
 @Composable
 internal fun LicenseTextPage(document: LicenseDocument, back: () -> Unit) {
     val assets = LocalContext.current.assets
-    val paragraphs by produceState(listOf("正在加载…"), document) {
+    val paragraphs by produceState(listOf(appString(R.string.text_loading)), document) {
         value = withContext(Dispatchers.IO) {
             try {
                 assets.open(document.asset).bufferedReader().use { it.readText() }
                     .trim().split(Regex("""\n{2,}"""))
             } catch (_: java.io.IOException) {
-                listOf("无法读取许可证文件")
+                listOf(appString(R.string.text_cannot_read_license_file))
             }
         }
     }

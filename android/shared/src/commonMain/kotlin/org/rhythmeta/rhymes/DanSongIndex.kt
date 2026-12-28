@@ -68,7 +68,7 @@ class DanSongIndex(songs: List<CatalogSong>) {
             variants = variants.mapIndexed { index, match ->
                 track.copy(
                     songId = match.song.id,
-                    displayTitle = "${match.song.title} · 模式 ${index + 1}",
+                    displayTitle = SharedMessage.Mode(match.song.title, index + 1),
                 )
             },
         )

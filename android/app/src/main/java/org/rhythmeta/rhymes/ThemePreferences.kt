@@ -9,7 +9,11 @@ import ui.feice.mochi.theme.DefaultKeyColor
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.PaletteStyle
 
-internal enum class ColorPreset(val label: String) { CUSTOM("自定义"), IOS("iOS"), NOTHING("Nothing") }
+internal enum class ColorPreset(private val resource: Int) {
+    CUSTOM(R.string.text_custom), IOS(R.string.preset_ios), NOTHING(R.string.preset_nothing);
+
+    val label: String get() = appString(resource)
+}
 
 internal data class ThemeSettings(
     val fonts: AppFonts = AppFonts(WesternFont.Default, CjkFont.Default),

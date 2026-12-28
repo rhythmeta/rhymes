@@ -45,10 +45,10 @@ internal suspend fun shareDiagnosticLog(context: Context) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newRawUri("rhymes 日志", uri)
+        clipData = ClipData.newRawUri(appString(R.string.text_rhymes_logs), uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(send, "发送日志"))
+    context.startActivity(Intent.createChooser(send, appString(R.string.text_send_logs)))
 }
 
 private val sensitiveField = Regex(

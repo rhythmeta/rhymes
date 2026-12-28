@@ -93,9 +93,9 @@ internal suspend fun Context.widgetImage(profile: Profile?, best: Best?): Widget
         label(if (profile.game == Game.MAIMAI) "DX Rating" else "Rating", 12f, 133f, 11f)
     } else {
         val message = when {
-            profile == null -> "请先创建玩家档案"
-            best == null -> "等待曲库数据"
-            else -> "暂无成绩"
+            profile == null -> appString(R.string.text_create_a_profile_first)
+            best == null -> appString(R.string.text_waiting_for_song_data)
+            else -> appString(R.string.best50_export_no_scores)
         }
         label(message, 12f, 128f, 11f)
     }
@@ -171,6 +171,7 @@ internal class RatingWidgets(private val app: RhymesApplication) {
 class RatingWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            Intent.ACTION_LOCALE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             AppWidgetManager.ACTION_APPWIDGET_UPDATE,
             AppWidgetManager.ACTION_APPWIDGET_RESTORED,

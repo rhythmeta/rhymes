@@ -1,6 +1,7 @@
 @file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 package org.rhythmeta.rhymes
 
+import org.rhythmeta.rhymes.SharedMessage
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -31,68 +32,68 @@ object BackupCodec {
         val value = try {
             ProtoBuf.decodeFromByteArray<BackupSnapshot>(bytes)
         } catch (e: IllegalArgumentException) {
-            throw BackupImportError("$game 备份格式无法解析（Protobuf）。", e)
+            throw BackupImportError(SharedMessage.CannotParseBackupProtobuf(game), e)
         }
         checkBackup(value.game == game && value.magic == MAGIC && value.formatVersion == 1,
-            "$game 备份标识或版本不匹配。")
+            SharedMessage.IncorrectBackupIdentifierOrVersion(game))
         checkBackup(value.profiles.size in 1..10000 && value.profiles.count { it.active } == 1,
-            "$game 备份必须包含且仅包含一个当前档案。")
+            SharedMessage.BackupMustContainExactlyOneActiveProfile(game))
         fun ids(values: List<String>, kind: String): Set<String> {
             val seen = mutableSetOf<String>()
             values.forEachIndexed { index, id ->
                 checkBackup(id.isNotBlank() && id.length <= 128 && seen.add(id),
-                    "$kind 第 ${index + 1} 项的 ID 无效或重复。")
+                    SharedMessage.EntryInvalidOrDuplicateId(kind, index + 1))
             }
             return seen
         }
-        val profiles = ids(value.profiles.map { it.id }, "档案")
+        val profiles = ids(value.profiles.map { it.id }, SharedMessage.Profile())
         value.profiles.forEachIndexed { index, profile ->
-            val label = "第 ${index + 1} 个档案"
-            checkBackup(profile.name.isNotBlank() && profile.name.length <= 200, "$label 名称无效。")
-            checkBackup(profile.avatar.size <= 16 * 1024 * 1024, "$label 头像超过 16 MiB。")
-            checkBackup(Server.entries.any { it.name.equals(profile.server, true) }, "$label 服务器不受支持。")
+            val label = SharedMessage.ProfileDetail(index + 1)
+            checkBackup(profile.name.isNotBlank() && profile.name.length <= 200, SharedMessage.InvalidName(label))
+            checkBackup(profile.avatar.size <= 16 * 1024 * 1024, SharedMessage.AvatarExceeds16Mib(label))
+            checkBackup(Server.entries.any { it.name.equals(profile.server, true) }, SharedMessage.UnsupportedServer(label))
         }
-        ids(value.playRecords.map { it.id }, "游玩记录")
-        val collections = ids(value.collections.map { it.id }, "收藏夹")
-        ids(value.collectionItems.map { it.id }, "收藏")
+        ids(value.playRecords.map { it.id }, SharedMessage.PlayHistoryDetail())
+        val collections = ids(value.collections.map { it.id }, SharedMessage.Collections())
+        ids(value.collectionItems.map { it.id }, SharedMessage.CollectionItem())
         value.collectionItems.forEachIndexed { index, item ->
             checkBackup(item.collectionId in collections && item.songId.isNotEmpty(),
-                "第 ${index + 1} 条收藏缺少对应的收藏夹或歌曲 ID。")
+                SharedMessage.CollectionItemHasNoCollectionOrSong(index + 1))
         }
         fun validate(score: BackupScore, label: String) {
-            checkBackup(score.profileId in profiles, "$label 找不到所属档案。")
-            checkBackup(score.chartKey.isNotBlank() && score.chartKey.length <= 1024, "$label 谱面键无效。")
+            checkBackup(score.profileId in profiles, SharedMessage.ProfileNotFound(label))
+            checkBackup(score.chartKey.isNotBlank() && score.chartKey.length <= 1024, SharedMessage.InvalidChartKey(label))
             checkBackup(score.score in 0..1010000 && score.achievement in 0.0..101.0 && score.dxScore >= 0,
-                "$label 成绩超出范围。")
-            checkBackup(score.constant == 0.0 || score.constant in 1.0..20.0, "$label 谱面定数无效。")
+                SharedMessage.ScoreOutOfRange(label))
+            checkBackup(score.constant == 0.0 || score.constant in 1.0..20.0, SharedMessage.InvalidChartConstant(label))
         }
-        value.scores.forEachIndexed { i, score -> validate(score, "第 ${i + 1} 条最佳成绩") }
-        value.playRecords.forEachIndexed { i, row -> validate(row.result, "第 ${i + 1} 条游玩记录") }
+        value.scores.forEachIndexed { i, score -> validate(score, SharedMessage.BestScore(i + 1)) }
+        value.playRecords.forEachIndexed { i, row -> validate(row.result, SharedMessage.PlayDetail(i + 1)) }
         return value
     }
 
     fun decode(bytes: ByteArray, backup: CloudBackup): List<BackupSnapshot> {
-        checkBackup(bytes.size.toLong() == backup.size && backup.uncompressedSize in 1..MAX_RAW.toLong(), "备份大小无效。")
+        checkBackup(bytes.size.toLong() == backup.size && backup.uncompressedSize in 1..MAX_RAW.toLong(), SharedMessage.InvalidBackupSize())
         val raw = try {
             gzipBackup(bytes, false)
         } catch (e: Exception) {
-            throw BackupImportError("无法解压备份，请检查备份文件是否完整。", e)
+            throw BackupImportError(SharedMessage.CannotDecompressBackupCheckFileIntegrity(), e)
         }
-        checkBackup(raw.size.toLong() == backup.uncompressedSize, "解压后的备份大小与云端记录不符。")
+        checkBackup(raw.size.toLong() == backup.uncompressedSize, SharedMessage.UnpackedSizeDiffersFromTheCloudRecord())
         if (backup.game != "rhymes") {
             val part = parse(raw, backup.game)
-            checkBackup(part.profiles.size == backup.profileCount, "备份档案数量与云端记录不符。")
+            checkBackup(part.profiles.size == backup.profileCount, SharedMessage.ProfileCountDiffersFromTheCloudRecord())
             return listOf(part)
         }
         val data = Buffer().write(raw)
-        checkBackup(data.size >= 12 && data.readInt() == RHY1, "rhymes 备份文件头无效。")
+        checkBackup(data.size >= 12 && data.readInt() == RHY1, SharedMessage.InvalidRhymesBackupHeader())
         val mai = data.readInt()
         val chuni = data.readInt()
-        checkBackup(mai >= 0 && chuni >= 0 && mai.toLong() + chuni == data.size, "rhymes 备份分区大小无效。")
+        checkBackup(mai >= 0 && chuni >= 0 && mai.toLong() + chuni == data.size, SharedMessage.InvalidRhymesBackupPartitionSize())
         return buildList {
             if (mai > 0) add(parse(data.readByteArray(mai.toLong()), "maimaid"))
             if (chuni > 0) add(parse(data.readByteArray(chuni.toLong()), "chunithmd"))
-        }.also { checkBackup(it.isNotEmpty() && it.sumOf { part -> part.profiles.size } == backup.profileCount, "备份档案数量与云端记录不符。") }
+        }.also { checkBackup(it.isNotEmpty() && it.sumOf { part -> part.profiles.size } == backup.profileCount, SharedMessage.ProfileCountDiffersFromTheCloudRecord()) }
     }
 
     fun encode(library: Library, avatars: Map<String, ByteArray>): ByteArray {
@@ -125,7 +126,7 @@ object BackupCodec {
         }
         val mai = part(Game.MAIMAI)
         val chuni = part(Game.CHUNITHM)
-        require(12L + mai.size + chuni.size <= 16 * 1024 * 1024) { "备份超过服务端 16 MiB 解压上限" }
+        checkBackup(12L + mai.size + chuni.size <= 16 * 1024 * 1024, SharedMessage.BackupExceedsThe16MibUncompressedLimit())
         return Buffer().writeInt(RHY1).writeInt(mai.size).writeInt(chuni.size).write(mai).write(chuni).readByteArray()
     }
 }

@@ -21,12 +21,13 @@ private val abi = Build.SUPPORTED_ABIS.firstOrNull {
     it in ortLibraries && it.contains("64") == android.os.Process.is64Bit()
 }
 
-internal enum class ScanPack(val label: String, val assets: List<ScanAsset>) {
-    Runtime("ONNX Runtime 1.32.0", ortLibraries[abi].orEmpty()),
-    Ocr("共享文字识别 · PP-OCRv6", sharedOcr),
-    Mai("maimai 查歌和成绩识别", maiModels),
-    Chuni("CHUNITHM 查歌和成绩识别", chuniModels);
+internal enum class ScanPack(private val resource: Int, val assets: List<ScanAsset>) {
+    Runtime(R.string.scan_onnx, ortLibraries[abi].orEmpty()),
+    Ocr(R.string.text_shared_ocr_pp_ocrv_6, sharedOcr),
+    Mai(R.string.text_maimai_song_and_score_recognition, maiModels),
+    Chuni(R.string.text_chunithm_song_and_score_recognition, chuniModels);
 
+    val label: String get() = appString(resource)
     val bytes = assets.sumOf { it.compressed.toLong() }
 }
 
@@ -101,7 +102,7 @@ class ScanFiles(private val root: File) {
                     for (asset in pack.assets) {
                         val target = file(asset.name)
                         if (remove) {
-                            check(!target.exists() || target.delete()) { "清理失败" }
+                            check(!target.exists() || target.delete()) { appString(R.string.text_cleanup_failed) }
                         } else if (!valid(asset, target)) {
                             fetch(asset, target) { n ->
                                 publish(PackStatus(progress = ((done + n.toLong() * asset.compressed / asset.size) * 100 / pack.bytes).toInt()))
@@ -114,7 +115,7 @@ class ScanFiles(private val root: File) {
                     publish(PackStatus())
                     throw e
                 } catch (e: Exception) {
-                    publish(PackStatus(error = e.localizedMessage ?: "下载失败"))
+                    publish(PackStatus(error = e.localizedMessage ?: appString(R.string.text_download_failed)))
                 }
             }
         }
@@ -163,16 +164,16 @@ class ScanFiles(private val root: File) {
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 total += n
-                                check(total <= asset.size) { "资源大小异常" }
+                                check(total <= asset.size) { appString(R.string.text_unexpected_file_size) }
                                 output.write(buffer, 0, n)
                                 progress(total)
                             }
                         }
                     }
                 } finally { inflater?.end() }
-                check(valid(asset, temp)) { "文件校验失败" }
+                check(valid(asset, temp)) { appString(R.string.text_file_verification_failed) }
                 currentCoroutineContext().ensureActive()
-                check(temp.setReadOnly() && temp.renameTo(target)) { "无法安装资源" }
+                check(temp.setReadOnly() && temp.renameTo(target)) { appString(R.string.text_cannot_install_resources) }
                 return
             } catch (e: Exception) {
                 if (index == urls.lastIndex || e is CancellationException) throw e

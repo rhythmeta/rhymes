@@ -1,0 +1,4 @@
+<resources>
+    <!-- Register Simplified Chinese for locale matching. Shared text falls back to values/. -->
+    <string name="app_name">rhymes</string>
+</resources>

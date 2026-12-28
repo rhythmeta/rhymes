@@ -60,7 +60,7 @@ internal fun AvatarCropEditor(
     val background = if (colors.isDark) colors.surfaceContainerLow else colors.surfaceContainer
     MochiMaterialsScope(MochiMaterials()) {
         MochiSheet(state = sheet, color = background, onDismiss = onDismiss, grabber = false) {
-            ProfileSheetLayout(title = "裁剪头像", cancel = { sheet.hide() }) {
+            ProfileSheetLayout(title = appString(R.string.text_crop_avatar), cancel = { sheet.hide() }) {
                 AvatarCropContent(
                     bitmap = bitmap,
                     onApply = {
@@ -111,7 +111,7 @@ private fun AvatarCropContent(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "拖动、缩放或旋转以调整头像",
+                text = appString(R.string.text_drag_zoom_or_rotate_to_adjust_your),
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(18.dp))
@@ -165,7 +165,7 @@ private fun AvatarCropContent(
                             }
                         }
                     },
-                ) { Text("重置") }
+                ) { Text(appString(R.string.text_reset)) }
                 MochiButton(
                     onClick = {
                         val diameter = canvasSize.width.toFloat()
@@ -184,7 +184,7 @@ private fun AvatarCropContent(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("使用头像")
+                    Text(appString(R.string.text_use_avatar))
                 }
             }
         }

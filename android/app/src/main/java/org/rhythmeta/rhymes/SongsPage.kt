@@ -59,7 +59,7 @@ internal fun SongsPage(
     val songs = remember(tracks, history) {
         tracks + history.filter { it.songId == null }.distinctBy { it.chart }.map { it.asRow() }
     }
-    SongBrowser(profile, history, staticData, favorites, songs, "歌曲", { showSong(it.source) },
+    SongBrowser(profile, history, staticData, favorites, songs, appString(R.string.text_songs_detail), { showSong(it.source) },
         profiles = profiles, restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
 }
 
@@ -162,7 +162,7 @@ internal fun SongBrowser(
     // Mochi places the title and search bar in a single leading item.
     val firstSong = if (catalog == null) 2 else 1
     val layoutIcon: @Composable () -> Unit = {
-        MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) "列表视图" else "网格视图")
+        MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) appString(R.string.text_list_view) else appString(R.string.text_grid_view))
     }
     val toggleLayout: () -> Unit = { preferences?.toggleGrid() }
     val controls: @Composable RowScope.() -> Unit = {
@@ -170,18 +170,18 @@ internal fun SongBrowser(
         MochiBarGroupDropdownItem(
             expanded = sorting,
             onExpandedChange = { sorting = it },
-            items = SongSort.entries.map { MochiItem(if (inFolder && it == SongSort.CONSTANT) "定数" else it.label, checked = sort == it) }
-                .toPersistentList().adding(MochiItem(if (ascending) "↑ 升序" else "↓ 降序", divider = true)),
+            items = SongSort.entries.map { MochiItem(if (inFolder && it == SongSort.CONSTANT) appString(R.string.best50_export_filter_level) else it.label, checked = sort == it) }
+                .toPersistentList().adding(MochiItem(if (ascending) appString(R.string.text_ascending) else appString(R.string.text_descending), divider = true)),
             onItemClick = { index ->
                 val option = SongSort.entries.getOrNull(index)
                 if (option == null) preferences?.reverseOrder() else preferences?.setOrder(option)
                 sorting = false
             },
         ) {
-            MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序")
+            MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = appString(R.string.text_sort))
         }
         MochiBarGroupItem({ sheet.show() }, enabled = profile != null) {
-            Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = "筛选")
+            Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
         }
         extraActions()
     }
@@ -191,37 +191,37 @@ internal fun SongBrowser(
         MochiSearchBar(
             query, { query = it },
             modifier = Modifier.focusRequester(searchFocus),
-            placeholder = "搜索歌曲、艺术家、别名…", cancelText = "取消",
+            placeholder = appString(R.string.text_search_songs_artists_or_aliases), cancelText = appString(R.string.text_cancel),
         )
     }
     val content: LazyListScope.() -> Unit = rows@{
         if (profile == null) {
             item {
-                MochiEmptyState("请先创建档案",
+                MochiEmptyState(appString(R.string.text_create_a_profile_first_detail),
                     Modifier.fillMaxWidth().padding(top = 52.dp),
                     icon = { Symbol("music", size = 42) },
-                    action = { MochiButton(onClick = profiles) { Text("前往玩家档案") } })
+                    action = { MochiButton(onClick = profiles) { Text(appString(R.string.text_go_to_profiles)) } })
             }
             return@rows
         }
         if (catalog == null) item {
             MochiListSection {
-                MochiListRow("下载 ${games[profile.game.ordinal]} 曲库", onClick = staticData,
-                    leading = { Symbol("download") }, chevron = true, subtitle = "在静态数据中管理 Bundle")
+                MochiListRow(appString(R.string.text_download_library, games[profile.game.ordinal]), onClick = staticData,
+                    leading = { Symbol("download") }, chevron = true, subtitle = appString(R.string.text_manage_bundles_in_game_data))
             }
         }
         if (inFolder && songs.isEmpty()) item {
-            MochiEmptyState("还没有谱面", Modifier.fillMaxWidth().padding(top = 52.dp),
-                message = "展开歌曲详情中的难度卡片，点按「加入收藏夹」。", icon = { Symbol("folder-heart", size = 38) })
+            MochiEmptyState(appString(R.string.text_no_charts_yet), Modifier.fillMaxWidth().padding(top = 52.dp),
+                message = appString(R.string.text_expand_a_difficulty_in_song_details_and), icon = { Symbol("folder-heart", size = 38) })
         } else if (entries.isEmpty()) item {
-            MochiEmptyState(if (songs.isEmpty()) "暂无歌曲" else "没有匹配的歌曲",
+            MochiEmptyState(if (songs.isEmpty()) appString(R.string.text_no_songs) else appString(R.string.text_no_matching_songs),
                 Modifier.fillMaxWidth().padding(top = 52.dp),
-                message = if (songs.isEmpty()) "请在静态数据中下载曲库。" else if (inFolder && query.isBlank() && filter?.playableOnly == true)
-                    "可在筛选中开启「显示不可玩歌曲」。" else "试试其他曲名或筛选条件。",
+                message = if (songs.isEmpty()) appString(R.string.text_download_the_library_in_game_data) else if (inFolder && query.isBlank() && filter?.playableOnly == true)
+                    appString(R.string.text_enable_show_unplayable_songs_in_filters) else appString(R.string.text_try_another_title_or_filter),
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
                         if (songs.isEmpty()) staticData() else { query = ""; preferences?.reset() }
-                    }) { Text(if (songs.isEmpty()) "静态数据" else "清除筛选") }
+                    }) { Text(if (songs.isEmpty()) appString(R.string.text_game_data) else appString(R.string.text_clear_filters)) }
                 })
         }
         if (grid) items(
@@ -271,7 +271,7 @@ internal fun SongItemMenu(
     else key(item.id) {
         MochiContextMenu(
             modifier = modifier,
-            items = listOf(MochiItem("移出收藏夹", icon = { Symbol("trash-2", it) }, onClick = { remove(item) })),
+            items = listOf(MochiItem(appString(R.string.text_remove_from_collection), icon = { Symbol("trash-2", it) }, onClick = { remove(item) })),
         ) { content(Modifier.fillMaxSize()) }
     }
 }
@@ -285,7 +285,7 @@ internal class SongRow(
 }
 
 internal fun Play.asRow() = SongRow(title,
-    listOf("手动录入", chartType, difficulty, if (isNew) "新曲" else "旧曲")
+    listOf(appString(R.string.text_manual_entry), chartType, difficulty, if (isNew) appString(R.string.best50_export_new_title) else appString(R.string.best50_export_old_title))
         .filter(String::isNotEmpty).joinToString(" · "), constant, isNew, play = this)
 
 @Composable

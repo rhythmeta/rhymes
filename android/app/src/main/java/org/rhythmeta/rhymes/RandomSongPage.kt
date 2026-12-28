@@ -109,18 +109,18 @@ internal fun RandomSongPage(
         if (reels === active) finish()
     }
     MochiLazyLargeTitleScaffold(
-        title = if (game == Game.MAIMAI) "随机选曲" else "随机歌曲",
+        title = if (game == Game.MAIMAI) appString(R.string.text_random_song_detail) else appString(R.string.text_random_song),
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             MochiBarIconButton({ sheet.show() }, enabled = songs.isNotEmpty()) {
-                Symbol("list-filter", if (session.filter != session.defaults) colors.primary else colors.onSurface, label = "筛选")
+                Symbol("list-filter", if (session.filter != session.defaults) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
             }
         },
         contentSpacing = 10.dp,
     ) {
         if (catalog == null || songs.isEmpty()) {
             item {
-                MochiEmptyState(if (game == Game.MAIMAI) "需要先完成曲库同步" else "需要先下载歌曲目录",
+                MochiEmptyState(if (game == Game.MAIMAI) appString(R.string.text_catalog_data_is_required) else appString(R.string.text_download_the_song_list_first),
                     Modifier.padding(top = 64.dp), icon = { Symbol("music", size = 44) })
             }
             return@MochiLazyLargeTitleScaffold
@@ -134,7 +134,7 @@ internal fun RandomSongPage(
                         session.resultIds = emptyList()
                         session.count = index + 3
                     }
-                }, persistentListOf("一次 3 首", "一次 4 首"), Modifier.fillMaxWidth())
+                }, persistentListOf(appString(R.string.text_value_3_songs), appString(R.string.text_value_4_songs)), Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth().background(MochiDefaults.groupedContainer(), MochiRoundedRectangle(24.dp))
                     .padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     repeat(session.count) { index ->
@@ -145,12 +145,12 @@ internal fun RandomSongPage(
                 MochiButton(onClick = ::draw, enabled = spinning || pool.isNotEmpty(), modifier = Modifier.fillMaxWidth(.78f)) {
                     MorphSymbol(if (spinning) "fast-forward" else "dices", colors.onPrimary, 20)
                     Spacer(Modifier.width(8.dp))
-                    MochiBlurText(if (spinning) "直接跳过" else "立刻随机抽取", color = colors.onPrimary)
+                    MochiBlurText(if (spinning) appString(R.string.text_skip_now) else appString(R.string.text_spin_now), color = colors.onPrimary)
                 }
             }
         }
         if (!spinning && results.isNotEmpty()) {
-            item("results") { MochiListSectionHeader("抽选结果") }
+            item("results") { MochiListSectionHeader(appString(R.string.text_results)) }
             results.forEachIndexed { index, row ->
                 val from = "random:$index:${row.source}"
                 item(from) { SongCard(row, game, scores, source = from) { showSong(row.source, from) } }

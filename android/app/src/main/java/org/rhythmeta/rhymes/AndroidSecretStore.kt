@@ -38,6 +38,6 @@ class AndroidSecretStore(context: Context) : RhythmetaSecretStore {
             val encrypted = cipher.doFinal(value.encodeToByteArray())
             editor.putString(key, Base64.encodeToString(cipher.iv, Base64.NO_WRAP)+":"+Base64.encodeToString(encrypted, Base64.NO_WRAP))
         }
-        check(editor.commit()) { "无法保存登录状态" }
+        check(editor.commit()) { appString(R.string.text_could_not_save_sign_in_status) }
     }
 }

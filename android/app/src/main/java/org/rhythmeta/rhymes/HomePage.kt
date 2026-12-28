@@ -22,18 +22,18 @@ import ui.feice.mochi.theme.MochiTheme
 private data class Tool(val id: String, val icon: String, val title: String, val subtitle: String)
 
 private fun tools(mai: Boolean) = buildList {
-    add(Tool("scores", "search", "成绩查询", "浏览全部成绩与分布"))
-    add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
-    add(Tool("recommend", "trending-up", "吃分推荐", if (mai) "定数拟合分析" else "查看推分目标与预计增益"))
-    add(Tool("constants", "grid-2x2", "定数表",
-        if (mai) "生成并分享定数表图片" else "按定数查看全部谱面"))
-    if (!mai) add(Tool("overpower", "zap", "OVER POWER", "查看全曲与新曲进度"))
-    add(Tool("plate", "list-checks", "牌子进度", if (mai) "查看各版本牌子获取进度" else "查看各版本牌子达成情况"))
-    if (mai) add(Tool("dan", "medal", "段位认定", "查看各版本段位考核曲目"))
-    add(Tool("aliases", "users", "社区别名", "浏览公示中的别名并支持/反对"))
-    add(Tool("collections", "folder-heart", "收藏夹", if (mai) "按谱面整理自定义收藏" else "整理喜爱的歌曲谱面"))
-    if (mai) add(Tool("collectibles", "library", "收藏品查询", "按名称或 ID 查找称号、头像、姓名框等"))
-    else add(Tool("dan", "medal", "段位认定", "历代课程与曲目"))
+    add(Tool("scores", "search", appString(R.string.text_scores), appString(R.string.text_browse_scores_and_distributions)))
+    add(Tool("random", "dices", appString(R.string.text_random_song), appString(R.string.text_pick_a_song_with_a_slot_machine)))
+    add(Tool("recommend", "trending-up", appString(R.string.text_rating_targets), if (mai) appString(R.string.text_constant_analysis) else appString(R.string.text_see_targets_and_potential_gains)))
+    add(Tool("constants", "grid-2x2", appString(R.string.text_chart_constants),
+        if (mai) appString(R.string.text_create_and_share_constant_chart_images) else appString(R.string.text_browse_charts_by_constant)))
+    if (!mai) add(Tool("overpower", "zap", "OVER POWER", appString(R.string.text_track_all_songs_and_new_songs)))
+    add(Tool("plate", "list-checks", appString(R.string.text_plate_progress), if (mai) appString(R.string.text_version_plate_progress) else appString(R.string.text_track_plates_by_version)))
+    if (mai) add(Tool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_view_dan_exam_songs_for_each_version)))
+    add(Tool("aliases", "users", appString(R.string.text_community_aliases), appString(R.string.text_review_public_aliases_and_vote_up_down)))
+    add(Tool("collections", "folder-heart", appString(R.string.text_collections), if (mai) appString(R.string.text_organize_charts_into_custom_collections) else appString(R.string.text_organize_favorite_charts)))
+    if (mai) add(Tool("collectibles", "library", appString(R.string.text_collectible_search), appString(R.string.text_find_titles_icons_nameplates_and_more_by)))
+    else add(Tool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_past_courses_and_songs)))
 }
 
 private fun decodeOrder(raw: String?): List<String> =
@@ -96,13 +96,13 @@ internal fun HomePage(
     }
 
     MochiLargeTitleScaffold(
-        title = "主页",
+        title = appString(R.string.text_home),
         scrollState = scrollState,
         contentSpacing = 14.dp,
         actions = {
             MochiBarIconButton(onClick = { editing = !editing }) {
                 MorphSymbol(if (editing) "check" else "pencil",
-                    label = if (editing) "完成" else "整理功能卡片")
+                    label = if (editing) appString(R.string.text_done) else appString(R.string.text_arrange_cards))
             }
         },
     ) {
@@ -116,8 +116,8 @@ internal fun HomePage(
         )
         val settings = LocalBestPreferences.current?.settings ?: BestSettings.defaults(game)
         MochiListSection(Modifier.mochiNavSource(Page.BEST.name, 24.dp, container)) {
-            MochiListRow(title = "查看 Best ${settings.old + settings.recent} 成绩表", onClick = openBest, chevron = true,
-                subtitle = if (mai) "基于 B${settings.old} + B${settings.recent} 计算的 DX Rating" else "基于 B${settings.old} + N${settings.recent} 计算的玩家 Rating",
+            MochiListRow(title = appString(R.string.text_view_best, settings.old + settings.recent), onClick = openBest, chevron = true,
+                subtitle = if (mai) appString(R.string.text_dx_rating_based_on_b_b, settings.old, settings.recent) else appString(R.string.text_player_rating_based_on_b_n, settings.old, settings.recent),
                 leading = { Symbol("trophy") })
         }
         MochiEditableGrid(
@@ -155,7 +155,7 @@ internal fun HomePage(
             },
             scrollState = scrollState,
             rowHeight = gridRowHeight,
-            actionLabels = MochiGridActionLabels("向前移动", "向后移动", "加宽一列", "缩窄一列"),
+            actionLabels = MochiGridActionLabels(appString(R.string.text_move_earlier), appString(R.string.text_move_later), appString(R.string.text_widen_by_one_column), appString(R.string.text_narrow_by_one_column)),
         ) { tool, _ ->
             Column(
                 modifier = Modifier.fillMaxSize()

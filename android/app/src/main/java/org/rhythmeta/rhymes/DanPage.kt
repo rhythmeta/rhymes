@@ -36,16 +36,16 @@ internal fun DanPage(
     openClass: (String, String) -> Unit,
 ) {
     val versions = catalog?.dan?.versions.orEmpty()
-    MochiLazyLargeTitleScaffold("段位认定", navigationIcon = { MochiBackButton(onClick = back) }) {
+    MochiLazyLargeTitleScaffold(appString(R.string.text_dan_course), navigationIcon = { MochiBackButton(onClick = back) }) {
         if (versions.isEmpty() || catalog == null) item {
-            MochiEmptyState("暂无段位数据", Modifier.fillMaxWidth().padding(top = 48.dp),
-                message = "请更新静态数据以加载段位曲目。", icon = { Symbol("medal", size = 42) },
-                action = { MochiButton(onClick = staticData) { Text("静态数据") } })
+            MochiEmptyState(appString(R.string.text_no_dan_data), Modifier.fillMaxWidth().padding(top = 48.dp),
+                message = appString(R.string.text_update_static_data_to_load_dan_courses), icon = { Symbol("medal", size = 42) },
+                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
         } else items(versions, key = { it.name }) { version ->
             MochiListSection(header = catalog.versions.badge(game, version.name)) {
                 version.classes.forEach { category ->
-                    val unit = if (game == Game.MAIMAI) "段位" else "课程"
-                    MochiListRow(category.name, subtitle = "${category.courses.size} 个$unit",
+                    val unit = if (game == Game.MAIMAI) appString(R.string.text_ranks) else appString(R.string.text_courses)
+                    MochiListRow(category.name, subtitle = appString(R.string.text_course_count, category.courses.size, unit),
                         onClick = { openClass(version.name, category.id) }, chevron = true)
                 }
             }
@@ -90,8 +90,8 @@ internal fun DanDetailPage(
                 expanded = sorting,
                 onExpandedChange = { sorting = it },
                 items = persistentListOf(
-                    MochiItem("由易到难", checked = !hardestFirst),
-                    MochiItem("由难到易", checked = hardestFirst),
+                    MochiItem(appString(R.string.text_easy_to_hard), checked = !hardestFirst),
+                    MochiItem(appString(R.string.text_hard_to_easy), checked = hardestFirst),
                 ),
                 onItemClick = { index ->
                     sorting = false
@@ -103,18 +103,18 @@ internal fun DanDetailPage(
                     }
                 },
             ) {
-                MorphSymbol(if (hardestFirst) "arrow-down-wide-narrow" else "arrow-up-narrow-wide", label = "段位排序")
+                MorphSymbol(if (hardestFirst) "arrow-down-wide-narrow" else "arrow-up-narrow-wide", label = appString(R.string.text_rank_order))
             }
         },
     ) {
         if (tabs) item("tabs") {
-            MochiSegmentedControl(tab, { tab = it }, persistentListOf("普通段位", "真段位"), Modifier.fillMaxWidth())
+            MochiSegmentedControl(tab, { tab = it }, persistentListOf(appString(R.string.text_regular_dan), appString(R.string.text_true_dan)), Modifier.fillMaxWidth())
         }
         if (profile.game == Game.CHUNITHM) item("version") {
             MochiListSectionHeader(catalog.versions.badge(profile.game, version))
         }
         if (data == null) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-        else if (courses.isEmpty()) item { MochiEmptyState("暂无段位数据") }
+        else if (courses.isEmpty()) item { MochiEmptyState(appString(R.string.text_no_dan_data)) }
         else items(courses.size, contentType = { "course" }) { i ->
             val course = courses[i]
             CourseCard(course, category.name) {
@@ -136,12 +136,12 @@ internal fun DanDetailPage(
         if (selected != null && data != null) key(selected) {
             MochiLazySheetScaffold(
                 header = { MochiSheetHeader(title = selected.title, actions = {
-                    MochiBarIconButton({ sheet.hide() }) { Symbol("x", label = "关闭") }
+                    MochiBarIconButton({ sheet.hide() }) { Symbol("x", label = appString(R.string.text_close)) }
                 }) },
                 modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
                 contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (selected.tracks.isEmpty()) item { MochiEmptyState("没有符合条件的谱面") }
+                if (selected.tracks.isEmpty()) item { MochiEmptyState(appString(R.string.text_no_matching_charts_detail)) }
                 items(selected.tracks) { track ->
                     DanTrackRow(track, data, catalog, profile.game, null,
                         expand = { choices = it }, open = { id, _ -> pendingSong = id; sheet.hide() })
@@ -178,9 +178,9 @@ private fun CourseRequirements(course: DanCourse) {
     val gap = Arrangement.spacedBy(5.dp)
     if (course.life != null) {
         FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-            ScoreBadge("${course.life} 血", life)
+            ScoreBadge(appString(R.string.text_life, course.life), life)
             course.recoveryLabel()?.let { ScoreBadge(it, heal) }
-            ScoreBadge("${course.damageLabel()} 扣血", rankTint("S"))
+            ScoreBadge(appString(R.string.text_damage, course.damageLabel()), rankTint("S"))
         }
     } else course.requirements?.takeIf { it.isNotBlank() }?.let { raw ->
         val parts = remember(raw) { raw.split('｜').map { it.trim() } }
@@ -283,7 +283,7 @@ private fun DanTrackRow(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (choices == null) {
                     if (score != null) ScoreBadge(score.display(), colors.onSurface)
-                    else Text(if (song == null) (if (mai) "曲目缺失" else "未收录") else "暂无成绩",
+                    else Text(if (song == null) (if (mai) appString(R.string.text_missing) else appString(R.string.text_unavailable)) else appString(R.string.best50_export_no_scores),
                         style = type.footnote.copy(fontSize = 10.sp), color = colors.onSurfaceVariant)
                 }
                 if (action != null) Symbol("chevron-right", colors.onSurfaceVariant, size = 16)

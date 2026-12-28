@@ -18,9 +18,9 @@ import ui.feice.mochi.theme.MochiTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal const val FAVORITES_ONLY_LABEL = "仅显示喜爱歌曲"
-internal const val SHOW_UNPLAYABLE_LABEL = "显示不可玩歌曲"
-internal const val HIDE_DELETED_LABEL = "隐藏删除曲"
+internal val FAVORITES_ONLY_LABEL get() = appString(R.string.text_favorites_only)
+internal val SHOW_UNPLAYABLE_LABEL get() = appString(R.string.text_show_unplayable_songs)
+internal val HIDE_DELETED_LABEL get() = appString(R.string.text_hide_deleted_songs)
 
 private val commonDifficulties = listOf("basic", "advanced", "expert", "master")
 private val maiDifficulties = commonDifficulties + "remaster"
@@ -49,15 +49,15 @@ internal fun CatalogFilterSheet(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
         header = {
             MochiSheetHeader(
-                title = "筛选",
+                title = appString(R.string.text_filter),
                 navigationIcon = {
                     MochiBarIconButton(onClick = reset) {
-                        Symbol("rotate-ccw", colors.onSurface, label = "重置筛选")
+                        Symbol("rotate-ccw", colors.onSurface, label = appString(R.string.text_reset_filters))
                     }
                 },
                 actions = {
                     MochiBarIconButton(onClick = done, colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled)) {
-                        Symbol("check", colors.onPrimary, label = "完成")
+                        Symbol("check", colors.onPrimary, label = appString(R.string.text_done))
                     }
                 },
             )
@@ -65,7 +65,7 @@ internal fun CatalogFilterSheet(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        MochiListSection(header = "快速筛选") {
+        MochiListSection(header = appString(R.string.text_quick_filters)) {
             FilterSwitch("heart", FAVORITES_ONLY_LABEL, filter.favoritesOnly) {
                 update(filter.copy(favoritesOnly = it))
             }
@@ -76,7 +76,7 @@ internal fun CatalogFilterSheet(
                 update(filter.copy(playableOnly = !it))
             }
         }
-        if (includeChartFilters) MochiListSection(header = "难度", footer = "选择难度后，按该难度的定数范围筛选。") {
+        if (includeChartFilters) MochiListSection(header = appString(R.string.best50_export_filter_difficulty), footer = appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
             FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,
                 gradients = difficultyGradients,
                 label = { if (!mai) it.uppercase() else if (it == "remaster") "Re:Master" else it.replaceFirstChar(Char::uppercase) }
@@ -84,26 +84,26 @@ internal fun CatalogFilterSheet(
             LevelRange(filter, CatalogFilters.defaults(game).maxLevel, change = update)
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) {
-            MochiListSection(header = "分类") {
+            MochiListSection(header = appString(R.string.best50_export_filter_category)) {
                 FilterChoices(catalog.filterCategories, filter.categories) {
                     update(filter.copy(categories = it))
                 }
             }
         }
         if (catalog != null && catalog.filterVersions.isNotEmpty()) {
-            MochiListSection(header = "版本") {
+            MochiListSection(header = appString(R.string.text_version)) {
                 FilterChoices(catalog.filterVersions, filter.versions,
                     label = { catalog.versions.badge(game, it) }) {
                     update(filter.copy(versions = it))
                 }
             }
         }
-        if (queryTypes != null && queryTypes.size > 1) MochiListSection(header = if (mai) "类型" else "谱面类型") {
+        if (queryTypes != null && queryTypes.size > 1) MochiListSection(header = if (mai) appString(R.string.best50_export_filter_type) else appString(R.string.text_chart_type)) {
             FilterChoices(queryTypes, filter.types, chartColors,
                 label = { if (it == "we") "WORLD'S END" else it.uppercase() }) {
                 update(filter.copy(types = it))
             }
-        } else if (queryTypes == null && mai && includeChartFilters) MochiListSection(header = "类型") {
+        } else if (queryTypes == null && mai && includeChartFilters) MochiListSection(header = appString(R.string.best50_export_filter_type)) {
             FilterChoices(chartTypes, filter.types, chartColors, label = { it.uppercase() }) {
                 update(filter.copy(types = it))
             }
@@ -122,7 +122,7 @@ internal fun FilterSwitch(icon: String, title: String, checked: Boolean, change:
 internal fun FilterChoices(
     options: List<String>, selected: Set<String>, accents: Map<String, Color> = emptyMap(),
     gradients: Map<String, Brush> = emptyMap(),
-    label: (String) -> String = { it.ifBlank { "未分类" } }, change: (Set<String>) -> Unit,
+    label: (String) -> String = { it.ifBlank { appString(R.string.text_uncategorized) } }, change: (Set<String>) -> Unit,
 ) {
     val defaults = MochiChipDefaults.colors()
     MochiChipGroup(modifier = Modifier.fillMaxWidth(), wrap = true, contentPadding = PaddingValues(14.dp)) {
@@ -131,7 +131,7 @@ internal fun FilterChoices(
             val accent = accents[key]
             val gradient = gradients[key]
             MochiChip(
-                label = label(key), selected = active,
+                label = gameLabel(label(key)), selected = active,
                 onClick = { change(if (active) selected - key else selected + key) },
                 modifier = if (active && gradient != null) Modifier
                     .background(gradient, CircleShape)
@@ -158,7 +158,7 @@ internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogF
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("定数区间", modifier = Modifier.weight(1f), style = MochiTheme.textStyles.footnote,
+            Text(appString(R.string.text_level_range), modifier = Modifier.weight(1f), style = MochiTheme.textStyles.footnote,
                 color = theme.onSurfaceVariant)
             Text("${formatLevel(filter.minLevel)} – ${formatLevel(filter.maxLevel)}",
                 color = if (enabled) theme.primary else theme.onSurfaceVariant,
@@ -184,10 +184,10 @@ internal fun LevelSliders(
             LevelSliderRow(label, level, enabled, range, steps, MochiSliderDefaults.colors(tick = Color.Transparent), onChange)
         }
     }
-    slider("最低", filter.minLevel, Modifier.padding(top = 6.dp)) {
+    slider(appString(R.string.text_min), filter.minLevel, Modifier.padding(top = 6.dp)) {
         change(filter.copy(minLevel = it, maxLevel = maxOf(filter.maxLevel, it)))
     }
-    slider("最高", filter.maxLevel, Modifier.padding(bottom = 6.dp)) {
+    slider(appString(R.string.text_max), filter.maxLevel, Modifier.padding(bottom = 6.dp)) {
         change(filter.copy(maxLevel = it, minLevel = minOf(filter.minLevel, it)))
     }
 }
@@ -208,7 +208,7 @@ private fun LevelSliderRow(
             label,
             style = MochiTheme.textStyles.footnote,
             color = if (enabled) theme.onSurfaceVariant else theme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.width(28.dp),
+            modifier = Modifier.widthIn(min = 32.dp),
         )
         MochiSlider(
             value = value.toFloat(),

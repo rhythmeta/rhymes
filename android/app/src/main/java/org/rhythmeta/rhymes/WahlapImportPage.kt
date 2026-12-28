@@ -41,23 +41,23 @@ internal fun WahlapImportPage(
     val switchableProfiles = remember(profiles) {
         profiles.filter { it.game == Game.CHUNITHM && it.server == Server.CN }
     }
-    MochiLargeTitleScaffold(title = "从 NET 导入", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLargeTitleScaffold(title = appString(R.string.text_import_from_net), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
             MochiListRow(
                 title = "CHUNITHM NET",
-                subtitle = "通过微信授权读取国服最佳成绩；只补充更好的成绩和灯牌，保留本地已有记录。",
+                subtitle = appString(R.string.text_authorize_via_wechat_to_read_best_scores),
                 leading = { Symbol("shield-check") },
             )
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         HomeProfileCard(player, best, switchableProfiles, activate, openProfiles)
         if (!WahlapImportPolicy.isEligible(player)) {
             MochiListSection(
-                header = "需要 CHUNITHM 国服档案",
-                footer = "当前档案为 ${player?.let { "${it.name} · ${games[it.game.ordinal]} · ${it.server.displayName}" } ?: "未选择"}。",
+                header = appString(R.string.text_chunithm_china_profile_required),
+                footer = appString(R.string.text_current_profile, player?.let { "${it.name} · ${games[it.game.ordinal]} · ${it.server.displayName}" } ?: appString(R.string.text_not_selected)),
             ) {
-                MochiListRow("选择或创建档案", leading = { Symbol("users-round") },
+                MochiListRow(appString(R.string.text_choose_or_create_profile), leading = { Symbol("users-round") },
                     onClick = openProfiles, chevron = true)
             }
             return@MochiLargeTitleScaffold
@@ -156,7 +156,7 @@ private fun WahlapImportContent(
         pendingProfile = null
         if (!active || pending != profile.id) return@rememberLauncherForActivityResult
         if (result.resultCode == Activity.RESULT_OK) launchCapture()
-        else captureError = "未授予 VPN 权限，无法启动服务。"
+        else captureError = appString(R.string.text_vpn_permission_is_required_to_start_the)
     }
 
     fun requestStart() {
@@ -165,7 +165,7 @@ private fun WahlapImportContent(
         captureError = null
         copied = false
         if (context.packageManager.getLaunchIntentForPackage(NetLinks.WECHAT) == null) {
-            captureError = "无法打开微信，请确认已安装微信。"
+            captureError = appString(R.string.text_cannot_open_wechat_check_that_it_is)
             return
         }
         val intent = WahlapCapture.prepareIntent(context)
@@ -181,7 +181,7 @@ private fun WahlapImportContent(
         runCatching {
             context.startActivity(checkNotNull(context.packageManager.getLaunchIntentForPackage(NetLinks.WECHAT)))
         }.onFailure {
-            captureError = "无法打开微信，请确认已安装微信。"
+            captureError = appString(R.string.text_cannot_open_wechat_check_that_it_is)
             stopCapture()
         }
     }
@@ -193,16 +193,16 @@ private fun WahlapImportContent(
     if (result != null) {
         val summary = result.summary
         val title = when {
-            summary.updated > 0 -> "导入完成"
-            summary.fetched == 0 -> "未获取到成绩"
-            summary.skipped == summary.fetched -> "未匹配到谱面"
-            else -> "没有新成绩"
+            summary.updated > 0 -> appString(R.string.text_import_complete)
+            summary.fetched == 0 -> appString(R.string.text_no_scores_received)
+            summary.skipped == summary.fetched -> appString(R.string.text_no_matching_charts)
+            else -> appString(R.string.text_no_new_scores)
         }
-        ImportResultCard(ImportNotice(title, "${profile.name} · CHUNITHM · 国服", summary))
+        ImportResultCard(ImportNotice(title, appString(R.string.text_profile_chunithm_china, profile.name), summary))
         if (result.skippedTitles.isNotEmpty()) {
             MochiListSection(
-                header = "未匹配曲目",
-                footer = "共 ${result.skippedTitles.size} 首。可能是曲库未更新，或 WORLD'S END 标题无法唯一匹配。",
+                header = appString(R.string.text_unmatched_songs),
+                footer = appString(R.string.text_total_the_library_may_be_out_of, result.skippedTitles.size),
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(
@@ -214,35 +214,35 @@ private fun WahlapImportContent(
             }
         }
     }
-    if (failure != null) ImportResultCard(ImportNotice("导入失败", failure))
+    if (failure != null) ImportResultCard(ImportNotice(appString(R.string.text_import_failed), failure))
     if (!catalogReady) {
         MochiListSection {
-            MochiListRow("请先下载静态歌曲数据", subtitle = "需要 CHUNITHM 国服曲库来匹配 NET 成绩",
+            MochiListRow(appString(R.string.text_download_song_data_first), subtitle = appString(R.string.text_download_the_chunithm_china_library_to_match),
                 leading = { Symbol("download") }, onClick = staticData, chevron = true)
         }
         return
     }
-    MochiListSectionHeader("步骤 1 · 本地服务")
+    MochiListSectionHeader(appString(R.string.text_step_1_local_service))
     MochiListSection(
         footer = if (phase == WahlapCapture.Phase.Off)
-            "导入期间会临时启用本地 VPN，只处理微信授权，结束后自动关闭。" else null,
+            appString(R.string.text_import_temporarily_enables_a_local_vpn_for) else null,
     ) {
         MochiListRow(
             title = when {
-                state.busy && state.saving -> "正在保存成绩"
-                state.busy -> "本地服务运行中"
-                phase == WahlapCapture.Phase.VpnActive && waitingForWeChat -> "等待微信授权"
-                phase == WahlapCapture.Phase.VpnActive -> "本地服务运行中"
-                phase == WahlapCapture.Phase.Starting -> "正在启动本地服务…"
-                else -> "本地服务未启动"
+                state.busy && state.saving -> appString(R.string.text_saving_scores_detail)
+                state.busy -> appString(R.string.text_local_service_running)
+                phase == WahlapCapture.Phase.VpnActive && waitingForWeChat -> appString(R.string.text_waiting_for_wechat)
+                phase == WahlapCapture.Phase.VpnActive -> appString(R.string.text_local_service_running)
+                phase == WahlapCapture.Phase.Starting -> appString(R.string.text_starting_local_service)
+                else -> appString(R.string.text_local_service_stopped)
             },
             subtitle = when {
-                state.busy && state.saving -> "正在将最佳成绩写入当前档案。"
-                state.busy -> "正在读取六个难度页，请保持网络连接。"
-                waitingForWeChat -> "请按下方链接在微信内完成授权。"
-                phase == WahlapCapture.Phase.VpnActive -> "正在完成导入或关闭服务。"
-                phase == WahlapCapture.Phase.Starting -> "正在建立本地 VPN 与抓取服务。"
-                else -> "准备就绪后启动服务，再通过微信完成授权。"
+                state.busy && state.saving -> appString(R.string.text_saving_best_scores_to_the_current_profile)
+                state.busy -> appString(R.string.text_reading_six_difficulty_pages_stay_connected)
+                waitingForWeChat -> appString(R.string.text_use_the_link_below_to_authorize_in)
+                phase == WahlapCapture.Phase.VpnActive -> appString(R.string.text_finishing_import_or_stopping_service)
+                phase == WahlapCapture.Phase.Starting -> appString(R.string.text_starting_the_local_vpn_and_capture_service)
+                else -> appString(R.string.text_start_the_service_when_ready_then_authorize)
             },
             leading = {
                 if (phase == WahlapCapture.Phase.Starting || state.busy) {
@@ -254,7 +254,7 @@ private fun WahlapImportContent(
         )
     }
     if (state.busy) {
-        MochiListSection(header = "正在导入") {
+        MochiListSection(header = appString(R.string.text_importing_detail)) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -266,13 +266,13 @@ private fun WahlapImportContent(
                     MochiActivityIndicator(size = 20.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            if (state.saving) "正在保存成绩…" else "正在读取 NET 成绩",
+                            if (state.saving) appString(R.string.text_saving_scores) else appString(R.string.text_reading_net_scores),
                             style = MochiTheme.textStyles.body.copy(fontWeight = FontWeight.SemiBold),
                             color = MochiTheme.colorScheme.onSurface,
                         )
                         Text(
-                            if (state.saving) "正在写入当前档案，请稍候。"
-                            else "已获取 ${state.page.coerceAtLeast(0)} / ${state.totalPages} 页",
+                            if (state.saving) appString(R.string.text_saving_to_the_current_profile_please_wait)
+                            else appString(R.string.text_fetched_pages, state.page.coerceAtLeast(0), state.totalPages),
                             style = MochiTheme.textStyles.footnote,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
                         )
@@ -286,23 +286,23 @@ private fun WahlapImportContent(
         }
     } else if (phase == WahlapCapture.Phase.Off) {
         ImportButton(
-            if (result != null || failure != null) "重新启动服务" else "启动服务",
+            if (result != null || failure != null) appString(R.string.text_restart_service) else appString(R.string.text_start_service),
             "shield",
             enabled = ready && pendingProfile == null,
         ) { requestStart() }
     } else {
-        ImportButton("停止服务", "x", primary = false) { stopCapture() }
+        ImportButton(appString(R.string.text_stop_service), "x", primary = false) { stopCapture() }
     }
     if (state.busy && !state.saving) {
-        ImportButton("取消导入", "x", primary = false) { stopCapture() }
+        ImportButton(appString(R.string.text_cancel_import), "x", primary = false) { stopCapture() }
     }
     if (waitingForWeChat) {
         MochiListSection(
-            header = "步骤 2 · 微信授权",
-            footer = "将链接发给微信「文件传输助手」，在微信里点击并完成授权，成绩会自动导入。\n如果微信提示连接超时，请先点「停止服务」。",
+            header = appString(R.string.text_step_2_wechat_authorization),
+            footer = appString(R.string.text_send_the_link_to_file_transfer_in),
         ) {
             MochiListRow(
-                title = if (copied) "已复制授权链接" else "复制授权链接",
+                title = if (copied) appString(R.string.text_authorization_link_copied) else appString(R.string.text_copy_authorization_link),
                 subtitle = NetLinks.ENTRY,
                 leading = { MorphSymbol(if (copied) "check" else "copy") },
                 onClick = {
@@ -312,8 +312,8 @@ private fun WahlapImportContent(
                 },
             )
             MochiListRow(
-                title = "打开微信",
-                subtitle = "发送给文件传输助手后，在微信内点击链接",
+                title = appString(R.string.text_open_wechat),
+                subtitle = appString(R.string.text_send_to_file_transfer_then_open_the),
                 leading = { Symbol("message-circle") },
                 onClick = ::openWeChat,
             )

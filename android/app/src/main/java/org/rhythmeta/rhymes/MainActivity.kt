@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                         .catch { failed = true }
                 }.collectAsState(initial = null)
                 Box(Modifier.fillMaxSize().background(MochiTheme.colorScheme.background)) {
-                    if (failed) Text("无法读取本地档案，原始数据已保留。")
+                    if (failed) Text(appString(R.string.text_cannot_read_local_profiles_original_data_is))
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
                         Rhymes(library, theme, collectionLink, { collectionLink = null },
@@ -521,8 +521,8 @@ internal fun Rhymes(
                             else open(Page.ALIASES)
                         }, login = { open(Page.ACCOUNT) })
                 } else {
-                    MochiLazyLargeTitleScaffold("歌曲详情", navigationIcon = { MochiBackButton(onClick = ::back) }) {
-                        item { Text("暂时无法读取歌曲，请检查曲库。") }
+                    MochiLazyLargeTitleScaffold(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = ::back) }) {
+                        item { Text(appString(R.string.text_cannot_load_song_check_the_library)) }
                     }
                 }
             }

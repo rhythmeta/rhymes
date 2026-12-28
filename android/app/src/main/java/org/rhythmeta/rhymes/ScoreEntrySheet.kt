@@ -155,24 +155,24 @@ internal fun RecordScoreSheet(
     val achievementValue = achievementText.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
     val achievementError = when {
         achievementText.isBlank() -> null
-        achievementValue == null || !achievementValue.isFinite() -> "请输入有效的达成率"
-        achievementValue !in 0.0..101.0 -> "达成率需在 0–101 之间"
+        achievementValue == null || !achievementValue.isFinite() -> appString(R.string.text_enter_a_valid_achievement_rate)
+        achievementValue !in 0.0..101.0 -> appString(R.string.text_achievement_must_be_between_0_and_101)
         else -> null
     }
     val parsedAchievement = achievementValue?.takeIf { it.isFinite() && it in 0.0..101.0 }
     val dxValue = dxText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
     val dxError = when {
         dxText.isBlank() -> null
-        dxValue == null -> "请输入有效的 DX 分数"
-        dxValue < 0 -> "DX 分数不能小于 0"
-        target.maxDx > 0 && dxValue > target.maxDx -> "DX 分数不能超过 ${target.maxDx}"
+        dxValue == null -> appString(R.string.text_enter_a_valid_dx_score)
+        dxValue < 0 -> appString(R.string.text_dx_score_cannot_be_negative)
+        target.maxDx > 0 && dxValue > target.maxDx -> appString(R.string.text_dx_score_cannot_exceed, target.maxDx)
         else -> null
     }
     val scoreValue = scoreText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
     val scoreError = when {
         scoreText.isBlank() -> null
-        scoreValue == null -> "请输入有效的分数"
-        scoreValue !in 0..1_010_000 -> "分数需在 0–1010000 之间"
+        scoreValue == null -> appString(R.string.text_enter_a_valid_score)
+        scoreValue !in 0..1_010_000 -> appString(R.string.text_score_must_be_between_0_and_1)
         else -> null
     }
     val parsedScore = scoreValue?.takeIf { it in 0..1_010_000 }
@@ -243,10 +243,10 @@ internal fun RecordScoreSheet(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
         header = {
             MochiSheetHeader(
-                title = "记录成绩",
+                title = appString(R.string.text_record_score),
                 navigationIcon = {
                     MochiBarIconButton(onClick = close, enabled = !busy) {
-                        Symbol("x", tint = MochiTheme.colorScheme.onSurface, label = "取消")
+                        Symbol("x", tint = MochiTheme.colorScheme.onSurface, label = appString(R.string.text_cancel))
                     }
                 },
                 actions = {
@@ -255,7 +255,7 @@ internal fun RecordScoreSheet(
                             onClick = submit,
                             colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled),
                         ) {
-                            Symbol("check", tint = MochiTheme.colorScheme.onPrimary, label = "保存")
+                            Symbol("check", tint = MochiTheme.colorScheme.onPrimary, label = appString(R.string.text_save))
                         }
                     }
                 },
@@ -266,7 +266,7 @@ internal fun RecordScoreSheet(
     ) {
         ScoreEntrySongCard(profile.game, target)
 
-        MochiListSection(header = "成绩") {
+        MochiListSection(header = appString(R.string.text_scores_detail)) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -292,7 +292,7 @@ internal fun RecordScoreSheet(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = "达成率 (%)",
+                        placeholder = appString(R.string.text_achievement_detail),
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
@@ -311,7 +311,7 @@ internal fun RecordScoreSheet(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = if (target.maxDx > 0) "DX 分数 / ${target.maxDx}" else "DX 分数",
+                        placeholder = if (target.maxDx > 0) appString(R.string.text_dx_score, target.maxDx) else appString(R.string.text_dx_score_detail),
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
@@ -332,7 +332,7 @@ internal fun RecordScoreSheet(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = "分数",
+                        placeholder = appString(R.string.text_score),
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
@@ -345,7 +345,7 @@ internal fun RecordScoreSheet(
             }
         }
 
-        MochiListSection(header = "状态") {
+        MochiListSection(header = appString(R.string.text_status)) {
             if (mai) {
                 ScoreOptionRow("COMBO", "sparkles", maiComboChoices, combo, StatusKind.MaiCombo, !busy) {
                     combo = it.orEmpty()
@@ -356,15 +356,15 @@ internal fun RecordScoreSheet(
                     edited()
                 }
             } else {
-                ScoreOptionRow("CLEAR 状态", "flag", chuniClearChoices, clear, StatusKind.ChuniClear, !busy) {
+                ScoreOptionRow(appString(R.string.text_clear_status), "flag", chuniClearChoices, clear, StatusKind.ChuniClear, !busy) {
                     clear = it.orEmpty()
                     edited()
                 }
-                ScoreOptionRow("COMBO 状态", "sparkles", chuniComboChoices, combo, StatusKind.ChuniCombo, !busy) {
+                ScoreOptionRow(appString(R.string.text_combo_status), "sparkles", chuniComboChoices, combo, StatusKind.ChuniCombo, !busy) {
                     combo = it.orEmpty()
                     edited()
                 }
-                ScoreOptionRow("CHAIN 状态", "link", chuniChainChoices, sync, StatusKind.ChuniChain, !busy) {
+                ScoreOptionRow(appString(R.string.text_chain_status), "link", chuniChainChoices, sync, StatusKind.ChuniChain, !busy) {
                     sync = it.orEmpty()
                     edited()
                 }
@@ -373,7 +373,7 @@ internal fun RecordScoreSheet(
 
         if (failed) {
             Text(
-                text = "保存失败，请重试。",
+                text = appString(R.string.text_could_not_save_try_again_detail),
                 style = MochiTheme.textStyles.footnote,
                 color = MochiTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -384,9 +384,9 @@ internal fun RecordScoreSheet(
 
         MochiLoadingButton(
             onClick = submit,
-            text = "保存成绩",
+            text = appString(R.string.text_save_score),
             loading = busy,
-            loadingText = "保存中…",
+            loadingText = appString(R.string.text_saving),
             enabled = valid,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -473,7 +473,7 @@ private fun ScoreOptionRow(
     select: (String?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val items = remember(choices) { choices.map { MochiItem(it.label) }.toImmutableList() }
+    val items = remember(choices) { choices.map { MochiItem(gameLabel(it.label)) }.toImmutableList() }
     val current = selectedValue?.takeIf { it.isNotEmpty() }
     val selectedIndex = choices.indexOfFirst { it.value == current }.coerceAtLeast(0)
     val tint = statusTint(kind, current)
@@ -495,7 +495,7 @@ private fun ScoreOptionRow(
                 selectedIndex = selectedIndex,
             ) {
                 Text(
-                    text = choices.getOrNull(selectedIndex)?.label.orEmpty(),
+                    text = gameLabel(choices.getOrNull(selectedIndex)?.label.orEmpty()),
                     style = MochiTheme.textStyles.body,
                     color = tint ?: MochiTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -511,7 +511,7 @@ private fun ScoreOptionRow(
 
 @Composable
 private fun ScoreEntryBestCard(game: Game, best: Play) {
-    MochiListSection(header = "当前最佳") {
+    MochiListSection(header = appString(R.string.text_current_best)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

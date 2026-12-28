@@ -69,13 +69,13 @@ internal fun ProfileEditor(
     }
     val autoLabel = game.automaticVersionLabel(server, index)
     val versionLabels = remember(index, game, versions, autoLabel) {
-        listOf("自动 · $autoLabel") + versions.map { index.badge(game, it) }
+        listOf(appString(R.string.text_auto_detail, autoLabel)) + versions.map { index.badge(game, it) }
     }
     ProfileSheetLayout(
         title = when {
-            importGame != null -> "创建档案并导入收藏夹"
-            original == null -> "创建档案"
-            else -> "编辑档案"
+            importGame != null -> appString(R.string.text_create_profile_and_import_collection)
+            original == null -> appString(R.string.text_create_profile)
+            else -> appString(R.string.text_edit_profile)
         },
         cancel = cancel,
         busy = busy,
@@ -85,7 +85,7 @@ internal fun ProfileEditor(
                 onClick = { save(Profile(id, name.trim(), game, server, title.trim(), version, file), cropped) },
                 enabled = name.isNotBlank() && !loading && !busy,
                 colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled),
-            ) { Symbol("check", tint = colors.onPrimary, label = "保存") }
+            ) { Symbol("check", tint = colors.onPrimary, label = appString(R.string.text_save)) }
         },
     ) {
         Column(
@@ -98,7 +98,7 @@ internal fun ProfileEditor(
                 MochiButton(onClick = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, enabled = !busy && !loading, style = MochiButtonStyle.Tonal) {
-                    Text(if (loading) "读取中…" else "更换头像")
+                    Text(if (loading) appString(R.string.text_reading) else appString(R.string.text_change_avatar))
                 }
                 if (file != null || cropped != null) {
                     val red = MochiTheme.colorScheme.error
@@ -116,30 +116,30 @@ internal fun ProfileEditor(
                             pressedContainer = red.copy(alpha = 0.22f),
                             glow = red.copy(alpha = 0.16f),
                         ),
-                    ) { Text("清除头像") }
+                    ) { Text(appString(R.string.text_remove_avatar)) }
                 }
             }
-            if (failed) Text("无法读取照片，请重新选择。", color = MochiTheme.colorScheme.error)
+            if (failed) Text(appString(R.string.text_cannot_read_photo_choose_another), color = MochiTheme.colorScheme.error)
         }
-        MochiListSection(header = "基本信息") {
+        MochiListSection(header = appString(R.string.text_basic_info)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MochiTextField(name, { name = it.take(32) }, Modifier.fillMaxWidth(), placeholder = "名字")
-                MochiTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = "称号")
+                MochiTextField(name, { name = it.take(32) }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_name_detail))
+                MochiTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_titles))
             }
         }
-        MochiListSection(header = "游戏、服务器与版本") {
+        MochiListSection(header = appString(R.string.text_game_server_and_version)) {
             if (original == null && importGame == null) {
-                OptionRow("游戏", "gamepad-2", games, game.ordinal) {
+                OptionRow(appString(R.string.text_game), "gamepad-2", games, game.ordinal) {
                     if (game != Game.entries[it]) version = null
                     game = Game.entries[it]
                 }
             } else {
-                MochiListRow("游戏", value = games[game.ordinal], leading = { Symbol("gamepad-2") })
+                MochiListRow(appString(R.string.text_game), value = games[game.ordinal], leading = { Symbol("gamepad-2") })
             }
-            OptionRow("服务器", "globe", serverNames, serverOrder.indexOf(server)) {
+            OptionRow(appString(R.string.text_server), "globe", serverNames, serverOrder.indexOf(server)) {
                 server = serverOrder[it]
             }
-            OptionRow("版本", "history", versionLabels, versions.indexOf(version) + 1) {
+            OptionRow(appString(R.string.text_version), "history", versionLabels, versions.indexOf(version) + 1) {
                 version = versions.getOrNull(it - 1)
             }
         }
@@ -185,7 +185,7 @@ internal fun ProfileSheetLayout(
                 title = title,
                 navigationIcon = {
                     MochiBarIconButton(onClick = cancel, enabled = !busy) {
-                        Symbol("x", tint = MochiTheme.colorScheme.onSurface, label = "取消")
+                        Symbol("x", tint = MochiTheme.colorScheme.onSurface, label = appString(R.string.text_cancel))
                     }
                 },
                 actions = actions,

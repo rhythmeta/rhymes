@@ -48,14 +48,14 @@ internal fun CollectibleDetailPage(
             .mapValues { (_, plays) -> plays.maxBy { it.result.pointsValue }.result }
     }
     fun copy(value: String) {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("收藏品详情", value))
-        toast.show("已复制")
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(appString(R.string.text_collectible_details), value))
+        toast.show(appString(R.string.text_copied))
     }
     var busy by remember { mutableStateOf(false) }
     val title = entry.kind == "title"
     val selected = if (title) profile.title == entry.name else profile.avatarFile?.startsWith("icon-${entry.id}-") == true
-    val field = if (title) "称号" else "头像"
-    MochiLazyLargeTitleScaffold("收藏品详情", navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
+    val field = if (title) appString(R.string.text_titles) else appString(R.string.text_icons)
+    MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
         item {
             MochiListSection {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -81,26 +81,26 @@ internal fun CollectibleDetailPage(
                 scope.launch {
                     try {
                         applyCollectible(context, profile.id, entry, save)
-                        toast.show("已更新当前$field")
+                        toast.show(appString(R.string.text_updated, field))
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
-                        toast.show("更新${field}失败")
+                        toast.show(appString(R.string.text_could_not_update, field))
                     } finally {
                         busy = false
                     }
                 }
             }, modifier = Modifier.fillMaxWidth(), enabled = !selected && !busy) {
                 if (busy) MochiActivityIndicator(size = 18.dp)
-                Text(if (selected) "当前$field" else "设为当前$field")
+                Text(if (selected) appString(R.string.text_current, field) else appString(R.string.text_set_as_current, field))
             }
         }
-        if (title) item { CollectibleInfo("原文", entry.name, translation?.name, ::copy) }
-        if (description.isNotBlank()) item { CollectibleInfo("说明", description, entry.descriptionText(translation), ::copy) }
+        if (title) item { CollectibleInfo(appString(R.string.text_original_text), entry.name, translation?.name, ::copy) }
+        if (description.isNotBlank()) item { CollectibleInfo(appString(R.string.text_description), description, entry.descriptionText(translation), ::copy) }
         entry.condition?.takeIf { it.isNotBlank() }?.let { condition ->
-            item { CollectibleInfo("获取条件", condition, translation?.condition, ::copy) }
+            item { CollectibleInfo(appString(R.string.text_how_to_unlock), condition, translation?.condition, ::copy) }
         }
-        listOf("partner" to "关联搭档", "chara" to "关联旅行伙伴").forEach { (kind, label) ->
+        listOf("partner" to appString(R.string.text_related_partners), "chara" to appString(R.string.text_related_travel_companions)).forEach { (kind, label) ->
             val related = associated[kind].orEmpty()
             if (related.isNotEmpty()) item {
                 MochiListSection(header = label) {
@@ -114,12 +114,12 @@ internal fun CollectibleDetailPage(
                 }
             }
         }
-        if (songs.isNotEmpty()) item { MochiListSectionHeader("关联歌曲") }
+        if (songs.isNotEmpty()) item { MochiListSectionHeader(appString(R.string.text_related_songs)) }
         itemsIndexed(songs) { index, (ref, match) ->
             if (match == null) {
                 MochiListSection {
                     MochiListRow(ref.title.ifBlank { "ID ${ref.id}" }, chevron = true, onClick = { unlisted(ref) },
-                        subtitle = listOfNotNull(ref.id?.let { "ID $it" }, "当前曲库暂未收录").joinToString(" · "))
+                        subtitle = listOfNotNull(ref.id?.let { "ID $it" }, appString(R.string.text_not_in_the_current_catalog)).joinToString(" · "))
                 }
             } else {
                 val row = remember(match, profile, catalog) { match.first.asRow(profile, catalog) }
@@ -179,13 +179,13 @@ internal fun UnlistedSongPage(
     val linked by produceState<List<Collectible>>(emptyList(), ref, records) {
         value = withContext(Dispatchers.Default) { ref.linkedItems(records) }
     }
-    MochiLazyLargeTitleScaffold("歌曲详情", navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 10.dp) {
+    MochiLazyLargeTitleScaffold(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 10.dp) {
         item {
             MochiListSection {
-                MochiListRow(ref.title, subtitle = listOfNotNull(ref.id?.let { "ID $it" }, "当前曲库暂未收录").joinToString(" · "))
+                MochiListRow(ref.title, subtitle = listOfNotNull(ref.id?.let { "ID $it" }, appString(R.string.text_not_in_the_current_catalog)).joinToString(" · "))
             }
         }
-        if (linked.isNotEmpty()) item { MochiListSectionHeader("关联收藏品") }
+        if (linked.isNotEmpty()) item { MochiListSectionHeader(appString(R.string.text_related_collectibles)) }
         items(linked, key = { it.key }) { item ->
             val from = "unlisted:${item.key}"
             val surface = MochiDefaults.groupedContainer()

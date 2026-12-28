@@ -14,7 +14,7 @@ class CatalogService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "静态数据下载", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, appString(R.string.text_game_data_downloads), NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -43,11 +43,11 @@ class CatalogService : Service() {
             val info = if (covers.active) {
                 saved += covers.saved
                 total += covers.total
-                "封面 ${covers.saved}/${covers.total} · ${covers.bytesPerSecond.speed()}"
+                appString(R.string.text_covers, covers.saved, covers.total, covers.bytesPerSecond.speed())
             } else when (bundle.stage) {
-                UpdateStage.DOWNLOADING -> bundle.progress?.let { "Bundle ${(it * 100).toInt()}%" } ?: "下载 Bundle"
-                UpdateStage.VERIFYING, UpdateStage.APPLYING -> "正在导入曲库"
-                else -> "检查版本"
+                UpdateStage.DOWNLOADING -> bundle.progress?.let { "Bundle ${(it * 100).toInt()}%" } ?: appString(R.string.text_download_bundle)
+                UpdateStage.VERIFYING, UpdateStage.APPLYING -> appString(R.string.text_importing_library)
+                else -> appString(R.string.text_check_version)
             }
             "${games[game.ordinal]} · $info"
         }
@@ -56,8 +56,8 @@ class CatalogService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(if (total > 0) "正在下载封面 · ${saved * 100 / total}%" else "正在更新静态数据")
-            .setContentText(lines.joinToString("  ").ifEmpty { "准备下载" })
+            .setContentTitle(if (total > 0) appString(R.string.text_downloading_covers, saved * 100 / total) else appString(R.string.text_updating_game_data))
+            .setContentText(lines.joinToString("  ").ifEmpty { appString(R.string.text_preparing_download) })
             .setContentIntent(open)
             .setProgress(total, saved, total == 0)
             .setOnlyAlertOnce(true)

@@ -95,7 +95,7 @@ internal fun SongCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 MochiMarqueeText(title, Modifier.fillMaxWidth().height(20.dp), color = colors.onSurface,
                     style = MochiTheme.textStyles.body.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold))
-                MochiMarqueeText(row.song?.artist?.ifBlank { "未知艺术家" } ?: row.subtitle,
+                MochiMarqueeText(row.song?.artist?.ifBlank { appString(R.string.text_unknown_artist) } ?: row.subtitle,
                     Modifier.fillMaxWidth().height(16.dp), color = colors.onSurfaceVariant,
                     style = MochiTheme.textStyles.footnote.copy(fontSize = 12.sp, lineHeight = 16.sp))
             }

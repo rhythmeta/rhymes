@@ -143,52 +143,52 @@ internal fun SdgaPage(
                 extra = ""
                 saved = service.savedCredential(player.id)
                 val title = when {
-                    result.updated > 0 -> "导入完成"
-                    result.fetched == 0 -> "未获取到成绩"
-                    result.fetched == result.skipped -> "未匹配到谱面"
-                    else -> "没有新成绩"
+                    result.updated > 0 -> appString(R.string.text_import_complete)
+                    result.fetched == 0 -> appString(R.string.text_no_scores_received)
+                    result.fetched == result.skipped -> appString(R.string.text_no_matching_charts)
+                    else -> appString(R.string.text_no_new_scores)
                 }
-                notice = ImportNotice(title, "${player.name} · maimai · 国际服", result)
+                notice = ImportNotice(title, appString(R.string.text_profile_maimai_international, player.name), result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (saving) "无法保存成绩，请检查目标档案和存储空间。" else sdgaError(e)
-                notice = ImportNotice("导入失败", message)
+                val message = if (saving) appString(R.string.text_cannot_save_scores_check_the_target_profile) else sdgaError(e)
+                notice = ImportNotice(appString(R.string.text_import_failed), message)
             } finally {
                 target = null
             }
         }
     }
 
-    MochiLargeTitleScaffold(title = "通过 SDGA 导入", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLargeTitleScaffold(title = appString(R.string.text_import_through_sdga), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
-            MochiListRow("SDGA", subtitle = "输入实体卡 IDm 或 Access Code，更新国际服最佳成绩。",
+            MochiListRow("SDGA", subtitle = appString(R.string.text_enter_the_idm_or_access_code_on),
                 leading = { Symbol("globe") })
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         HomeProfileCard(player, best, profiles, activate, {})
         notice?.let { ImportResultCard(it) }
         if (busy) {
             MochiListSection {
-                MochiListRow("正在导入成绩…", subtitle = target?.name,
+                MochiListRow(appString(R.string.text_importing_scores), subtitle = target?.name,
                     leading = { MochiActivityIndicator(size = 22.dp) })
             }
             return@MochiLargeTitleScaffold
         }
         if (!ready) {
-            MochiListSection { MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true) }
+            MochiListSection { MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true) }
             return@MochiLargeTitleScaffold
         }
         if (!service.isConfigured) {
             MochiListSection {
-                MochiListRow("当前客户端缺少 SDGA 配置", subtitle = "无法进行国际服导入，请使用包含部署配置的客户端版本。",
+                MochiListRow(appString(R.string.text_missing_sdga_configuration), subtitle = appString(R.string.text_international_imports_require_a_build_with_deployment),
                     leading = { Symbol("circle-alert") })
             }
             return@MochiLargeTitleScaffold
         }
 
-        MochiListSection(header = "网络出口", footer = "国际服会按地区限制访问，请确认当前出口后再试。") {
+        MochiListSection(header = appString(R.string.text_network_exit), footer = appString(R.string.text_access_varies_by_region_check_your_network)) {
             val info = egress
             val subtitle = info?.let {
                 listOfNotNull(
@@ -199,9 +199,9 @@ internal fun SdgaPage(
             MochiListRow(
                 title = when {
                     info != null -> info.address
-                    egressLoading -> "正在检查出口地址…"
-                    egressFailed -> "无法读取出口地址"
-                    else -> "正在检查出口地址…"
+                    egressLoading -> appString(R.string.text_checking_public_ip)
+                    egressFailed -> appString(R.string.text_cannot_retrieve_public_ip)
+                    else -> appString(R.string.text_checking_public_ip)
                 },
                 subtitle = subtitle,
                 leading = { Symbol("globe") },
@@ -211,9 +211,9 @@ internal fun SdgaPage(
         }
 
         if (service.countries.isNotEmpty()) {
-            MochiListSection(header = "机台地区", footer = "自动会轮换全部地区和机厅；选择具体地区时优先使用该地区的机台。") {
-                val countryLabels = listOf("自动（全部地区）") + service.countries.map { RegionNames.displayName(it) }
-                OptionRow("国家或地区", "globe", countryLabels, service.countries.indexOf(country) + 1) { index ->
+            MochiListSection(header = appString(R.string.text_cabinet_region), footer = appString(R.string.text_auto_rotates_through_all_regions_and_arcades)) {
+                val countryLabels = listOf(appString(R.string.text_automatic_all_regions)) + service.countries.map { RegionNames.displayName(it) }
+                OptionRow(appString(R.string.text_country_or_region), "globe", countryLabels, service.countries.indexOf(country) + 1) { index ->
                     country = if (index == 0) null else service.countries[index - 1]
                     service.selectCountry(country)
                     places = service.places(country)
@@ -221,9 +221,9 @@ internal fun SdgaPage(
                     notice = null
                 }
                 if (places.isNotEmpty()) {
-                    val placeLabels = listOf("自动（全部机厅）") + places.map { it.displayName }
+                    val placeLabels = listOf(appString(R.string.text_automatic_all_arcades)) + places.map { it.displayName }
                     val placeIndex = places.indexOfFirst { it.placeId == placeId } + 1
-                    OptionRow("机厅", "map-pin", placeLabels, placeIndex.coerceAtLeast(0)) { index ->
+                    OptionRow(appString(R.string.text_arcade), "map-pin", placeLabels, placeIndex.coerceAtLeast(0)) { index ->
                         placeId = if (index == 0) null else places[index - 1].placeId
                         service.selectPlace(placeId)
                         notice = null
@@ -233,45 +233,45 @@ internal fun SdgaPage(
         }
 
         saved?.let { credential ->
-            MochiListSection(header = "已保存的凭据", footer = "凭据加密保存在本机，仅用于当前档案快速导入。") {
+            MochiListSection(header = appString(R.string.text_saved_credential), footer = appString(R.string.text_credentials_are_encrypted_on_this_device_for)) {
                 MochiListRow(
-                    title = credential.playerName.ifBlank { "已保存的玩家" },
+                    title = credential.playerName.ifBlank { appString(R.string.text_saved_player) },
                     subtitle = listOfNotNull(
                         credential.masked,
                         credential.extra.takeIf { it.isNotBlank() },
                     ).joinToString(" · "),
                     leading = { Symbol("user") },
                 )
-                MochiListRow("忘记凭据", leading = { Symbol("unlink") }, onClick = { confirmForget = true })
+                MochiListRow(appString(R.string.text_forget_credential), leading = { Symbol("unlink") }, onClick = { confirmForget = true })
             }
-            ImportButton("快速导入", "refresh-cw") { start(quick = true) }
+            ImportButton(appString(R.string.text_quick_import), "refresh-cw") { start(quick = true) }
         }
 
-        MochiListSection(header = "卡片凭据",
-            footer = "16 位 IDm 或 20 位 Access Code。PMm / M1 UID 可填在第二个输入框，Aime 卡可留空。") {
+        MochiListSection(header = appString(R.string.text_card_details),
+            footer = appString(R.string.text_enter_a_16_digit_idm_or_20)) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 MochiTextField(credential, { credential = it.take(128); notice = null },
-                    Modifier.fillMaxWidth(), placeholder = "IDm 或 Access Code")
+                    Modifier.fillMaxWidth(), placeholder = appString(R.string.text_idm_or_access_code))
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 val extraLabel = when (kind) {
-                    SdgaCredentialKind.IDM -> "PMm（16 位，Aime 卡可留空）"
-                    SdgaCredentialKind.ACCESS_CODE -> "M1 UID（8 位，可选）"
-                    null -> "PMm / M1 UID（可选）"
+                    SdgaCredentialKind.IDM -> appString(R.string.text_pmm_16_digits_optional_for_aime)
+                    SdgaCredentialKind.ACCESS_CODE -> appString(R.string.text_m_1_uid_8_digits_optional)
+                    null -> appString(R.string.text_pmm_m_1_uid_optional)
                 }
                 MochiTextField(extra, { extra = it.take(64); notice = null },
                     Modifier.fillMaxWidth(), placeholder = extraLabel)
             }
         }
         ImportButton(
-            if (nfcListening) "停止读卡" else "读取实体卡（NFC）", "nfc",
+            if (nfcListening) appString(R.string.text_stop_reading) else appString(R.string.text_read_card_nfc), "nfc",
             primary = false, enabled = nfcScanner?.supported == true,
         ) { toggleNfc() }
         val nfcMessage = when (nfcStatus) {
-            NfcStatus.Listening -> "请将实体卡贴近手机背面的 NFC 感应区…"
-            NfcStatus.Failed -> "未读取到可用卡片，请重试。"
-            NfcStatus.Unsupported -> "此设备不支持 NFC，请手动输入卡片信息。"
-            NfcStatus.Disabled -> "NFC 已关闭，请在系统设置中开启后重试。"
+            NfcStatus.Listening -> appString(R.string.text_hold_your_card_near_the_nfc_sensor)
+            NfcStatus.Failed -> appString(R.string.text_no_supported_card_detected_try_again)
+            NfcStatus.Unsupported -> appString(R.string.text_nfc_is_unavailable_enter_card_details_manually)
+            NfcStatus.Disabled -> appString(R.string.text_turn_on_nfc_in_system_settings_and)
             NfcStatus.Idle, NfcStatus.Done -> null
         }
         if (nfcMessage != null) {
@@ -287,15 +287,15 @@ internal fun SdgaPage(
                     chevron = nfcStatus == NfcStatus.Disabled)
             }
         }
-        ImportButton("导入成绩", "download", enabled = kind != null) { start(quick = false) }
+        ImportButton(appString(R.string.text_import_scores), "download", enabled = kind != null) { start(quick = false) }
     }
 
     MochiDialog(visible = confirmForget, onDismissRequest = { confirmForget = false },
-        title = "忘记已保存的凭据？",
-        message = "仅删除当前档案保存的卡片凭据，已导入的成绩不受影响。",
+        title = appString(R.string.text_forget_saved_credentials),
+        message = appString(R.string.text_only_this_profile_s_card_details_will),
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirmForget = false },
-            MochiDialogAction("忘记凭据", MochiDialogActionRole.Destructive) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirmForget = false },
+            MochiDialogAction(appString(R.string.text_forget_credential), MochiDialogActionRole.Destructive) {
                 confirmForget = false
                 service.forgetCredential(player.id)
                 saved = null
@@ -307,26 +307,26 @@ internal fun SdgaPage(
 private fun sdgaError(error: Exception): String {
     val code = (error as? DirectImportException)?.code ?: error.message.orEmpty()
     return when {
-        code == "sdga_not_configured" -> "当前客户端缺少国际服配置。"
-        code == "sdga_invalid_credential" -> "无法识别凭据，请输入 16 位 IDm 或 20 位 Access Code。"
-        code == "sdga_pmm_required" -> "此 IDm 还需要填写 16 位 PMm。"
-        code == "sdga_no_access_code" -> "AiMeDB 没有找到该卡对应的 Access Code。请检查 IDm 和 PMm，或确认卡片已注册国际服。"
-        code == "sdga_no_account_no_uid" -> "未找到该 Access Code 对应的账号。请检查 20 位数字；如果卡片有 M1 UID，请填写。"
-        code == "sdga_no_account" -> "该卡片没有关联账号。"
-        code == "sdga_locked" -> "该卡片已被锁定或封禁。"
-        code == "sdga_no_response" -> "AiMeDB 已接受连接但没有响应。当前网络出口可能被拒绝，或节点屏蔽了 22345 端口。"
-        code == "sdga_network" || code == "sdga_bad_response" -> "无法连接 AiMeDB。如开启代理，请让 aime.naominet.jp 直连，或使用允许 TCP 22345 的节点。"
-        code == "game_network" -> "无法连接国际服游戏服务器，请检查网络或代理。"
-        code == "game_empty_response" || code.startsWith("game_empty_text_") -> "服务器返回了空响应，通常是当前网络出口被地区限制。"
-        code == "sdga_no_cabinet" -> "所选地区没有可用机台。"
-        code == "game_account_already_logged_in" || code == "game_login_100" -> "玩家仍在线机台登录中，请结束游戏后稍候再试。"
-        code.startsWith("game_login_") -> "登录失败（代码 ${code.removePrefix("game_login_")}），请稍后再试。"
-        code == "sdga_no_saved_credential" -> "没有已保存的凭据，请重新输入。"
-        code == "game_preview_error" -> "获取玩家信息失败，请稍后再试。"
-        code.startsWith("game_pagination_") -> "获取成绩失败，请稍后再试。"
-        code.startsWith("game_bad_json_") -> "服务器返回的数据格式异常。"
-        code.startsWith("game_http_") -> "服务器返回异常，请稍后再试。"
-        else -> "请检查网络、卡片凭据和机台地区后重试。"
+        code == "sdga_not_configured" -> appString(R.string.text_international_server_settings_are_missing)
+        code == "sdga_invalid_credential" -> appString(R.string.text_invalid_credentials_enter_a_16_digit_idm)
+        code == "sdga_pmm_required" -> appString(R.string.text_this_idm_also_requires_a_16_digit)
+        code == "sdga_no_access_code" -> appString(R.string.text_aimedb_found_no_access_code_for_this)
+        code == "sdga_no_account_no_uid" -> appString(R.string.text_no_account_for_this_access_code_check)
+        code == "sdga_no_account" -> appString(R.string.text_no_account_linked_to_this_card)
+        code == "sdga_locked" -> appString(R.string.text_card_locked_or_suspended)
+        code == "sdga_no_response" -> appString(R.string.text_aimedb_did_not_respond_after_connecting_the)
+        code == "sdga_network" || code == "sdga_bad_response" -> appString(R.string.text_cannot_connect_to_aimedb_check_proxy_settings)
+        code == "game_network" -> appString(R.string.text_cannot_connect_to_the_international_server_check)
+        code == "game_empty_response" || code.startsWith("game_empty_text_") -> appString(R.string.text_empty_server_response_regional_restrictions_may_apply)
+        code == "sdga_no_cabinet" -> appString(R.string.text_no_available_cabinets_in_this_region)
+        code == "game_account_already_logged_in" || code == "game_login_100" -> appString(R.string.text_still_signed_in_at_the_cabinet_end)
+        code.startsWith("game_login_") -> appString(R.string.text_sign_in_failed_code_try_again_later, code.removePrefix("game_login_"))
+        code == "sdga_no_saved_credential" -> appString(R.string.text_no_saved_credentials_enter_them_again)
+        code == "game_preview_error" -> appString(R.string.text_cannot_fetch_player_data_try_again_later)
+        code.startsWith("game_pagination_") -> appString(R.string.text_cannot_fetch_scores_try_again_later)
+        code.startsWith("game_bad_json_") -> appString(R.string.text_unexpected_server_response_format)
+        code.startsWith("game_http_") -> appString(R.string.text_server_error_try_again_later)
+        else -> appString(R.string.text_check_your_connection_card_details_and_cabinet)
     }
 }
 
@@ -336,14 +336,14 @@ internal fun SdgaProfilePicker(
 ) {
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
-    MochiLargeTitleScaffold("通过 SDGA 导入", navigationIcon = { MochiBackButton(onClick = back) }) {
-        MochiListSection(header = "请选择 maimai 国际服档案", footer = if (failed) "档案切换失败，请重试。" else null) {
+    MochiLargeTitleScaffold(appString(R.string.text_import_through_sdga), navigationIcon = { MochiBackButton(onClick = back) }) {
+        MochiListSection(header = appString(R.string.text_select_an_international_maimai_profile), footer = if (failed) appString(R.string.text_could_not_switch_profiles_try_again) else null) {
             profiles.forEach { profile ->
                 MochiListRow(profile.name, subtitle = profile.title.takeIf { it.isNotBlank() },
                     leading = { PlayerAvatar(profile.avatarFile, 36.dp) },
                     onClick = { scope.launch { failed = !activate(profile.id) } })
             }
-            if (profiles.isEmpty()) MochiListRow("创建档案", onClick = create, chevron = true)
+            if (profiles.isEmpty()) MochiListRow(appString(R.string.text_create_profile), onClick = create, chevron = true)
         }
     }
 }

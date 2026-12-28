@@ -113,7 +113,7 @@ internal fun ScannerPage(
         val owner = try {
             withContext(Dispatchers.Default) { ScanSession(files, profile, catalog, aliases) }
         } catch (e: LinkageError) {
-            failure = "运行库加载失败，请清理后重新下载"
+            failure = appString(R.string.text_cannot_load_runtime_clear_it_and_download)
             return@LaunchedEffect
         }
         failure = null
@@ -165,12 +165,12 @@ internal fun ScannerPage(
             code = qr
             reading = found
             if (qr == null && found == null && owner != null) {
-                toast("未识别到匹配歌曲，请重新扫描")
+                toast(appString(R.string.text_no_matching_song_scan_again))
                 image = null
             }
         } catch (e: CancellationException) { throw e }
-        catch (e: LinkageError) { failure = "运行库加载失败，请清理后重新下载" }
-        catch (e: Exception) { failure = e.localizedMessage ?: "识别失败" }
+        catch (e: LinkageError) { failure = appString(R.string.text_cannot_load_runtime_clear_it_and_download) }
+        catch (e: Exception) { failure = e.localizedMessage ?: appString(R.string.text_recognition_failed) }
         finally { processing = false }
     }
     LaunchedEffect(active, image, reading, entry) {
@@ -210,8 +210,8 @@ internal fun ScannerPage(
                                 failure = null
                             }
                         } catch (e: CancellationException) { throw e }
-                        catch (e: LinkageError) { failure = "运行库加载失败，请清理后重新下载" }
-                        catch (e: Exception) { failure = e.localizedMessage ?: "识别失败" }
+                        catch (e: LinkageError) { failure = appString(R.string.text_cannot_load_runtime_clear_it_and_download) }
+                        catch (e: Exception) { failure = e.localizedMessage ?: appString(R.string.text_recognition_failed) }
                     }.also { it.invokeOnCompletion { bitmap.recycle() } }
                 }, onLandscapeChanged = {
                     if (it != landscape) {
@@ -227,16 +227,16 @@ internal fun ScannerPage(
             Box(preview)
             if (!granted) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Symbol("camera", Color.White, 48)
-                Text("实时扫描需要相机权限", color = Color.White)
-                MochiButton({ request.launch(permission) }) { Text("允许使用相机") }
+                Text(appString(R.string.text_camera_access_is_required_for_live_scanning), color = Color.White)
+                MochiButton({ request.launch(permission) }) { Text(appString(R.string.text_allow_camera_access)) }
             }
         }
         if (boxes && active && image == null && code == null) overlay?.let { ScannerDebugOverlay(it, Modifier.fillMaxSize()) }
         Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)) {
-            if (image != null) MochiBarIconButton({ resume() }) { Symbol("x", label = "返回实时扫描") }
+            if (image != null) MochiBarIconButton({ resume() }) { Symbol("x", label = appString(R.string.text_back_to_live_scan)) }
             val openAlbum = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             if (backdrop == null) {
-                MochiBarIconButton(openAlbum) { Symbol("images", label = "选择照片") }
+                MochiBarIconButton(openAlbum) { Symbol("images", label = appString(R.string.text_choose_photo)) }
             } else {
                 val presses = remember { MutableInteractionSource() }
                 MochiGlassSurface(
@@ -246,7 +246,7 @@ internal fun ScannerPage(
                         interactionSource = presses, indication = null, role = Role.Button, onClick = openAlbum,
                     ),
                 ) {
-                    Symbol("images", tint = LocalContentColor.current, label = "选择照片")
+                    Symbol("images", tint = LocalContentColor.current, label = appString(R.string.text_choose_photo))
                 }
             }
         }
@@ -255,11 +255,11 @@ internal fun ScannerPage(
         val error = failure
         val panel = when {
             qr != null -> ScanPanel.Code(qr)
-            processing -> ScanPanel.Notice("正在识别照片…")
-            profile == null -> ScanPanel.Notice("选择玩家档案", action = profiles)
-            catalog == null -> ScanPanel.Notice("下载曲库", action = staticData)
-            !ready -> ScanPanel.Notice("下载扫描资源", "前往静态数据下载运行库和识别模型", action = scanData)
-            error != null -> ScanPanel.Notice(error, if (image == null) "点击重试" else "返回实时扫描", chevron = false) { resume() }
+            processing -> ScanPanel.Notice(appString(R.string.text_scanning_photo))
+            profile == null -> ScanPanel.Notice(appString(R.string.text_choose_player_profile), action = profiles)
+            catalog == null -> ScanPanel.Notice(appString(R.string.text_download_song_library), action = staticData)
+            !ready -> ScanPanel.Notice(appString(R.string.text_download_scan_resources), appString(R.string.text_download_runtimes_and_recognition_models_in_game), action = scanData)
+            error != null -> ScanPanel.Notice(error, if (image == null) appString(R.string.text_tap_to_retry) else appString(R.string.text_back_to_live_scan), chevron = false) { resume() }
             hit != null -> key(hit.song, hit.chart, hit.isScore) {
                 // Refresh OCR fields in place. Outgoing cards keep their last reading until the exit finishes.
                 val latest = rememberUpdatedState(hit)
@@ -284,9 +284,9 @@ internal fun ScannerPage(
                 val chart = result.chart ?: return@MochiBlurCrossfade
                 MochiBarIconButton({
                     val description = "${result.song.title} · ${chart.level()} · ${result.result?.display().orEmpty()}"
-                    camera.capture(context, description) { toast(if (it) "照片已保存" else "照片保存失败") }
+                    camera.capture(context, description) { toast(if (it) appString(R.string.text_photo_saved) else appString(R.string.text_photo_could_not_be_saved)) }
                 }, enabled = target === capture) {
-                    Box(Modifier.rotate(rotation.toFloat())) { Symbol("camera", label = "保存照片") }
+                    Box(Modifier.rotate(rotation.toFloat())) { Symbol("camera", label = appString(R.string.text_save_photo)) }
                 }
             }
         }) {
@@ -296,7 +296,7 @@ internal fun ScannerPage(
                 when (displayed) {
                     null -> Unit
                     is ScanPanel.Code -> MochiListSection {
-                        MochiListRow("SGWCMAID 码", subtitle = "点击导入 maimai 国服成绩",
+                        MochiListRow(appString(R.string.text_sgwcmaid_code), subtitle = appString(R.string.text_tap_to_import_maimai_scores_from_china),
                             leading = { Symbol("qr-code") }, chevron = true, enabled = current,
                             onClick = { resume(); openImport(displayed.value) })
                     }
@@ -327,7 +327,7 @@ internal fun ScannerPage(
             if (profile != null) RecordScoreSheet(profile, target, { sheet.hide() }) { play ->
                 record(play)
                 saved = true
-                toast("已保存")
+                toast(appString(R.string.text_saved))
             }
         }
     }

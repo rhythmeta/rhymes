@@ -110,7 +110,7 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
         }
         val text=response.bodyAsText()
         val payload=runCatching { json.parseToJsonElement(text) }.getOrElse { JsonObject(emptyMap()) }
-        if(!response.status.isSuccess())throw RhythmetaApiError(response.status.value,(payload as? JsonObject)?.get("message")?.jsonPrimitive?.content?:"请求失败 (${response.status.value})")
+        if(!response.status.isSuccess())throw RhythmetaApiError(response.status.value,(payload as? JsonObject)?.get("message")?.jsonPrimitive?.content?:SharedMessage.RequestFailed(response.status.value))
         return payload
     }
     suspend fun listBackups(clientId: String): List<CloudBackup> {
@@ -131,7 +131,7 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
             rows += page.rows
             cursor = page.nextCursor
             if (page.complete) break
-            check(cursor != null && cursors.add(cursor)) { "社区别名同步不完整，请重试。" }
+            check(cursor != null && cursors.add(cursor)) { SharedMessage.AliasSyncIncompleteTryAgain() }
         } while (true)
         return rows.filter { it.status == "approved" && it.aliasText.isNotBlank() }
             .map { it.copy(aliasText = it.aliasText.trim()) }
@@ -187,20 +187,20 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
     }
     suspend fun download(backup:CloudBackup):List<BackupSnapshot> {
         checkBackup(backup.game in listOf("maimaid", "chunithmd", "rhymes") && backup.formatVersion == 1,
-            "不支持此备份版本。")
-        checkBackup(backup.size in 1..BackupCodec.MAX_COMPRESSED.toLong(), "备份文件为空或超过 64 MiB。")
-        checkBackup(Url(backup.downloadUrl).protocol == URLProtocol.HTTPS, "云端返回的备份下载地址无效。")
+            SharedMessage.UnsupportedBackupVersion())
+        checkBackup(backup.size in 1..BackupCodec.MAX_COMPRESSED.toLong(), SharedMessage.BackupIsEmptyOrExceeds64Mib())
+        checkBackup(Url(backup.downloadUrl).protocol == URLProtocol.HTTPS, SharedMessage.InvalidBackupDownloadUrl())
         val response=client.get(backup.downloadUrl){header(HttpHeaders.AcceptEncoding,"identity")}
         if(response.status!=HttpStatusCode.OK)throw RhythmetaApiError(response.status.value,"Backup download failed.")
         val channel=response.bodyAsChannel();val output=Buffer();val buffer=ByteArray(65536)
         while(true) {
             val count=channel.readAvailable(buffer);if(count<0)break
-            if(output.size+count>backup.size){channel.cancel(null);throw BackupImportError("下载内容超过备份记录的大小。")}
+            if(output.size+count>backup.size){channel.cancel(null);throw BackupImportError(SharedMessage.DownloadExceedsTheRecordedBackupSize())}
             output.write(buffer,0,count)
         }
         val bytes=output.readByteArray()
-        checkBackup(bytes.size.toLong() == backup.size, "备份下载不完整，请重新下载。")
-        checkBackup(BackupCodec.sha256(bytes) == backup.sha256, "备份 SHA-256 校验不一致，请重新下载。")
+        checkBackup(bytes.size.toLong() == backup.size, SharedMessage.IncompleteBackupDownloadAgain())
+        checkBackup(BackupCodec.sha256(bytes) == backup.sha256, SharedMessage.Sha256MismatchDownloadAgain())
         return withContext(Dispatchers.Default){BackupCodec.decode(bytes, backup)}
     }
 }

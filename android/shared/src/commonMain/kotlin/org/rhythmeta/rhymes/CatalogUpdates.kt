@@ -104,7 +104,7 @@ private class GameStore(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            mutable.value = BundleStatus(UpdateStage.FAILED, error = "本地曲库无法读取，请重新下载")
+            mutable.value = BundleStatus(UpdateStage.FAILED, error = SharedMessage.CannotReadLocalLibraryDownloadAgain())
         }
     }
 
@@ -114,7 +114,7 @@ private class GameStore(
             try {
                 mutable.update { BundleStatus(UpdateStage.CHECKING, installed = it.installed) }
                 val response = client.get("$origin/manifest.json")
-                if (!response.status.isSuccess()) throw TransferError("检查失败 · HTTP ${response.status.value}")
+                if (!response.status.isSuccess()) throw TransferError(SharedMessage.CheckFailedHttp(response.status.value))
                 val text = response.bodyAsText()
                 val manifest = BundleManifest.parse(game, text)
                 val header = text.encodeToByteArray()
@@ -143,9 +143,9 @@ private class GameStore(
             } catch (e: Exception) {
                 val message = when {
                     e is TransferError -> e.message
-                    mutable.value.stage == UpdateStage.APPLYING -> "无法保存曲库，请检查存储空间"
-                    mutable.value.stage == UpdateStage.VERIFYING || e is IllegalArgumentException -> "数据校验失败，请重新下载"
-                    else -> "请求失败，请检查网络和存储空间后重试"
+                    mutable.value.stage == UpdateStage.APPLYING -> SharedMessage.CannotSaveLibraryCheckAvailableStorage()
+                    mutable.value.stage == UpdateStage.VERIFYING || e is IllegalArgumentException -> SharedMessage.VerificationFailedDownloadAgain()
+                    else -> SharedMessage.RequestFailedCheckConnectionAndStorageThen()
                 }
                 mutable.update { it.copy(stage = UpdateStage.FAILED, error = message) }
             } finally {
@@ -168,7 +168,7 @@ private class GameStore(
     private suspend fun transfer(manifest: BundleManifest, header: ByteArray) {
         mutable.update { it.copy(stage = UpdateStage.DOWNLOADING) }
         client.prepareGet(origin + manifest.bundle).execute { response ->
-            if (!response.status.isSuccess()) throw TransferError("下载失败 · HTTP ${response.status.value}")
+            if (!response.status.isSuccess()) throw TransferError(SharedMessage.DownloadFailedHttp(response.status.value))
             val total = manifest.bytes ?: response.contentLength()?.takeIf { it > 0 }
             val channel = response.bodyAsChannel()
             val buffer = ByteArray(64 * 1024)

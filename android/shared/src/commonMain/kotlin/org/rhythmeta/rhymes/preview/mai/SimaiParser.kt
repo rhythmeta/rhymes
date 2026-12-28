@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.preview.mai
 
+import org.rhythmeta.rhymes.SharedMessage
 /**
  * Faithful port of the reference engine's simai parser
  * (`packages/maimai-chart-engine/src/core/parser/SimaiParser.ts`).
@@ -156,7 +157,7 @@ object SimaiParser {
         val notes = parsed.notes
         val firstBpm = parsed.firstBpm
 
-        require(!firstBpm.isNaN()) { "Simai 文件缺少 BPM 声明" }
+        require(!firstBpm.isNaN()) { SharedMessage.MissingBpmInSimaiFile() }
 
         var maxMeasure = 0
         var maxTiming = 0.0

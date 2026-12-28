@@ -40,7 +40,7 @@ private data class PlateSelection(
 
 private data class PlateSection(val level: String, val done: Int, val total: Int, val charts: List<PlateChart>)
 
-private val difficultyLabels = mapOf("" to "全部难度", "BAS" to "BASIC", "ADV" to "ADVANCED",
+private val difficultyLabels get() = mapOf("" to appString(R.string.text_all_difficulties), "BAS" to "BASIC", "ADV" to "ADVANCED",
     "EXP" to "EXPERT", "MAS" to "MASTER", "Re:M" to "Re:MASTER")
 
 @Composable
@@ -101,30 +101,30 @@ internal fun PlatePage(
             if (shown.isEmpty()) null else PlateSection(level, done, charts.size, shown)
         }
     }
-    MochiLazyLargeTitleScaffold("牌子进度", listState = list, contentSpacing = 8.dp,
+    MochiLazyLargeTitleScaffold(appString(R.string.text_plate_progress), listState = list, contentSpacing = 8.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             if (group != null) MochiBarIconButton({ sheet.show() }) {
-                Symbol("list-filter", label = "筛选牌子")
+                Symbol("list-filter", label = appString(R.string.text_filter_plates))
             }
         },
     ) {
         if (catalog == null) item {
-            MochiEmptyState("请先下载曲库", Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text("静态数据") } })
+            MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
+                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
         } else if (groups == null) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-        else if (group == null) item { MochiEmptyState("当前服务器暂无可用谱面") }
+        else if (group == null) item { MochiEmptyState(appString(R.string.text_no_charts_on_this_server)) }
         else {
             item("summary") {
                 val suffix = if (goal == PlateGoal.KIWAMI) "極" else goal.label
                 val image = catalog.plateImages[group.prefix + suffix]
-                val title = if (mai) group.prefix + goal.label else "${goal.label} of ${group.displayName}"
-                val range = if (goal == PlateGoal.FOREVER) "全部难度" else difficultyLabels.getValue(difficulty)
-                PlateSummary(title, listOfNotNull(group.displayName.takeIf { mai }, range, goal.requirement).joinToString(" · "),
+                val title = if (mai) group.prefix + gameLabel(goal.label) else "${goal.label} of ${group.displayName}"
+                val range = if (goal == PlateGoal.FOREVER) appString(R.string.text_all_difficulties) else difficultyLabels.getValue(difficulty)
+                PlateSummary(title, listOfNotNull(group.displayName.takeIf { mai }, range, goal.localizedRequirement).joinToString(" · "),
                     image, completed, scope.size, accent)
             }
             if (visible.isEmpty()) item {
-                MochiEmptyState(if (sections.isEmpty()) "当前难度暂无谱面" else "当前范围已全部完成",
+                MochiEmptyState(if (sections.isEmpty()) appString(R.string.text_no_charts_at_this_difficulty) else appString(R.string.text_all_charts_in_this_range_complete),
                     Modifier.fillMaxWidth().padding(top = 32.dp))
             }
             visible.forEach { (level, done, total, charts) ->
@@ -134,7 +134,7 @@ internal fun PlatePage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Lv. $level", style = MochiTheme.textStyles.body.copy(fontWeight = FontWeight.Bold))
                             Spacer(Modifier.weight(1f))
-                            Text("$done / $total 已完成", color = MochiTheme.colorScheme.onSurfaceVariant,
+                            Text(appString(R.string.text_complete, done, total), color = MochiTheme.colorScheme.onSurfaceVariant,
                                 style = MochiTheme.textStyles.footnote)
                         }
                         MochiProgressBar(done.toFloat() / total, color = accent,
@@ -157,10 +157,10 @@ internal fun PlatePage(
         MochiSheetScaffold(
             modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
             header = {
-                MochiSheetHeader(title = "筛选牌子", navigationIcon = {
-                    MochiBarIconButton({ update(defaults) }) { Symbol("rotate-ccw", label = "重置筛选") }
+                MochiSheetHeader(title = appString(R.string.text_filter_plates), navigationIcon = {
+                    MochiBarIconButton({ update(defaults) }) { Symbol("rotate-ccw", label = appString(R.string.text_reset_filters)) }
                 }, actions = {
-                    MochiBarIconButton({ sheet.hide() }) { Symbol("check", label = "完成") }
+                    MochiBarIconButton({ sheet.hide() }) { Symbol("check", label = appString(R.string.text_done)) }
                 })
             }, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
         ) { PlateOptions(available, group, current, profile.game, ::update) }
@@ -188,21 +188,21 @@ private fun PlateOptions(
         update(current.copy(version = next.name, goal = next.supportedGoal(current.goal),
             difficulty = next.supportedDifficulty(current.difficulty)))
     }
-    MochiListSection(header = "快速筛选") {
-        FilterSwitch("eye-off", "只看未完成", current.remaining) { update(current.copy(remaining = it)) }
-        OptionRow("版本排序", "arrow-down-wide-narrow", listOf("完成度优先", "最新版本优先"),
+    MochiListSection(header = appString(R.string.text_quick_filters)) {
+        FilterSwitch("eye-off", appString(R.string.text_incomplete_only), current.remaining) { update(current.copy(remaining = it)) }
+        OptionRow(appString(R.string.text_version_order), "arrow-down-wide-narrow", listOf(appString(R.string.text_most_complete_first), appString(R.string.text_newest_first)),
             if (current.ranked) 0 else 1) { update(current.copy(ranked = it == 0)) }
     }
-    PlateChoices("版本", options, group, { it.displayName }, ::selectVersion)
-    PlateChoices("难度", group.difficulties, current.difficulty, { difficultyLabels.getValue(it) },
+    PlateChoices(appString(R.string.text_version), options, group, { it.displayName }, ::selectVersion)
+    PlateChoices(appString(R.string.best50_export_filter_difficulty), group.difficulties, current.difficulty, { difficultyLabels.getValue(it) },
         { update(current.copy(difficulty = it)) },
-        footer = if (current.goal == PlateGoal.FOREVER) "难度仅筛选下方谱面，Forever 进度按全部难度统计。" else null,
+        footer = if (current.goal == PlateGoal.FOREVER) appString(R.string.text_difficulty_only_filters_the_list_below_forever) else null,
         tint = { if (it.isEmpty()) null else chartColor(game, it, false) })
     val goals = if (mai) group.goals else remember(groups) { groups.flatMap { it.goals }.distinct() }
-    PlateChoices("牌子类型", goals, current.goal, { it.label }, { goal ->
+    PlateChoices(appString(R.string.text_plate_type), goals, current.goal, { gameLabel(it.label) }, { goal ->
         val version = if (goal in group.goals) group else groups.first { goal in it.goals }
         update(current.copy(version = version.name, goal = goal))
-    }, footer = current.goal.requirement)
+    }, footer = current.goal.localizedRequirement)
 }
 
 @Composable
@@ -249,7 +249,7 @@ private fun PlateSummary(title: String, subtitle: String, image: String?, done: 
         }
         MochiProgressBar(fraction, Modifier.fillMaxWidth(), height = 7.dp, color = accent)
         Row {
-            listOf("已完成" to done, "未完成" to total - done, "总谱面" to total).forEachIndexed { i, (label, number) ->
+            listOf(appString(R.string.text_completed) to done, appString(R.string.text_incomplete) to total - done, appString(R.string.text_total_charts) to total).forEachIndexed { i, (label, number) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(number.toString(), color = if (i == 0) accent else MochiTheme.colorScheme.onSurface,
                         style = type.navTitle.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold))
@@ -291,7 +291,7 @@ private fun RowScope.PlateCover(
     MochiSurface(
         Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
             .then(if (width > 0.dp) Modifier.border(width, outline, shape) else Modifier)
-            .semantics { contentDescription = "${song.title} ${entry.difficulty} ${marker ?: "未完成"}" },
+            .semantics { contentDescription = "${song.title} ${entry.difficulty} ${marker ?: appString(R.string.text_incomplete)}" },
         shape = shape, color = surface,
         onClick = { showSong("catalog:${song.id}", from, entry.chart.scoreType(game)) },
     ) {
@@ -321,7 +321,7 @@ private fun RowScope.PlateCover(
                 val panel = tint.copy(alpha = 0.13f).compositeOver(surface.copy(alpha = 1f))
                 val ink = if (MochiTheme.colorScheme.isDark) tint
                     else Color(tint.red * 0.6f, tint.green * 0.6f, tint.blue * 0.6f)
-                Text(marker, color = ink, maxLines = 1,
+                Text(gameLabel(marker), color = ink, maxLines = 1,
                     style = MochiTheme.textStyles.footnote.copy(fontSize = 7.sp, lineHeight = 9.sp,
                         fontWeight = if (mai) FontWeight.Bold else FontWeight.Black),
                     modifier = Modifier.align(Alignment.BottomEnd)

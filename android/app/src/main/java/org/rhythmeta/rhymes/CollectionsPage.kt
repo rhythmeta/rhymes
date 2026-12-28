@@ -24,7 +24,7 @@ import ui.feice.mochi.theme.MochiTheme
 @Composable
 internal fun FolderNameDialog(
     visible: Boolean, folders: List<BackupCollection>, busy: Boolean, dismiss: () -> Unit,
-    original: BackupCollection? = null, confirmLabel: String = "完成", confirm: (String) -> Unit,
+    original: BackupCollection? = null, confirmLabel: String = appString(R.string.text_done), confirm: (String) -> Unit,
 ) {
     var draft by remember { mutableStateOf("") }
     LaunchedEffect(visible) {
@@ -34,14 +34,14 @@ internal fun FolderNameDialog(
     val duplicate = folders.any { it.name == name && it.id != original?.id }
     MochiDialog(
         visible = visible, onDismissRequest = dismiss,
-        title = if (original == null) "新建收藏夹" else "重命名收藏夹",
+        title = if (original == null) appString(R.string.text_new_collection) else appString(R.string.text_rename_collection),
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel),
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel),
             MochiDialogAction(confirmLabel, enabled = !busy && name.isNotEmpty() && !duplicate) { confirm(name) },
         ),
     ) {
-        MochiTextField(draft, { draft = it }, Modifier.fillMaxWidth(), placeholder = "收藏夹名称",
-            maxLength = 200, error = if (duplicate) "名称已存在" else null)
+        MochiTextField(draft, { draft = it }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_collection_name),
+            maxLength = 200, error = if (duplicate) appString(R.string.text_name_already_in_use) else null)
     }
 }
 
@@ -74,7 +74,7 @@ internal fun CollectionsPage(
         if (id != null && folders.any { it.id == id }) {
             pendingFolder = null
             openFolder(id)
-            toast.show("收藏夹导入成功")
+            toast.show(appString(R.string.text_collection_imported))
         }
     }
     var busy by remember { mutableStateOf(false) }
@@ -97,19 +97,19 @@ internal fun CollectionsPage(
         save { prepare(it).addFolder(source, id, System.currentTimeMillis()) { UUID.randomUUID().toString() } }
         return id
     }
-    fun importFolder(incoming: String? = null) = perform("收藏夹导入失败，请重试") {
+    fun importFolder(incoming: String? = null) = perform(appString(R.string.text_could_not_import_collection_try_again)) {
         val text = incoming ?: withContext(Dispatchers.IO) {
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         }
         if (text.isNullOrBlank()) {
-            toast.show("剪贴板中没有收藏夹链接或分享码")
+            toast.show(appString(R.string.text_no_collection_link_or_share_code_on))
             return@perform
         }
         val source = try {
             withContext(Dispatchers.Default) { SongCollectionCodec.decode(text) }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) {
-            toast.show("收藏夹导入失败", "请检查链接或分享码是否完整")
+            toast.show(appString(R.string.text_collection_import_failed), appString(R.string.text_check_that_the_link_or_code_is))
             return@perform
         }
         if (source.game != game) {
@@ -130,7 +130,7 @@ internal fun CollectionsPage(
     MochiSheet(state = profileSheet, onDismiss = { incomingFolder = null }) {
         incomingFolder?.let { source ->
             val targets = remember(source) { library.profiles.filter { it.game == source.game } }
-            val failure = "收藏夹导入失败，请重试"
+            val failure = appString(R.string.text_could_not_import_collection_try_again)
             if (targets.isEmpty()) {
                 val avatars = remember(context) { AvatarFiles(context.applicationContext) }
                 ProfileEditor(null, avatars, busy, cancel = { profileSheet.hide() }, importGame = source.game,
@@ -149,8 +149,8 @@ internal fun CollectionsPage(
                         }
                     })
             } else {
-                ProfileSheetLayout("选择 ${games[source.game.ordinal]} 档案", { profileSheet.hide() }, busy) {
-                    MochiListSection(header = "选择后将切换档案并导入「${source.name}」") {
+                ProfileSheetLayout(appString(R.string.text_choose_a_profile, games[source.game.ordinal]), { profileSheet.hide() }, busy) {
+                    MochiListSection(header = appString(R.string.text_switch_to_this_profile_and_import, source.name)) {
                         targets.forEach { target ->
                             ProfileListRow(target) {
                                 perform(failure) {
@@ -166,38 +166,38 @@ internal fun CollectionsPage(
             }
         }
     }
-    fun share(target: BackupCollection, copy: Boolean) = perform("分享失败，请检查收藏夹大小") {
+    fun share(target: BackupCollection, copy: Boolean) = perform(appString(R.string.text_could_not_share_check_collection_size)) {
         val code = withContext(Dispatchers.Default) {
             val charts = grouped[target.id].orEmpty().map { SharedChart(it.songId, it.chartType, it.difficulty) }
             SongCollectionCodec.encode(SharedFolder(game, target.name, charts))
         }
         if (copy) {
             clipboard.setPrimaryClip(ClipData.newPlainText(target.name, code))
-            toast.show("已复制分享码")
+            toast.show(appString(R.string.text_share_code_copied))
         } else {
             val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, "https://dash.rhythmeta.org/collection/$code")
-            context.startActivity(Intent.createChooser(intent, "分享收藏夹"))
+            context.startActivity(Intent.createChooser(intent, appString(R.string.text_share_collection)))
         }
     }
     if (folderId == null) {
-        MochiLazyLargeTitleScaffold("收藏夹", navigationIcon = { MochiBackButton(onClick = back) },
+        MochiLazyLargeTitleScaffold(appString(R.string.text_collections), navigationIcon = { MochiBackButton(onClick = back) },
             actions = {
                 MochiBarIconDropdown(expanded = adding, onExpandedChange = { adding = it && !busy },
-                    items = persistentListOf(MochiItem("从剪贴板导入"), MochiItem("新建收藏夹")),
+                    items = persistentListOf(MochiItem(appString(R.string.text_import_from_clipboard)), MochiItem(appString(R.string.text_new_collection))),
                     onItemClick = {
                         adding = false
                         if (it == 0) importFolder() else edit()
-                    }) { Symbol("plus", label = "添加收藏夹") }
+                    }) { Symbol("plus", label = appString(R.string.text_add_collection)) }
             }) {
             if (folders.isEmpty()) item {
-                MochiEmptyState("还没有收藏夹", Modifier.fillMaxWidth().padding(top = 48.dp),
-                    message = "新建收藏夹后，可在歌曲详情中加入谱面。", icon = { Symbol("folder-heart", size = 42) },
+                MochiEmptyState(appString(R.string.text_no_collections_yet), Modifier.fillMaxWidth().padding(top = 48.dp),
+                    message = appString(R.string.text_create_a_collection_then_add_charts_from), icon = { Symbol("folder-heart", size = 42) },
                     action = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MochiButton(onClick = { edit() }, enabled = !busy) { Text("新建收藏夹") }
+                            MochiButton(onClick = { edit() }, enabled = !busy) { Text(appString(R.string.text_new_collection)) }
                             MochiButton(onClick = { importFolder() }, enabled = !busy, style = MochiButtonStyle.Tonal) {
-                                Text("从剪贴板导入")
+                                Text(appString(R.string.text_import_from_clipboard))
                             }
                         }
                     })
@@ -210,17 +210,17 @@ internal fun CollectionsPage(
                         val colors = MochiTheme.colorScheme
                         MochiSwipeRow(
                             actions = listOf(
-                                MochiSwipeAction("删除", colors.error, {
+                                MochiSwipeAction(appString(R.string.text_delete), colors.error, {
                                     deletionTarget = target
                                     deleting = true
                                 }, contentColor = colors.onError),
-                                MochiSwipeAction("重命名", colors.primary, { edit(target) },
+                                MochiSwipeAction(appString(R.string.text_rename), colors.primary, { edit(target) },
                                     contentColor = colors.onPrimary),
                             ),
                             leadingActions = listOf(
-                                MochiSwipeAction("分享", colors.primary, { share(target, false) },
+                                MochiSwipeAction(appString(R.string.text_share), colors.primary, { share(target, false) },
                                     contentColor = colors.onPrimary),
-                                MochiSwipeAction("复制", colors.secondary, { share(target, true) },
+                                MochiSwipeAction(appString(R.string.text_copy), colors.secondary, { share(target, true) },
                                     contentColor = colors.onSecondary),
                             ),
                             fullSwipe = false,
@@ -249,7 +249,7 @@ internal fun CollectionsPage(
                 }
                 if (song != null && catalog != null && latest != null && chart != null)
                     song.asRow(profile, catalog, latest, entry, chart)
-                else SongRow(entry.songId, "${entry.chartType.uppercase()} · ${entry.difficulty.uppercase()} · 谱面未找到",
+                else SongRow(entry.songId, appString(R.string.text_chart_not_found, gameLabel(entry.chartType.uppercase()), entry.difficulty.uppercase()),
                     null, false, collectionItem = entry)
             }
         }
@@ -261,8 +261,8 @@ internal fun CollectionsPage(
             },
             extraActions = {
                 MochiBarGroupDropdownItem(expanded = menu, onExpandedChange = { menu = it },
-                    items = persistentListOf(MochiItem("分享链接"), MochiItem("复制分享码"), MochiItem("重命名"),
-                        MochiItem("删除收藏夹", divider = true)),
+                    items = persistentListOf(MochiItem(appString(R.string.text_share_link)), MochiItem(appString(R.string.text_copy_share_code)), MochiItem(appString(R.string.text_rename)),
+                        MochiItem(appString(R.string.text_delete_collection), divider = true)),
                     onItemClick = {
                         menu = false
                         when (it) {
@@ -271,13 +271,13 @@ internal fun CollectionsPage(
                             2 -> edit(folder)
                             3 -> remove(null)
                         }
-                    }) { Symbol("ellipsis", label = "管理收藏夹") }
+                    }) { Symbol("ellipsis", label = appString(R.string.text_manage_collections)) }
             })
     } else LaunchedEffect(folderId) { back() }
 
     FolderNameDialog(editing, folders, busy, { editing = false }, original = editTarget) { name ->
         val targetId = editTarget?.id
-        perform("保存失败，请重试") {
+        perform(appString(R.string.text_could_not_save_try_again)) {
             if (targetId == null) add(SharedFolder(game, name, emptyList()))
             else save { data ->
                 val updated = data.collections[game].orEmpty().map {
@@ -290,14 +290,14 @@ internal fun CollectionsPage(
     val target = deletionTarget
     val item = removal
     MochiDialog(visible = deleting, onDismissRequest = { deleting = false },
-        title = if (item == null) "删除收藏夹？" else "移除谱面？",
-        message = if (item == null) "将删除「${target?.name}」及其全部收藏，游玩记录会保留。"
-            else "${tracks[item.songId]?.title ?: item.songId} · ${item.chartType} · ${item.difficulty}",
+        title = if (item == null) appString(R.string.text_delete_collection_detail) else appString(R.string.text_remove_chart),
+        message = if (item == null) appString(R.string.text_and_all_its_entries_will_be_deleted, target?.name)
+            else "${tracks[item.songId]?.title ?: item.songId} · ${gameLabel(item.chartType)} · ${item.difficulty}",
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { deleting = false },
-            MochiDialogAction(if (item == null) "删除" else "移除") {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { deleting = false },
+            MochiDialogAction(if (item == null) appString(R.string.text_delete) else appString(R.string.text_remove)) {
                 deleting = false
-                if (target != null) perform("删除失败，请重试") {
+                if (target != null) perform(appString(R.string.text_could_not_delete_try_again)) {
                     save { it.removeFromFolder(game, target.id, item?.id, System.currentTimeMillis()) }
                     if (item == null && folderId != null) back()
                 }
@@ -341,7 +341,7 @@ internal fun FolderRow(
             .take(4).toList()
     }
     MochiListRow(
-        title = folder.name, subtitle = "${entries.size} 张谱面",
+        title = folder.name, subtitle = appString(R.string.text_charts, entries.size),
         onClick = onClick, enabled = enabled, chevron = checked == null,
         leadingStyle = MochiListLeadingStyle.Tile, leadingSize = 52.dp,
         leading = { FolderPreview(previews) },

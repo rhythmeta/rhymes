@@ -84,13 +84,13 @@ internal class SongAliasState(
                 notify(result.displayMessage)
                 refreshMine(user)
             } else {
-                val detail = result.similarAliases.takeIf { it.isNotEmpty() }?.joinToString("、", prefix = "\n相似别名：").orEmpty()
+                val detail = result.similarAliases.takeIf { it.isNotEmpty() }?.joinToString("、", prefix = appString(R.string.text_nsimilar_aliases)).orEmpty()
                 notify(result.displayMessage + detail)
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            if (current) notify("投稿失败，请稍后重试。")
+            if (current) notify(appString(R.string.text_submission_failed_try_again_later))
         } finally {
             sending = false
         }
@@ -112,14 +112,14 @@ internal fun SongAliasSection(
         scope.launch { state.submit(notify) }
     }
     MochiListSection {
-        MochiListRow("社区别名", subtitle = if (approved == 0) "暂无已通过的别名" else "$approved 个已通过别名",
+        MochiListRow(appString(R.string.text_community_aliases), subtitle = if (approved == 0) appString(R.string.text_no_approved_aliases_yet) else appString(R.string.text_approved_aliases, approved),
             chevron = true, onClick = openAliases)
         if (state.owner == null) {
-            MochiListRow("登录后可以投稿和参与社区别名投票", onClick = login, chevron = true,
+            MochiListRow(appString(R.string.text_sign_in_to_submit_and_vote_on_detail), onClick = login, chevron = true,
                 leading = { Symbol("user-round") })
         } else {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("今日已投稿：${state.used ?: "—"}/$CommunityAliasDailyQuota",
+                Text(appString(R.string.text_submitted_today, state.used ?: "—", CommunityAliasDailyQuota),
                     style = type.footnote, color = colors.onSurfaceVariant)
                 val used = state.used ?: 0
                 MochiProgressBar(used.toFloat() / CommunityAliasDailyQuota, height = 6.dp,
@@ -130,24 +130,24 @@ internal fun SongAliasSection(
                     })
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     MochiTextField(state.draft, { state.draft = it.take(CommunityAliasMaxLength) },
-                        Modifier.weight(1f), placeholder = "输入新别名", enabled = !state.sending,
+                        Modifier.weight(1f), placeholder = appString(R.string.text_enter_a_new_alias), enabled = !state.sending,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }))
                     MochiIconButton(onClick = ::submit, enabled = state.canSubmit, size = 46.dp,
                         style = MochiButtonStyle.Filled) {
                         if (state.sending) MochiActivityIndicator(size = 18.dp)
-                        else Symbol("send", colors.onPrimary, 19, "提交别名")
+                        else Symbol("send", colors.onPrimary, 19, appString(R.string.text_submit_alias))
                     }
                 }
                 val rows = state.candidates
                 if (rows.isNotEmpty()) {
-                    Text("我的投稿", style = type.subhead.copy(fontWeight = FontWeight.SemiBold))
+                    Text(appString(R.string.text_my_submissions_detail), style = type.subhead.copy(fontWeight = FontWeight.SemiBold))
                     (if (expanded) rows else rows.take(4)).forEach { row ->
                         val (label, tint) = when (row.status) {
-                            "pool_private", "voting" -> "投票中" to colors.primary
-                            "approved" -> "已通过" to if (colors.isDark) Color(0xFF62CE89) else Color(0xFF24834B)
-                            "rejected" -> "已拒绝" to colors.error
-                            else -> "未知" to colors.onSurfaceVariant
+                            "pool_private", "voting" -> appString(R.string.text_voting) to colors.primary
+                            "approved" -> appString(R.string.text_approved) to if (colors.isDark) Color(0xFF62CE89) else Color(0xFF24834B)
+                            "rejected" -> appString(R.string.text_rejected) to colors.error
+                            else -> appString(R.string.text_unknown) to colors.onSurfaceVariant
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(row.aliasText, Modifier.weight(1f), style = type.subhead)
@@ -156,10 +156,10 @@ internal fun SongAliasSection(
                     }
                 }
             }
-            if (state.candidates.size > 4) MochiListRow(if (expanded) "收起" else "查看全部 ${state.candidates.size} 条",
+            if (state.candidates.size > 4) MochiListRow(if (expanded) appString(R.string.text_collapse) else appString(R.string.text_view_all, state.candidates.size),
                 onClick = { expanded = !expanded }, trailing = { MorphSymbol(if (expanded) "chevron-up" else "chevron-down") })
         }
-        if (state.failed) MochiListRow("社区别名同步失败，点击重试", destructive = true,
+        if (state.failed) MochiListRow(appString(R.string.text_alias_sync_failed_tap_to_retry), destructive = true,
             onClick = { scope.launch { state.refresh(true) } })
     }
 }

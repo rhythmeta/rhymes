@@ -84,21 +84,21 @@ internal fun AstroDxImportPage(
                     }
                 }
                 val title = when {
-                    result.updated > 0 -> "导入完成"
-                    result.fetched == 0 -> "存档中没有已玩成绩"
-                    result.fetched == result.skipped -> "未匹配到谱面"
-                    else -> "没有新成绩"
+                    result.updated > 0 -> appString(R.string.text_import_complete)
+                    result.fetched == 0 -> appString(R.string.text_no_scores_in_this_save)
+                    result.fetched == result.skipped -> appString(R.string.text_no_matching_charts)
+                    else -> appString(R.string.text_no_new_scores)
                 }
                 notice = ImportNotice(title, "${target.name} · maimai · ${target.server.displayName}", result, showMatched = true)
             } catch (_: TimeoutCancellationException) {
-                notice = ImportNotice("连接超时", "请检查 Shizuku 是否正在运行，然后重试。")
+                notice = ImportNotice(appString(R.string.text_connection_timed_out), appString(R.string.text_make_sure_shizuku_is_running_and_retry))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 notice = when {
-                    saving -> ImportNotice("保存失败", "请检查目标档案和设备剩余存储空间后重试。")
-                    target == null -> ImportNotice("授权失败", astroDxError(e))
-                    else -> ImportNotice("导入失败", astroDxError(e))
+                    saving -> ImportNotice(appString(R.string.text_could_not_save), appString(R.string.text_check_the_target_profile_and_available_storage))
+                    target == null -> ImportNotice(appString(R.string.text_authorization_failed), astroDxError(e))
+                    else -> ImportNotice(appString(R.string.text_import_failed), astroDxError(e))
                 }
             } finally {
                 refresh()
@@ -113,19 +113,19 @@ internal fun AstroDxImportPage(
         pickingFor = null
         if (uri != null) {
             if (target != null) perform(target, uri)
-            else notice = ImportNotice("导入失败", "目标档案已不存在，请重新选择。")
+            else notice = ImportNotice(appString(R.string.text_import_failed), appString(R.string.text_profile_no_longer_exists_select_another_one))
         }
     }
-    MochiLargeTitleScaffold(title = "从 AstroDX 导入", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLargeTitleScaffold(title = appString(R.string.text_import_from_astrodx), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
-            MochiListRow("AstroDX", subtitle = "将本机存档中的最佳成绩合并到 maimai 档案，保留已有的更好成绩。",
+            MochiListRow("AstroDX", subtitle = appString(R.string.text_merge_local_best_scores_into_your_maimai),
                 leading = { Symbol("download") })
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         if (player == null) {
             MochiListSection {
-                MochiListRow("请先创建 maimai 档案", onClick = openProfiles, chevron = true)
+                MochiListRow(appString(R.string.text_create_a_maimai_profile_first), onClick = openProfiles, chevron = true)
             }
             return@MochiLargeTitleScaffold
         }
@@ -133,13 +133,13 @@ internal fun AstroDxImportPage(
         notice?.let { ImportResultCard(it) }
         if (busy) {
             MochiListSection {
-                MochiListRow(if (importing == null) "等待 Shizuku 授权…" else "正在导入成绩…",
+                MochiListRow(if (importing == null) appString(R.string.text_waiting_for_shizuku) else appString(R.string.text_importing_scores),
                     subtitle = importing?.let { "${it.name} · ${it.server.displayName}" },
                     leading = { MochiActivityIndicator(size = 22.dp) })
             }
         }
-        MochiListSection(header = "步骤 1 · 授权") {
-            MochiListRow(if (authorized) "Shizuku 已授权" else "授权 rhymes",
+        MochiListSection(header = appString(R.string.text_step_1_allow_access)) {
+            MochiListRow(if (authorized) appString(R.string.text_shizuku_authorized) else appString(R.string.text_authorize_rhymes),
                 leading = { MorphSymbol(if (authorized) "check" else "key-round") },
                 enabled = !busy || authorized, onClick = if (authorized) null else ({ perform(null) }))
         }
@@ -150,21 +150,21 @@ internal fun AstroDxImportPage(
         ) { browser.open("https://shizuku.rikka.app/") }
         BasicText(
             text = buildAnnotatedString {
-                append("授权后，rhymes 会通过 Shizuku 只读访问本机 AstroDX 存档。 ")
-                withLink(help) { append("什么是 Shizuku？") }
+                append(appString(R.string.text_with_permission_rhymes_uses_shizuku_for_read))
+                withLink(help) { append(appString(R.string.text_what_is_shizuku)) }
             },
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             style = MochiTheme.textStyles.footnote.copy(color = colors.onSurfaceVariant),
         )
         if (authorized) {
-            MochiListSectionHeader("步骤 2 · 导入")
+            MochiListSectionHeader(appString(R.string.text_step_2_import))
             if (catalog?.songs?.get(player.server).isNullOrEmpty()) {
                 MochiListSection {
-                    MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true)
+                    MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true)
                 }
             } else {
-                ImportButton("导入本机 AstroDX 存档", "download", enabled = !busy) { perform(player) }
-                ImportButton("手动选择 AstroDX 存档 cache", "folder-open", primary = false, enabled = !busy) {
+                ImportButton(appString(R.string.text_import_local_astrodx_save), "download", enabled = !busy) { perform(player) }
+                ImportButton(appString(R.string.text_choose_astrodx_cache_manually), "folder-open", primary = false, enabled = !busy) {
                     pickingFor = player.id
                     picker.launch(arrayOf("*/*"))
                 }
@@ -177,13 +177,13 @@ internal fun AstroDxImportPage(
 private fun astroDxError(error: Exception): String {
     val detail = generateSequence<Throwable>(error) { it.cause }.joinToString { it.message.orEmpty() }
     return when {
-        "shizuku_unavailable" in detail -> "请安装或更新 Shizuku，启动服务后重试。"
-        "shizuku_denied" in detail -> "请在 Shizuku 的应用授权管理中允许 rhymes 访问。"
-        "cache_missing" in detail -> "未找到存档，请确认当前用户已运行 AstroDX 并保存成绩。"
-        "cache_too_large" in detail -> "存档大小超出支持范围。"
-        "cache_version" in detail -> "目前仅支持 AstroDX v3 和 v4 存档。"
-        "catalog_empty" in detail -> "请先下载 maimai 曲库。"
-        "cache_unreadable" in detail || error is SecurityException -> "无法读取存档，请检查文件访问权限。"
-        else -> "请返回 AstroDX 选曲页面保存存档，检查文件后重试。"
+        "shizuku_unavailable" in detail -> appString(R.string.text_install_or_update_shizuku_start_the_service)
+        "shizuku_denied" in detail -> appString(R.string.text_allow_rhymes_in_shizuku_s_authorized_apps)
+        "cache_missing" in detail -> appString(R.string.text_save_not_found_open_astrodx_and_save)
+        "cache_too_large" in detail -> appString(R.string.text_save_file_is_too_large)
+        "cache_version" in detail -> appString(R.string.text_only_astrodx_v_3_and_v_4)
+        "catalog_empty" in detail -> appString(R.string.text_download_the_maimai_library_first)
+        "cache_unreadable" in detail || error is SecurityException -> appString(R.string.text_cannot_read_save_check_file_permissions)
+        else -> appString(R.string.text_return_to_song_selection_in_astrodx_to)
     }
 }

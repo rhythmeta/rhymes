@@ -61,13 +61,13 @@ internal fun RowScope.ChartOptions(
 
 @Composable
 internal fun ChartFitStats(stat: ChartFit) {
-    val values = listOf("拟合难度" to stat.fitDifficulty?.let { "%.2f".format(Locale.ROOT, it) },
-        "平均达成率" to stat.avg?.let { "%.4f%%".format(Locale.ROOT, it) },
-        "样本人数" to (stat.cnt?.toInt() ?: 0).toString())
+    val values = listOf(appString(R.string.text_fitted_diff) to stat.fitDifficulty?.let { "%.2f".format(Locale.ROOT, it) },
+        appString(R.string.text_avg_rate) to stat.avg?.let { "%.4f%%".format(Locale.ROOT, it) },
+        appString(R.string.text_samples) to (stat.cnt?.toInt() ?: 0).toString())
     MochiStatRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         values.forEach { (label, value) ->
             MochiStat(
-                value = value ?: "暂无",
+                value = value ?: appString(R.string.text_n_a),
                 label = label,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 valueStyle = MochiTheme.textStyles.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -78,7 +78,7 @@ internal fun ChartFitStats(stat: ChartFit) {
 
 @Composable
 internal fun ConstantHistory(changes: List<ConstantChange>, colors: DetailColors, accent: Color) {
-    ChartSection("定数变化历史", colors) {
+    ChartSection(appString(R.string.text_constant_history), colors) {
         val theme = MochiTheme.colorScheme
         val styles = MochiTheme.textStyles
         val increase = if (theme.isDark) Color(0xFFFF8989) else Color(0xFFBF4141)
@@ -131,7 +131,7 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
         "AIR" -> Color(0xFF31D62B)
         else -> Color(0xFF00C8E8)
     }
-    ChartSection("音符统计", colors, total.toString(), header = {
+    ChartSection(appString(R.string.text_notes), colors, total.toString(), header = {
         Row(Modifier.weight(1f).height(8.dp).clip(CircleShape)) {
             entries.forEach { Spacer(Modifier.weight(it.weighted.toFloat()).fillMaxHeight().background(tint(it.name))) }
         }
@@ -189,11 +189,11 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
     val mai = game == Game.MAIMAI
     val current = best?.result?.takeUnless { mai && it.pointsValue == 0.0 }?.rank?.let(chartRanks::indexOf)
     val ratings = remember(game, constant) { chartRanks.map { it.rating(game, constant) } }
-    val score = if (mai) "达成率" else "分数"
-    ChartSection(if (mai) "达成率 → 得分" else "分数 → Rating", colors, best?.let { game.format(it.rating) },
+    val score = if (mai) appString(R.string.text_achievement) else appString(R.string.text_score)
+    ChartSection(if (mai) appString(R.string.text_rating_table) else appString(R.string.text_score_rating), colors, best?.let { game.format(it.rating) },
         header = { expand ->
             if (current == null) Spacer(Modifier.weight(1f))
-            else ChartOptions(listOf("附近", "全部"), if (all) 1 else 0, colors) { all = it == 1; expand() }
+            else ChartOptions(listOf(appString(R.string.text_nearby), appString(R.string.text_all)), if (all) 1 else 0, colors) { all = it == 1; expand() }
         }) {
         val style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum")
         val bold = style.copy(fontWeight = FontWeight.Bold)
@@ -201,10 +201,10 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
         val range = if (current != null && !all) maxOf(0, current - 2)..minOf(chartRanks.lastIndex, current + 2)
             else chartRanks.indices
         Row(Modifier.fillMaxWidth().padding(4.dp)) {
-            Text("等级", style = bold, color = muted, modifier = Modifier.width(48.dp))
+            Text(appString(R.string.text_level), style = bold, color = muted, modifier = Modifier.width(48.dp))
             Text(score, style = bold, color = muted, modifier = Modifier.weight(1f))
             Text("Rating", style = bold, color = muted)
-            Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) { Text("差值", style = bold, color = muted) }
+            Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) { Text(appString(R.string.text_difference), style = bold, color = muted) }
         }
         range.forEach { i ->
             val rank = chartRanks[i]
@@ -242,10 +242,10 @@ internal fun Tolerance(notes: NoteCounts, game: Game, colors: DetailColors) {
     val small = MochiTheme.textStyles.footnote
     Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("容错计算器", style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.Bold))
+            Text(appString(R.string.text_tolerance_calc), style = MochiTheme.textStyles.subhead.copy(fontWeight = FontWeight.Bold))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                Text(if (mai) "以 TAP 判定为基准，且 BREAK 全为大P" else "≥ %,d".format(Locale.ROOT, target.score),
+                Text(if (mai) appString(R.string.text_tap_based_break_as_cp) else "≥ %,d".format(Locale.ROOT, target.score),
                     style = small.copy(fontSize = if (mai) 11.sp else 13.sp), color = colors.accent)
             }
         }
@@ -268,6 +268,6 @@ internal fun Tolerance(notes: NoteCounts, game: Game, colors: DetailColors) {
                 }
             }
         }
-        if (!mai) Text("各项独立计算，其余音符均为 JUSTICE CRITICAL，不可相加。", style = small, color = muted)
+        if (!mai) Text(appString(R.string.text_each_value_assumes_all_other_notes_are), style = small, color = muted)
     }
 }

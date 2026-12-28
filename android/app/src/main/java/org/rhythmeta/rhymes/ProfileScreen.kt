@@ -76,16 +76,16 @@ internal fun ProfileScreen(
     }
 
     val groups = remember(library.profiles) { library.profiles.groupBy { it.game } }
-    MochiLazyLargeTitleScaffold("玩家档案",
+    MochiLazyLargeTitleScaffold(appString(R.string.text_profiles_detail),
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
-            MochiBarIconButton({ edit(null) }, enabled = !busy) { Symbol("plus", label = "新建档案") }
+            MochiBarIconButton({ edit(null) }, enabled = !busy) { Symbol("plus", label = appString(R.string.text_new_profile)) }
         }) {
         if (library.profiles.isEmpty()) item {
-            MochiEmptyState("暂无档案", Modifier.fillMaxWidth().padding(top = 64.dp),
-                message = "创建一个用户档案以开始使用",
+            MochiEmptyState(appString(R.string.text_no_profiles), Modifier.fillMaxWidth().padding(top = 64.dp),
+                message = appString(R.string.text_create_a_profile_to_get_started),
                 icon = { Symbol("users-round", size = 48) },
-                action = { MochiButton({ edit(null) }) { Text("创建档案") } })
+                action = { MochiButton({ edit(null) }) { Text(appString(R.string.text_create_profile)) } })
         }
         for (game in Game.entries) {
             val profiles = groups[game] ?: continue
@@ -113,11 +113,11 @@ internal fun ProfileScreen(
     }
     val deleting = library.profiles.find { it.id == deletingId }
     MochiDialog(visible = deleting != null, onDismissRequest = { deletingId = null },
-        title = "删除档案？",
-        message = deleting?.let { "将删除「${it.name}」的档案、头像和全部本地成绩。此操作无法撤销。" },
+        title = appString(R.string.text_delete_profile),
+        message = deleting?.let { appString(R.string.text_this_permanently_deletes_the_profile_avatar_and, it.name) },
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { deletingId = null },
-            MochiDialogAction("删除", MochiDialogActionRole.Destructive, enabled = !busy) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { deletingId = null },
+            MochiDialogAction(appString(R.string.text_delete), MochiDialogActionRole.Destructive, enabled = !busy) {
                 deletingId = null
                 if (deleting != null) commit {
                     save { it.delete(deleting.id) }
@@ -126,8 +126,8 @@ internal fun ProfileScreen(
             },
         ))
     MochiDialog(visible = failed, onDismissRequest = { failed = false },
-        title = "档案保存失败", message = "请检查可用存储空间后重试。",
-        actions = persistentListOf(MochiDialogAction("好") { failed = false }))
+        title = appString(R.string.text_could_not_save_profile), message = appString(R.string.text_check_available_storage_and_retry),
+        actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { failed = false }))
 }
 
 @Composable
@@ -137,9 +137,9 @@ private fun ProfileRow(
     val colors = MochiTheme.colorScheme
     val actions = buildList {
         if (!active) {
-            add(MochiSwipeAction("删除", colors.error, delete, contentColor = colors.onError))
+            add(MochiSwipeAction(appString(R.string.text_delete), colors.error, delete, contentColor = colors.onError))
         }
-        add(MochiSwipeAction("编辑", colors.primary, edit, contentColor = colors.onPrimary))
+        add(MochiSwipeAction(appString(R.string.text_edit), colors.primary, edit, contentColor = colors.onPrimary))
     }
     MochiSwipeRow(
         actions = actions,

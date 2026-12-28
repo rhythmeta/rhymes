@@ -25,6 +25,11 @@ import ui.feice.mochi.theme.MochiTheme
 import java.util.Locale
 
 class RhymesApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        installAppStrings(this)
+    }
+
     internal val sgwcmaid by lazy { SgwcmaidImport(this, AndroidSecretStore(this), BuildConfig.SGWCMAID_CONFIG) }
     internal val sdga by lazy { SdgaImport(this, AndroidSecretStore(this), BuildConfig.SDGA_CONFIG) }
     internal val egress by lazy { EgressIpService(kotlinx.serialization.json.Json { ignoreUnknownKeys = true }) }
@@ -82,7 +87,7 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boo
                 touching.value = false
             }
         },
-        title = "静态数据",
+        title = appString(R.string.text_game_data),
         navigationIcon = { MochiBackButton(onClick = back) },
         onRefresh = if (busy || tab != 0) null else {
             {
@@ -92,21 +97,21 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boo
         },
         contentSpacing = 16.dp,
     ) {
-        MochiSegmentedControl(tab, { tab = it }, persistentListOf("曲库", "扫描"), Modifier.fillMaxWidth())
+        MochiSegmentedControl(tab, { tab = it }, persistentListOf(appString(R.string.text_song_library), appString(R.string.text_scan)), Modifier.fillMaxWidth())
         if (tab == 1) {
             ScanResources((context.applicationContext as RhymesApplication).scanFiles)
             return@MochiLargeTitleScaffold
         }
         Action(when {
-            checking -> "正在检查版本…"
-            busy -> "正在更新 · ${states.count { it.stage == UpdateStage.READY }} / 2 已就绪"
-            pending.isEmpty() -> "全部已是最新"
-            size != null -> "全部更新  ·  ${size.fileSize()}"
-            else -> "全部更新"
+            checking -> appString(R.string.text_checking_versions)
+            busy -> appString(R.string.text_updating_2_ready, states.count { it.stage == UpdateStage.READY })
+            pending.isEmpty() -> appString(R.string.text_all_up_to_date)
+            size != null -> appString(R.string.text_update_all, size.fileSize())
+            else -> appString(R.string.text_update_all_detail)
         }, enabled = !busy && pending.isNotEmpty(), click = { download(updates::updateAll) })
         if (!activity.notificationsEnabled) {
             MochiListSection {
-                MochiListRow("开启下载通知", subtitle = "前往系统设置，允许在通知栏显示下载进度",
+                MochiListRow(appString(R.string.text_enable_download_notifications), subtitle = appString(R.string.text_allow_progress_notifications_in_system_settings),
                     chevron = true, onClick = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -127,22 +132,22 @@ private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpda
     val remote = status.remote
     val stage = status.stage
     val message = when (stage) {
-        UpdateStage.RESTORING -> "正在读取本地曲库"
-        UpdateStage.IDLE -> "等待检查"
-        UpdateStage.CHECKING -> "正在检查版本"
-        UpdateStage.AVAILABLE -> if (local == null) "可下载" else "发现新版本"
-        UpdateStage.DOWNLOADING -> "正在下载"
-        UpdateStage.VERIFYING -> "正在校验和解析曲库"
-        UpdateStage.APPLYING -> "正在应用更新"
-        UpdateStage.READY -> "已是最新"
-        UpdateStage.CANCELLED -> "已取消下载"
-        UpdateStage.FAILED -> status.error ?: "更新失败"
+        UpdateStage.RESTORING -> appString(R.string.text_reading_local_library)
+        UpdateStage.IDLE -> appString(R.string.text_waiting_to_check)
+        UpdateStage.CHECKING -> appString(R.string.text_checking_version)
+        UpdateStage.AVAILABLE -> if (local == null) appString(R.string.text_available) else appString(R.string.text_update_available)
+        UpdateStage.DOWNLOADING -> appString(R.string.text_download_active)
+        UpdateStage.VERIFYING -> appString(R.string.text_verifying_and_parsing_library)
+        UpdateStage.APPLYING -> appString(R.string.text_applying_update)
+        UpdateStage.READY -> appString(R.string.text_up_to_date)
+        UpdateStage.CANCELLED -> appString(R.string.text_download_canceled)
+        UpdateStage.FAILED -> status.error ?: appString(R.string.text_update_failed)
     }
     val action = when {
-        stage == UpdateStage.FAILED || stage == UpdateStage.CANCELLED -> "重试"
-        stage == UpdateStage.READY -> "重新下载"
-        local == null -> "下载"
-        else -> "更新"
+        stage == UpdateStage.FAILED || stage == UpdateStage.CANCELLED -> appString(R.string.text_retry)
+        stage == UpdateStage.READY -> appString(R.string.text_download_again)
+        local == null -> appString(R.string.text_download)
+        else -> appString(R.string.text_updated_detail)
     }
     val downloading = stage == UpdateStage.DOWNLOADING
     val buttonState = when {
@@ -157,7 +162,7 @@ private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpda
             trailing = {
                 MochiDownloadButton(
                     state = buttonState, label = action,
-                    modifier = Modifier.semantics { contentDescription = if (downloading) "取消下载 $title" else "$action $title" },
+                    modifier = Modifier.semantics { contentDescription = if (downloading) appString(R.string.text_cancel_download, title) else "$action $title" },
                     enabled = !status.busy || downloading,
                     onClick = {
                         if (downloading) updates.cancel(game)
@@ -171,21 +176,21 @@ private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpda
             TransferRow(bytes, if (downloading) status.bytesPerSecond.speed() else null,
                 if (downloading) status.progress else null)
         }
-        MochiListRow("本地 Bundle", subtitle = local?.manifest?.version ?: "未安装")
-        val count = "${covers.saved} / ${covers.total} 张"
+        MochiListRow(appString(R.string.text_local_bundle), subtitle = local?.manifest?.version ?: appString(R.string.text_not_installed))
+        val count = appString(R.string.text_cover_count, covers.saved, covers.total)
         if (covers.active) {
-            TransferRow("本地封面  $count", covers.bytesPerSecond.speed(), covers.fraction)
+            TransferRow(appString(R.string.text_local_covers, count), covers.bytesPerSecond.speed(), covers.fraction)
         } else {
-            MochiListRow("本地封面", subtitle = if (local == null) "未安装" else count,
+            MochiListRow(appString(R.string.text_local_covers_detail), subtitle = if (local == null) appString(R.string.text_not_installed) else count,
                 trailing = {
                     if (covers.failed > 0) {
-                        MochiDownloadButton(state = MochiDownloadState.Idle, label = "重试", enabled = !status.busy,
+                        MochiDownloadButton(state = MochiDownloadState.Idle, label = appString(R.string.text_retry), enabled = !status.busy,
                             onClick = { download { updates.retryCovers(game) } })
                     }
                 })
         }
         if (remote != null) {
-            MochiListRow("最新 Bundle", subtitle = remote.version, value = remote.bytes?.fileSize())
+            MochiListRow(appString(R.string.text_latest_bundle), subtitle = remote.version, value = remote.bytes?.fileSize())
         }
     }
 }
@@ -219,7 +224,7 @@ private fun ScanResources(files: ScanFiles) {
         Game.entries.forEach { game ->
             val missing = requiredPacks(game).filter { states[it]?.ready != true }
             if (missing.isNotEmpty()) {
-                Action("下载 ${games[game.ordinal]} 所需资源 · ${missing.sumOf { it.bytes }.fileSize()}", enabled = !busy) {
+                Action(appString(R.string.text_download_resources_for, games[game.ordinal], missing.sumOf { it.bytes }.fileSize()), enabled = !busy) {
                     missing.forEach { files.change(it) }
                 }
             }
@@ -230,8 +235,8 @@ private fun ScanResources(files: ScanFiles) {
     var confirming by remember { mutableStateOf(false) }
     val groups = remember {
         listOf(
-            "依赖" to listOf(ScanPack.Runtime),
-            "模型" to listOf(ScanPack.Ocr, ScanPack.Mai, ScanPack.Chuni),
+            appString(R.string.text_dependencies) to listOf(ScanPack.Runtime),
+            appString(R.string.text_models) to listOf(ScanPack.Ocr, ScanPack.Mai, ScanPack.Chuni),
         )
     }
     groups.forEach { (title, packs) ->
@@ -240,12 +245,12 @@ private fun ScanResources(files: ScanFiles) {
                 val status = states[pack]
                 val percent = status?.progress
                 if (status?.ready == true) {
-                    val subtitle = "已安装 · ${pack.assets.sumOf { it.size.toLong() }.fileSize()}"
+                    val subtitle = appString(R.string.text_installed, pack.assets.sumOf { it.size.toLong() }.fileSize())
                     if (busy) {
                         MochiListRow(pack.label, subtitle = subtitle)
                     } else {
                         MochiSwipeRow(
-                            actions = listOf(MochiSwipeAction("删除", colors.error, {
+                            actions = listOf(MochiSwipeAction(appString(R.string.text_delete), colors.error, {
                                 deletionTarget = pack
                                 confirming = true
                             }, contentColor = colors.onError)),
@@ -257,13 +262,13 @@ private fun ScanResources(files: ScanFiles) {
                     }
                 } else {
                     MochiListRow(pack.label, subtitle = when {
-                        status == null -> "正在校验"
-                        pack.assets.isEmpty() -> "当前设备不支持"
-                        percent != null -> "正在下载 · $percent%"
+                        status == null -> appString(R.string.text_verifying)
+                        pack.assets.isEmpty() -> appString(R.string.text_unsupported_device)
+                        percent != null -> appString(R.string.text_download_progress, percent)
                         else -> status.error ?: pack.bytes.fileSize()
                     }, trailing = {
                         MochiDownloadButton(state = if (percent != null) MochiDownloadState.Loading(percent / 100f)
-                            else MochiDownloadState.Idle, label = if (status?.error == null) "下载" else "重试",
+                            else MochiDownloadState.Idle, label = if (status?.error == null) appString(R.string.text_download) else appString(R.string.text_retry),
                             enabled = pack.assets.isNotEmpty() && (!busy || percent != null),
                             onClick = { if (percent != null) files.cancel(pack) else files.change(pack) })
                     })
@@ -273,17 +278,17 @@ private fun ScanResources(files: ScanFiles) {
     }
     deletionTarget?.let { pack ->
         val affected = when (pack) {
-            ScanPack.Runtime, ScanPack.Ocr -> "maimai 和 CHUNITHM"
+            ScanPack.Runtime, ScanPack.Ocr -> appString(R.string.text_maimai_and_chunithm)
             ScanPack.Mai -> "maimai"
             ScanPack.Chuni -> "CHUNITHM"
         }
         MochiDialog(
             visible = confirming, onDismissRequest = { confirming = false },
-            title = "删除「${pack.label}」？",
-            message = "删除后，需重新下载该资源才能使用 $affected 的扫描查歌和成绩识别功能。已保存的成绩不受影响。",
+            title = appString(R.string.text_delete_detail, pack.label),
+            message = appString(R.string.text_to_recognize_songs_and_scores_again_download, affected),
             actions = persistentListOf(
-                MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirming = false },
-                MochiDialogAction("删除", MochiDialogActionRole.Destructive,
+                MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirming = false },
+                MochiDialogAction(appString(R.string.text_delete), MochiDialogActionRole.Destructive,
                     enabled = !busy && states[pack]?.ready == true) {
                     confirming = false
                     files.change(pack, remove = true)

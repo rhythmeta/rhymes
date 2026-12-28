@@ -32,7 +32,7 @@ internal fun WidgetPage(library: Library, widgets: RatingWidgets, back: () -> Un
         value = withContext(Dispatchers.IO) { context.widgetImage(profile, best) }
     }
     val groups = remember(library.profiles) { library.profiles.groupBy { it.game } }
-    MochiLazyLargeTitleScaffold("小组件", navigationIcon = { MochiBackButton(onClick = back) }) {
+    MochiLazyLargeTitleScaffold(appString(R.string.text_widgets), navigationIcon = { MochiBackButton(onClick = back) }) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(148.dp).shadow(5.dp, RoundedCornerShape(20.dp))
@@ -42,8 +42,8 @@ internal fun WidgetPage(library: Library, widgets: RatingWidgets, back: () -> Un
             }
         }
         item {
-            MochiListSection(header = "显示档案", footer = "所有桌面小组件共用此设置。删除固定档案后，将自动跟随当前档案。") {
-                MochiListRow("跟随当前档案", subtitle = library.active?.name,
+            MochiListSection(header = appString(R.string.text_display_profile), footer = appString(R.string.text_all_home_screen_widgets_share_this_setting)) {
+                MochiListRow(appString(R.string.text_follow_current_profile), subtitle = library.active?.name,
                     leading = { Symbol("refresh-cw") },
                     selected = widgets.fixedId == null, checked = widgets.fixedId == null,
                     onClick = { widgets.select(null) })

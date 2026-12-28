@@ -35,14 +35,14 @@ internal object MaiConstantPoster {
         val entries = sections.flatMap { it.charts }
         val played = entries.count { it.achievement != null }
         val labels = Labels(
-            title = if (entries.any { it.isUtage }) "宴谱定数表" else "定数表",
+            title = if (entries.any { it.isUtage }) appString(R.string.text_utage_constant_table) else appString(R.string.text_chart_constants),
             version = listOf(profile.automaticVersion(catalog.versions), profile.server.displayName)
                 .filter(String::isNotBlank).joinToString(" · "),
-            charts = "谱面总数", groups = "定数组", songs = "收录歌曲", generated = "生成日期",
-            played = "已游玩 $played / ${entries.size}", types = "谱面类型", utageBadge = "宴",
-            ranks = "RANK 分布", combo = "FC / AP 分布", sync = "同步状态分布",
-            filters = "筛选谱面", unplayed = "未游玩",
-            sectionCount = { "$it 张谱面" }, empty = "暂无定数数据",
+            charts = appString(R.string.text_charts_detail), groups = appString(R.string.text_constant_groups), songs = appString(R.string.text_songs_detail_message), generated = appString(R.string.text_generated_on),
+            played = appString(R.string.text_played, played, entries.size), types = appString(R.string.text_chart_type), utageBadge = "宴",
+            ranks = appString(R.string.best50_export_rank_distribution), combo = appString(R.string.text_fc_ap_distribution), sync = appString(R.string.text_sync_distribution),
+            filters = appString(R.string.text_chart_filters), unplayed = appString(R.string.text_not_played),
+            sectionCount = { appString(R.string.text_charts, it) }, empty = appString(R.string.text_no_constant_data),
         )
         return Renderer(
             filter.minLevel, filter.maxLevel, sections, includeScores, catalog, darkTheme, filter,

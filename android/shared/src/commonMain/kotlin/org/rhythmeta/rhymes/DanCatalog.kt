@@ -86,7 +86,7 @@ internal fun List<DanCategory>.maimaiDan(versions: VersionIndex): DanCatalog {
     val candidates = order.sortedByDescending { it.length }
     val groups = groupBy { category ->
         candidates.firstOrNull { category.title.contains(it, true) || category.id.contains(it, true) }
-            ?: category.id.substringBefore('_').ifBlank { "未知版本" }
+            ?: category.id.substringBefore('_').ifBlank { SharedMessage.UnknownVersion() }
     }
     return DanCatalog(groups.keys.sortedWith(compareBy<String> {
         order.indexOf(it).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE
@@ -131,9 +131,9 @@ private fun rankOrder(title: String): Int {
 
 fun DanCourse.damageLabel(): String {
     val condition = when (damage) {
-        "attackOrWorse" -> "ATTACK 及以下"
-        "justiceOrWorse" -> "JUSTICE 及以下"
-        "exceptJustice" -> "JUSTICE 以外"
+        "attackOrWorse" -> SharedMessage.AttackOrWorse()
+        "justiceOrWorse" -> SharedMessage.JusticeOrWorse()
+        "exceptJustice" -> SharedMessage.ExceptJustice()
         "miss" -> "MISS"
         else -> damage
     }
@@ -144,19 +144,19 @@ fun DanCourse.recoveryLabel(): String? {
     val heal = recovery ?: return null
     val amount = "+${heal.amount}"
     return when (heal.trigger) {
-        "betweenTracks" -> "曲间 $amount"
-        "combo1000" -> "每 1000 连击 $amount"
-        "attackOrBetter" -> "ATTACK 以上 $amount"
+        "betweenTracks" -> SharedMessage.BetweenSongs(amount)
+        "combo1000" -> SharedMessage.Every1000Combos(amount)
+        "attackOrBetter" -> SharedMessage.AttackOrBetter(amount)
         "justiceCritical" -> "JUSTICE CRITICAL $amount"
         "justice" -> "JUSTICE $amount"
         else -> "${heal.trigger} $amount"
     }
 }
 
-fun DanPool.poolTitle() = if (label.startsWith("Lv ")) "随机 $label" else "随机曲池"
+fun DanPool.poolTitle() = if (label.startsWith("Lv ")) SharedMessage.Random(label) else SharedMessage.RandomPool()
 
-fun DanPool.poolSummary() = "${charts.size} 张谱面" + when (status) {
-    "estimated" -> "（估算）"
-    "provisional" -> "（暂定）"
+fun DanPool.poolSummary() = SharedMessage.Charts(charts.size) + when (status) {
+    "estimated" -> SharedMessage.Estimated()
+    "provisional" -> SharedMessage.Provisional()
     else -> ""
 }

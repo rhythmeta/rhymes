@@ -26,8 +26,17 @@ import kotlinx.coroutines.withContext
 
 internal val LocalAppFontRepository = staticCompositionLocalOf<AppFontRepository> { error("Font repository is unavailable") }
 
-internal enum class WesternFont(val label: String) { Default("默认"), Sora("Sora"), Nunito("Nunito") }
-internal enum class CjkFont(val label: String) { Default("默认"), Noto("Noto") }
+internal enum class WesternFont(private val resource: Int) {
+    Default(R.string.text_default), Sora(R.string.font_sora), Nunito(R.string.font_nunito);
+
+    val label: String get() = appString(resource)
+}
+
+internal enum class CjkFont(private val resource: Int) {
+    Default(R.string.text_default), Noto(R.string.font_noto);
+
+    val label: String get() = appString(resource)
+}
 
 internal data class AppFonts(val western: WesternFont, val cjk: CjkFont)
 

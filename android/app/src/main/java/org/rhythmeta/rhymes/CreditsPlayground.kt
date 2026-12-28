@@ -68,21 +68,21 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 
-private class Credit(val name: String, val initials: String, val detail: String,
+internal class Credit(val name: String, val initials: String, val detail: String,
                      val url: String? = null, val avatarId: Int? = null)
 
-private val Credits = listOf(
-    Credit("charaDiana", "CD", "感谢你对 rhymes 的支持！"),
-    Credit("Keritial", "K", "感谢你对 rhymes 的支持！", "https://github.com/Keritial", 50075277),
-    Credit("水鱼查分器", "水鱼", "Diving Fish 提供查分与社区数据", "https://www.diving-fish.com/", 19224513),
-    Credit("落雪咖啡屋", "LX", "LXNS 提供曲库、别名与成绩服务", "https://maimai.lxns.net/", 63868458),
-    Credit("arcade-songs", "AS", "提供曲目数据", "https://arcade-songs.zetaraku.dev/", 9212875),
-    Credit("ADX / adx-dl", "ADX", "提供谱面资源目录，元数据采用 CC BY 4.0", "https://github.com/AdingApkgg/adx-dl", 119665355),
-    Credit("gekichumai/dxrating", "DX", "提供曲目与定数元数据", "https://github.com/gekichumai/dxrating", 157958907),
-    Credit("OTOGE DB", "DB", "提供 CHUNITHM 谱面资料", "https://github.com/zvuc/otoge-db", 2870726),
-    Credit("Otogame", "OG", "提供成绩与游玩记录服务", "https://u.otogame.net"),
-    Credit("chusearchsong", "CS", "提供华立授权捕获实现 wahlap_proxy，源自 MaiproberPlus", "https://github.com/k4641321/chusearchsong_flutter", 74849935),
-    Credit("玩家与贡献者", "♥", "感谢所有提供标注、测试、反馈和资金支持的朋友！"),
+private fun credits() = listOf(
+    Credit("charaDiana", "CD", appString(R.string.text_thank_you_for_supporting_rhymes)),
+    Credit("Keritial", "K", appString(R.string.text_thank_you_for_supporting_rhymes), "https://github.com/Keritial", 50075277),
+    Credit(appString(R.string.text_diving_fish), "DF", appString(R.string.text_diving_fish_provides_score_lookup_and_community), "https://www.diving-fish.com/", 19224513),
+    Credit(appString(R.string.text_lxns), "LX", appString(R.string.text_lxns_provides_song_data_aliases_and_scores), "https://maimai.lxns.net/", 63868458),
+    Credit("arcade-songs", "AS", appString(R.string.text_song_data), "https://arcade-songs.zetaraku.dev/", 9212875),
+    Credit("ADX / adx-dl", "ADX", appString(R.string.text_chart_resource_index_and_metadata_under_cc), "https://github.com/AdingApkgg/adx-dl", 119665355),
+    Credit("gekichumai/dxrating", "DX", appString(R.string.text_song_and_chart_constant_metadata), "https://github.com/gekichumai/dxrating", 157958907),
+    Credit("OTOGE DB", "DB", appString(R.string.text_chunithm_chart_data), "https://github.com/zvuc/otoge-db", 2870726),
+    Credit("Otogame", "OG", appString(R.string.text_scores_and_play_history), "https://u.otogame.net"),
+    Credit("chusearchsong", "CS", appString(R.string.text_wahlap_authorization_via_wahlap_proxy_from_maiproberplus), "https://github.com/k4641321/chusearchsong_flutter", 74849935),
+    Credit(appString(R.string.text_players_and_contributors), "♥", appString(R.string.text_thanks_to_everyone_who_contributed_annotations_testing)),
 )
 
 private fun letterAvatar(index: Int, text: String): ImageBitmap {
@@ -101,9 +101,10 @@ private fun letterAvatar(index: Int, text: String): ImageBitmap {
 /** 鸣谢互动区的状态。放在页面一级，滑出屏幕再回来时麻薯还在原处。 */
 @Stable
 internal class CreditsState {
-    val pile = MochiPile(Credits.size, top = HeaderHeight)
+    val people = credits()
+    val pile = MochiPile(people.size, top = HeaderHeight)
     val avatars = mutableStateListOf<ImageBitmap>().apply {
-        Credits.forEachIndexed { index, credit -> add(letterAvatar(index, credit.initials)) }
+        people.forEachIndexed { index, credit -> add(letterAvatar(index, credit.initials)) }
     }
     var frame by mutableLongStateOf(0L)
     var running by mutableStateOf(true)
@@ -120,6 +121,7 @@ internal class CreditsState {
 internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
+    val people = state.people
     val pile = state.pile
     val haptics = rememberMochiHaptics()
     val calm = mochiReduceMotion()
@@ -141,7 +143,7 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
         if (pile.awake && !state.running) state.running = true
     }
     LaunchedEffect(state) {
-        Credits.forEachIndexed { index, credit ->
+        people.forEachIndexed { index, credit ->
             val id = credit.avatarId ?: return@forEachIndexed
             launch {
                 val request = ImageRequest.Builder(context)
@@ -165,19 +167,19 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
         state.running = false
     }
 
-    val person = state.selected?.let { Credits[it] }
-    val title = person?.name ?: "拎起来看看"
+    val person = state.selected?.let { people[it] }
+    val title = person?.name ?: appString(R.string.text_pick_one_up)
     val detail = when {
         person != null && state.introduced -> person.detail
-        person != null -> "长按头像查看介绍"
-        tilts -> "歪一歪手机，它们会滚"
-        else -> "拖动头像，长按查看介绍"
+        person != null -> appString(R.string.text_hold_an_avatar_for_details)
+        tilts -> appString(R.string.text_tilt_your_phone_to_make_them_roll)
+        else -> appString(R.string.text_drag_an_avatar_or_hold_for_details)
     }
     val dough = cs.secondaryContainer
-    val names = Credits.joinToString("。") { it.name + "，" + it.detail }
-    val actions = Credits.mapNotNull { credit ->
+    val names = people.joinToString(". ") { it.name + ", " + it.detail }
+    val actions = people.mapNotNull { credit ->
         val url = credit.url ?: return@mapNotNull null
-        CustomAccessibilityAction("打开 " + credit.name) {
+        CustomAccessibilityAction(appString(R.string.text_open) + credit.name) {
             onOpen(url)
             true
         }
@@ -258,7 +260,7 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
         ) {
             val url = person?.url ?: return@MochiBlurVisibility
             MochiIconButton(onClick = { onOpen(url) }, size = 44.dp) {
-                Symbol("external-link", size = 20, label = "打开相关页面")
+                Symbol("external-link", size = 20, label = appString(R.string.text_open_related_page))
             }
         }
     }

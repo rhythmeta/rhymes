@@ -53,24 +53,24 @@ internal fun SgwcmaidPage(
                     }
                 }
                 val title = when {
-                    result.updated > 0 -> "导入完成"
-                    result.fetched == 0 -> "未获取到成绩"
-                    result.fetched == result.skipped -> "未匹配到谱面"
-                    else -> "没有新成绩"
+                    result.updated > 0 -> appString(R.string.text_import_complete)
+                    result.fetched == 0 -> appString(R.string.text_no_scores_received)
+                    result.fetched == result.skipped -> appString(R.string.text_no_matching_charts)
+                    else -> appString(R.string.text_no_new_scores)
                 }
-                notice = ImportNotice(title, "${player.name} · maimai · 国服", result)
+                notice = ImportNotice(title, appString(R.string.text_profile_maimai_china, player.name), result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (saving) "无法保存成绩，请检查目标档案和存储空间。" else when ((e as? DirectImportException)?.code) {
-                    "sgwcmaid_not_configured", "chime_keychip_missing" -> "当前客户端缺少 SGWCMAID 配置。"
-                    "chime_code_invalid_or_expired", "invalid_sgwcmaid" -> "代码无效或过期，请重新扫码。"
-                    "chime_code_already_used" -> "此代码已使用，请重新扫码。"
-                    "sgwcmaid_binding_invalid" -> "找不到绑定的玩家，请解除绑定后重新扫码。"
-                    "game_account_already_logged_in", "game_login_100" -> "玩家仍在机台登录中，请结束游戏后稍候再试。"
-                    else -> "请检查网络和机台地区，使用新的 SGWCMAID 代码重试。"
+                val message = if (saving) appString(R.string.text_cannot_save_scores_check_the_target_profile) else when ((e as? DirectImportException)?.code) {
+                    "sgwcmaid_not_configured", "chime_keychip_missing" -> appString(R.string.text_missing_sgwcmaid_configuration)
+                    "chime_code_invalid_or_expired", "invalid_sgwcmaid" -> appString(R.string.text_invalid_or_expired_code_scan_again)
+                    "chime_code_already_used" -> appString(R.string.text_code_already_used_scan_again)
+                    "sgwcmaid_binding_invalid" -> appString(R.string.text_linked_player_not_found_unlink_and_scan)
+                    "game_account_already_logged_in", "game_login_100" -> appString(R.string.text_still_signed_in_at_the_cabinet_end_detail)
+                    else -> appString(R.string.text_check_your_connection_and_cabinet_region_retry)
                 }
-                notice = ImportNotice("导入失败", message)
+                notice = ImportNotice(appString(R.string.text_import_failed), message)
             } finally {
                 revision++
                 target = null
@@ -78,36 +78,36 @@ internal fun SgwcmaidPage(
         }
     }
 
-    MochiLargeTitleScaffold(title = "通过 SGWCMAID 导入", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLargeTitleScaffold(title = appString(R.string.text_import_through_sgwcmaid), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
-            MochiListRow("SGWCMAID", subtitle = "从「扫描」页识别二维码或在下方粘贴代码，更新国服最佳成绩和游玩次数。",
+            MochiListRow("SGWCMAID", subtitle = appString(R.string.text_scan_the_qr_code_in_scan_or),
                 leading = { Symbol("qr-code") })
         }
-        MochiListSectionHeader("你正在操作")
+        MochiListSectionHeader(appString(R.string.text_target_profile))
         HomeProfileCard(player, best, profiles, activate, {})
         notice?.let { ImportResultCard(it) }
         if (busy) {
             MochiListSection {
-                MochiListRow("正在导入成绩…", subtitle = target?.name,
+                MochiListRow(appString(R.string.text_importing_scores), subtitle = target?.name,
                     leading = { MochiActivityIndicator(size = 22.dp) })
             }
             return@MochiLargeTitleScaffold
         }
         if (catalog?.songs?.get(Server.CN).isNullOrEmpty()) {
-            MochiListSection { MochiListRow("请先下载静态歌曲数据", onClick = staticData, chevron = true) }
+            MochiListSection { MochiListRow(appString(R.string.text_download_song_data_first), onClick = staticData, chevron = true) }
             return@MochiLargeTitleScaffold
         }
         binding?.let { name ->
-            MochiListSection(header = "已绑定玩家", footer = "快速导入通过 Rival 更新达成率和 DX 分数，保留已有的 FC、FS 和游玩次数。") {
-                MochiListRow(name.ifBlank { "SGWCMAID 玩家" }, leading = { Symbol("user") })
-                MochiListRow("解除绑定", leading = { Symbol("unlink") }, onClick = { confirm = true })
+            MochiListSection(header = appString(R.string.text_bound_player), footer = appString(R.string.text_quick_import_uses_rival_to_update_achievement)) {
+                MochiListRow(name.ifBlank { appString(R.string.text_sgwcmaid_player) }, leading = { Symbol("user") })
+                MochiListRow(appString(R.string.text_unbind), leading = { Symbol("unlink") }, onClick = { confirm = true })
             }
-            ImportButton("快速导入", "refresh-cw") { start(null) }
+            ImportButton(appString(R.string.text_quick_import), "refresh-cw") { start(null) }
         }
         if (provinces.isNotEmpty()) {
-            MochiListSection(header = "机台地区") {
-                OptionRow("地区", "map-pin", listOf("自动（全部地区）") + provinces.map { it.name },
+            MochiListSection(header = appString(R.string.text_cabinet_region)) {
+                OptionRow(appString(R.string.text_region), "map-pin", listOf(appString(R.string.text_automatic_all_regions)) + provinces.map { it.name },
                     provinces.indexOfFirst { it.id == province } + 1) { index ->
                     province = provinces.getOrNull(index - 1)?.id
                     service.province = province
@@ -115,18 +115,18 @@ internal fun SgwcmaidPage(
             }
         }
         val token = remember(code) { SgwcmaidDeepLink.extractCode(code) }
-        MochiListSection(header = "SGWCMAID 代码", footer = if (code.isNotBlank() && token == null) "请输入完整的 SGWCMAID 代码或机台二维码链接。" else null) {
+        MochiListSection(header = appString(R.string.text_sgwcmaid_code_detail), footer = if (code.isNotBlank() && token == null) appString(R.string.text_enter_the_full_sgwcmaid_code_or_cabinet) else null) {
             Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                MochiTextField(code, { changeCode(it.take(8192)) }, Modifier.fillMaxWidth(), placeholder = "粘贴代码或二维码链接")
+                MochiTextField(code, { changeCode(it.take(8192)) }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_paste_code_or_qr_link))
             }
         }
-        ImportButton("导入成绩", "download", enabled = token != null) { token?.let { start(it) } }
+        ImportButton(appString(R.string.text_import_scores), "download", enabled = token != null) { token?.let { start(it) } }
     }
-    MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = "解除玩家绑定？",
-        message = "仅解除当前档案的绑定，保留已导入的成绩。",
+    MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = appString(R.string.text_unlink_player),
+        message = appString(R.string.text_only_this_profile_will_be_unlinked_imported),
         actions = persistentListOf(
-            MochiDialogAction("取消", MochiDialogActionRole.Cancel) { confirm = false },
-            MochiDialogAction("解除绑定", MochiDialogActionRole.Destructive) {
+            MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
+            MochiDialogAction(appString(R.string.text_unbind), MochiDialogActionRole.Destructive) {
                 confirm = false
                 scope.launch {
                     try {
@@ -134,7 +134,7 @@ internal fun SgwcmaidPage(
                         binding = null
                         notice = null
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { notice = ImportNotice("解除绑定失败", "请稍后重试。") }
+                    catch (_: Exception) { notice = ImportNotice(appString(R.string.text_could_not_unlink_player), appString(R.string.text_try_again_later)) }
                 }
             },
         ))
@@ -146,14 +146,14 @@ internal fun SgwcmaidProfilePicker(
 ) {
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
-    MochiLargeTitleScaffold("通过 SGWCMAID 导入", navigationIcon = { MochiBackButton(onClick = back) }) {
-        MochiListSection(header = "请选择 maimai 国服档案", footer = if (failed) "档案切换失败，请重试。" else null) {
+    MochiLargeTitleScaffold(appString(R.string.text_import_through_sgwcmaid), navigationIcon = { MochiBackButton(onClick = back) }) {
+        MochiListSection(header = appString(R.string.text_choose_a_maimai_china_profile), footer = if (failed) appString(R.string.text_could_not_switch_profiles_try_again) else null) {
             profiles.forEach { profile ->
                 MochiListRow(profile.name, subtitle = profile.title.takeIf { it.isNotBlank() },
                     leading = { PlayerAvatar(profile.avatarFile, 36.dp) },
                     onClick = { scope.launch { failed = !activate(profile.id) } })
             }
-            if (profiles.isEmpty()) MochiListRow("创建档案", onClick = create, chevron = true)
+            if (profiles.isEmpty()) MochiListRow(appString(R.string.text_create_profile), onClick = create, chevron = true)
         }
     }
 }

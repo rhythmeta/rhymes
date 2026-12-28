@@ -24,44 +24,44 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
-    MochiLargeTitleScaffold("设置") {
-        MochiListSection(header = if (mai) "用户管理" else "用户") {
-            Setting("users", if (mai) "玩家档案" else "用户档案",
-                if (mai) "管理多个用户档案，支持不同服务器" else "管理本地档案、头像和地区", action = profiles)
+    MochiLargeTitleScaffold(appString(R.string.text_settings)) {
+        MochiListSection(header = if (mai) appString(R.string.text_user_management) else appString(R.string.text_users)) {
+            Setting("users", if (mai) appString(R.string.text_profiles_detail) else appString(R.string.text_user_profiles),
+                if (mai) appString(R.string.text_manage_multiple_user_profiles_for_different_servers) else appString(R.string.text_manage_local_profiles_avatars_and_regions), action = profiles)
         }
-        MochiListSection(header = "数据同步") {
-            Setting("download", "静态数据", "更新曲库，管理歌曲封面和扫描资源", action = staticData)
-            Setting("cloud", "云端账户", "登录 Rhythmeta、管理备份", action = account)
+        MochiListSection(header = appString(R.string.text_data_sync)) {
+            Setting("download", appString(R.string.text_game_data), appString(R.string.text_update_songs_covers_and_scan_resources), action = staticData)
+            Setting("cloud", appString(R.string.text_cloud_account), appString(R.string.text_sign_in_to_rhythmeta_and_manage_backups), action = account)
         }
-        MochiListSection(header = "成绩同步") {
-            val summary = if (mai) "为任意服务器档案导入成绩" else "导入成绩"
-            Setting("fish", "水鱼查分器", summary) { importScores(ScoreSource.FISH) }
-            Setting("snowflake", "落雪咖啡屋", summary) { importScores(ScoreSource.LXNS) }
+        MochiListSection(header = appString(R.string.text_score_sync)) {
+            val summary = if (mai) appString(R.string.text_import_scores_for_any_server_profile) else appString(R.string.text_import_scores)
+            Setting("fish", appString(R.string.text_diving_fish), summary) { importScores(ScoreSource.FISH) }
+            Setting("snowflake", appString(R.string.text_lxns), summary) { importScores(ScoreSource.LXNS) }
             if (mai) {
                 when (profile?.server) {
-                    Server.CN -> Setting("qr-code", "通过 SGWCMAID 导入", "为国服档案导入成绩", action = sgwcmaid)
-                    Server.INTL -> Setting("globe", "通过 SDGA 导入", "为国际服档案导入成绩", action = sdga)
+                    Server.CN -> Setting("qr-code", appString(R.string.text_import_through_sgwcmaid), appString(R.string.text_import_scores_into_the_china_server_profile), action = sgwcmaid)
+                    Server.INTL -> Setting("globe", appString(R.string.text_import_through_sdga), appString(R.string.text_import_scores_into_the_international_server_profile), action = sdga)
                     else -> Unit
                 }
-                Setting("download", "从 AstroDX 导入", "通过 Shizuku 导入 AstroDX 成绩", action = astroDx)
-                if (profile?.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
+                Setting("download", appString(R.string.text_import_from_astrodx), appString(R.string.text_import_astrodx_scores_with_shizuku), action = astroDx)
+                if (profile?.server == Server.JP) Setting("history", appString(R.string.text_import_from_otogame), appString(R.string.text_sync_recent_plays_from_japan), action = otogame)
             } else {
-                if (profile.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
-                if (profile.server == Server.CN) Setting("shield-check", "从 NET 导入", "通过微信授权同步国服最佳成绩", action = importNet)
-                Setting("file-input", "存档导入", "导入游玩记录和最高成绩", action = archive)
+                if (profile.server == Server.JP) Setting("history", appString(R.string.text_import_from_otogame), appString(R.string.text_sync_recent_plays_from_japan), action = otogame)
+                if (profile.server == Server.CN) Setting("shield-check", appString(R.string.text_import_from_net), appString(R.string.text_sync_best_scores_from_china_via_wechat), action = importNet)
+                Setting("file-input", appString(R.string.text_import_save), appString(R.string.text_import_play_history_and_high_scores), action = archive)
             }
         }
-        MochiListSection(header = if (mai) "外观" else "主题") {
-            Setting("palette", "主题", "配色、液态玻璃、顶栏样式与界面缩放", action = theme)
-            Setting("layout-grid", "小组件", "预览桌面小组件，选择显示的玩家档案", action = widget)
-            Setting("scan", if (mai) "显示扫描识别框" else "显示识别框", "在扫描结果中显示文字识别区域",
+        MochiListSection(header = if (mai) appString(R.string.text_appearance) else appString(R.string.text_theme)) {
+            Setting("palette", appString(R.string.text_theme), appString(R.string.text_colors_liquid_glass_top_bar_and_display), action = theme)
+            Setting("layout-grid", appString(R.string.text_widgets), appString(R.string.text_preview_the_home_screen_widget_and_choose), action = widget)
+            Setting("scan", if (mai) appString(R.string.text_scanner_bounding_boxes) else appString(R.string.text_show_bounding_boxes), appString(R.string.text_show_detected_text_regions_in_scanner_results),
                 toggle = boxes) {
                 boxes = !boxes
                 prefs.edit().putBoolean("boxes", boxes).apply()
             }
         }
-        MochiListSection(header = "关于") {
-            Setting("info", "关于", "版本、检查更新、发送日志与作者信息", action = about)
+        MochiListSection(header = appString(R.string.text_about)) {
+            Setting("info", appString(R.string.text_about), appString(R.string.text_version_updates_logs_and_developer_info), action = about)
         }
     }
 }

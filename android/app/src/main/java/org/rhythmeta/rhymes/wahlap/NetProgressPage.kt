@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.wahlap
 
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.appString
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +31,7 @@ internal class NetProgressPage(private val state: StateFlow<WahlapImportState>) 
             "Connection: close\r\n\r\n")
         send("""
             <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>从 NET 导入</title>
+            <title>${appString(R.string.text_import_from_net)}</title>
             <style>
             :root{color-scheme:light dark;font:16px system-ui,sans-serif;--accent:light-dark(#175cc2,#92bcff)}
             body{margin:0 auto;padding:18vh 8vw 2rem;text-align:center;max-width:26rem}
@@ -37,7 +39,7 @@ internal class NetProgressPage(private val state: StateFlow<WahlapImportState>) 
             progress{accent-color:var(--accent);width:100%}p{line-height:1.6;opacity:.75}
             a{display:block;background:#175cc2;color:white;text-decoration:none;border-radius:1rem;padding:1rem;margin-top:2rem}
             </style>
-            <b>rhymes</b><main><h1>正在导入成绩…</h1>
+            <b>rhymes</b><main><h1>${appString(R.string.text_importing_scores)}</h1>
             <progress id="bar"></progress><p id="count" aria-live="polite"></p></main>
         """.trimIndent())
         val done = runBlocking {
@@ -53,19 +55,19 @@ internal class NetProgressPage(private val state: StateFlow<WahlapImportState>) 
         val result = done.result
         val cancelled = done.cancelled && result == null && done.error == null
         val title = when {
-            cancelled -> "已取消导入"
-            result == null -> "导入失败"
-            else -> "成绩导入完成"
+            cancelled -> appString(R.string.text_import_canceled)
+            result == null -> appString(R.string.text_import_failed)
+            else -> appString(R.string.text_score_import_complete)
         }
         val detail = when {
-            cancelled -> "本次导入已停止，请返回 rhymes 查看。"
-            result == null -> "请返回 rhymes 查看详情。"
-            else -> "读取 ${result.summary.fetched} 条，更新 ${result.summary.updated} 条，跳过 ${result.summary.skipped} 条"
+            cancelled -> appString(R.string.text_import_stopped_return_to_rhymes_to_review)
+            result == null -> appString(R.string.text_return_to_rhymes_for_details)
+            else -> appString(R.string.text_read_updated_skipped, result.summary.fetched, result.summary.updated, result.summary.skipped)
         }
         send("""
             <style>main{display:none}</style><h1>$title</h1><p>$detail</p>
-            <a href="${NetLinks.RETURN_HTTP}">返回 rhymes</a>
-            <p>如未自动返回，请点击通知或手动切回应用。</p>
+            <a href="${NetLinks.RETURN_HTTP}">${appString(R.string.text_return_to_rhymes)}</a>
+            <p>${appString(R.string.text_if_you_stay_here_tap_the_notification)}</p>
             <script>setTimeout(function(){location.replace('${NetLinks.RETURN_HTTP}')},800)</script>
         """.trimIndent())
         sent.complete(Unit)

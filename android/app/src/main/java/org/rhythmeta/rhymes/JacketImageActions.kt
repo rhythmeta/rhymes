@@ -25,19 +25,19 @@ internal fun jacketMenuItems(model: String?, title: String, showMessage: (String
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return listOf(
-        MochiItem(label = "复制", icon = { Symbol("copy", it) }, onClick = {
+        MochiItem(label = appString(R.string.text_copy), icon = { Symbol("copy", it) }, onClick = {
             scope.launch {
-                showMessage(if (copyJacket(context, model, title)) "已复制" else "复制失败")
+                showMessage(if (copyJacket(context, model, title)) appString(R.string.text_copied) else appString(R.string.text_copy_failed))
             }
         }),
-        MochiItem(label = "保存", icon = { Symbol("download", it) }, onClick = {
+        MochiItem(label = appString(R.string.text_save), icon = { Symbol("download", it) }, onClick = {
             scope.launch {
-                showMessage(if (saveJacket(context, model, title)) "已保存到下载" else "保存失败")
+                showMessage(if (saveJacket(context, model, title)) appString(R.string.text_saved_to_downloads) else appString(R.string.text_could_not_save))
             }
         }),
-        MochiItem(label = "分享", icon = { Symbol("share", it) }, onClick = {
+        MochiItem(label = appString(R.string.text_share), icon = { Symbol("share", it) }, onClick = {
             scope.launch {
-                if (!shareJacket(context, model, title)) showMessage("分享失败")
+                if (!shareJacket(context, model, title)) showMessage(appString(R.string.text_could_not_share))
             }
         }),
     )
@@ -69,7 +69,7 @@ private suspend fun shareJacket(context: Context, model: String?, title: String)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         withContext(Dispatchers.Main.immediate) {
-            context.startActivity(Intent.createChooser(send, "分享封面"))
+            context.startActivity(Intent.createChooser(send, appString(R.string.text_share_cover)))
         }
         true
     }.getOrDefault(false)

@@ -83,46 +83,46 @@ internal fun ConstantTablePage(
         scope.launch {
             try {
                 exportConstants(context, profile, catalog, sections, current, specialCharts, includeScores, colors.isDark, save)
-                if (save) toast.show("图片已保存到相册")
+                if (save) toast.show(appString(R.string.text_image_saved_to_album))
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                toast.show(if (save) "保存图片失败" else "分享图片失败")
+                toast.show(if (save) appString(R.string.text_could_not_save_image) else appString(R.string.text_could_not_share_image))
             } catch (_: OutOfMemoryError) {
-                toast.show("内存不足，请缩小定数范围")
+                toast.show(appString(R.string.text_low_memory_narrow_the_constant_range))
             } finally {
                 exporting = null
             }
         }
     }
-    MochiLazyLargeTitleScaffold("定数表", contentSpacing = 0.dp,
+    MochiLazyLargeTitleScaffold(appString(R.string.text_chart_constants), contentSpacing = 0.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
             if (catalog != null) MochiBarIconButton({ sheet.show() }) {
-                Symbol("list-filter", if (filtered) colors.primary else colors.onSurface, label = "筛选")
+                Symbol("list-filter", if (filtered) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
             }
         },
     ) {
         if (catalog == null) item {
-            MochiEmptyState("请先下载曲库", Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text("静态数据") } })
+            MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
+                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
         } else {
             item("settings") {
-                MochiListSection(Modifier.padding(top = 16.dp, bottom = 20.dp), header = "定数区间") {
+                MochiListSection(Modifier.padding(top = 16.dp, bottom = 20.dp), header = appString(R.string.text_level_range)) {
                     LevelSliders(current, upper, enabled = !special && selection != null,
                         change = { filter = selection?.constrain(it, current) ?: current }, settingsLayout = true)
                 }
             }
             item("options") {
                 val count = sections.sumOf { it.charts.size }
-                val summary = if (we) "$count 张 WE 谱面 · ${sections.size} 个星级组"
-                    else "$count 张谱面 · ${sections.size} 个定数"
-                MochiListSection(header = "导出设置") {
-                    MochiListRow(if (mai) "包含成绩" else "显示成绩徽标",
-                        subtitle = if (mai) "显示达成率、评级、FC 和同步状态" else "在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN",
+                val summary = if (we) appString(R.string.text_we_charts_star_groups, count, sections.size)
+                    else appString(R.string.text_charts_constants, count, sections.size)
+                MochiListSection(header = appString(R.string.text_export_settings)) {
+                    MochiListRow(if (mai) appString(R.string.text_include_scores) else appString(R.string.text_show_score_badges),
+                        subtitle = if (mai) appString(R.string.text_show_achievement_rank_fc_and_sync_status) else appString(R.string.text_show_rank_fc_aj_ajc_and_full),
                         onClick = { scores = !scores }, trailing = { MochiSwitch(scores, onCheckedChange = null) })
-                    OptionRow("谱面类型", null, listOf("普通谱面", if (mai) "宴谱面" else "WE 谱面"),
-                        if (special) 1 else 0, subtitle = summary + if (filtered) " · 已筛选" else "") {
+                    OptionRow(appString(R.string.text_chart_type), null, listOf(appString(R.string.text_regular_charts), if (mai) appString(R.string.text_utage_charts) else appString(R.string.text_we_charts)),
+                        if (special) 1 else 0, subtitle = summary + if (filtered) appString(R.string.text_filtered) else "") {
                         special = it == 1
                     }
                 }
@@ -131,13 +131,13 @@ internal fun ConstantTablePage(
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val enabled = exporting == null && sections.isNotEmpty()
                     MochiButton({ export(ExportAction.SAVE) }, Modifier.weight(1f), enabled = enabled, style = MochiButtonStyle.Tonal) {
-                        ExportButtonLabel("download", "保存到相册", "保存中…", exporting == ExportAction.SAVE, colors.primary)
+                        ExportButtonLabel("download", appString(R.string.text_save_to_album), appString(R.string.text_saving), exporting == ExportAction.SAVE, colors.primary)
                     }
                     MochiButton({ export(ExportAction.SHARE) }, Modifier.weight(1f), enabled = enabled) {
-                        ExportButtonLabel("share", "分享", "分享中…", exporting == ExportAction.SHARE, colors.onPrimary)
+                        ExportButtonLabel("share", appString(R.string.text_share), appString(R.string.text_sharing), exporting == ExportAction.SHARE, colors.onPrimary)
                     }
                 }
-                if (selection != null && sections.isEmpty()) MochiEmptyState("当前范围暂无谱面")
+                if (selection != null && sections.isEmpty()) MochiEmptyState(appString(R.string.text_no_charts_in_this_range))
             }
             sections.forEachIndexed { index, group ->
                 val rows = (group.charts.size + 4) / 5
@@ -146,7 +146,7 @@ internal fun ConstantTablePage(
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(group.label, color = constantTint(group.tick, index), style = MochiTheme.textStyles.body.copy(fontSize = 21.sp, fontWeight = FontWeight.Bold))
                         Spacer(Modifier.weight(1f))
-                        Text("${group.charts.size} 张谱面", color = colors.onSurfaceVariant, style = MochiTheme.textStyles.footnote)
+                        Text(appString(R.string.text_charts, group.charts.size), color = colors.onSurfaceVariant, style = MochiTheme.textStyles.footnote)
                     }
                 }
                 items(rows, contentType = { "constantRow" }) { row ->
@@ -223,7 +223,7 @@ private fun RowScope.ConstantCover(
                 val rank = play.result.rank.name
                 ConstantBadge(rank, rankTint(rank), Modifier.align(Alignment.BottomEnd))
                 play.combo?.let { ConstantBadge(it, rankTint(if (it.startsWith("FC")) "A" else "S"), Modifier.align(Alignment.BottomStart)) }
-                play.sync?.let { ConstantBadge(it, rankTint(when (it) {
+                play.sync?.let { ConstantBadge(gameLabel(it), rankTint(when (it) {
                     "金 FC" -> "S"
                     "彩 FC" -> "AAA"
                     else -> "AA"

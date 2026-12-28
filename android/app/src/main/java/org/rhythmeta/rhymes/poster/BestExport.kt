@@ -25,8 +25,8 @@ internal fun RowScope.BestExportMenu(
     var expanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val items = persistentListOf(
-        MochiItem("保存到相册", icon = { Symbol("download", it) }),
-        MochiItem("分享", icon = { Symbol("share", it) }),
+        MochiItem(appString(R.string.text_save_to_album), icon = { Symbol("download", it) }),
+        MochiItem(appString(R.string.text_share), icon = { Symbol("share", it) }),
     )
     MochiBarGroupDropdownItem(
         expanded, { expanded = it }, items, onItemClick = { index ->
@@ -34,20 +34,20 @@ internal fun RowScope.BestExportMenu(
             if (poster != null && !busy) {
                 busy = true
                 scope.launch {
-                    var error = if (mai) "导出图片失败" else "无法生成图片"
+                    var error = if (mai) appString(R.string.text_unable_to_export_image) else appString(R.string.text_cannot_create_image)
                     try {
                         val image = renderPoster(context, profile, catalog, poster, settings, dark)
                         ensureActive()
                         if (index == 0) {
-                            error = "保存失败"
+                            error = appString(R.string.text_could_not_save)
                             try {
                                 WebpImageExport.saveToGallery(context, image, "rhymes-best", "Empty Best image")
-                                message(if (mai) "图片已保存到相册" else "已保存到相册")
+                                message(if (mai) appString(R.string.text_image_saved_to_album) else appString(R.string.text_saved_to_photos))
                             } finally {
                                 image.delete()
                             }
                         } else {
-                            context.startActivity(WebpImageExport.chooserIntent(context, image, "rhymes Best 表"))
+                            context.startActivity(WebpImageExport.chooserIntent(context, image, appString(R.string.text_rhymes_best)))
                         }
                     } catch (cancel: CancellationException) {
                         throw cancel
@@ -64,9 +64,9 @@ internal fun RowScope.BestExportMenu(
         enabled = poster != null && !busy,
     ) {
         MorphSymbol(if (busy) "hourglass" else "share", label = when {
-            busy -> if (mai) "正在导出图片…" else "正在生成图片"
-            mai -> "导出图片"
-            else -> "分享"
+            busy -> if (mai) appString(R.string.text_exporting_image) else appString(R.string.text_creating_image)
+            mai -> appString(R.string.text_export_image)
+            else -> appString(R.string.text_share)
         })
     }
 }

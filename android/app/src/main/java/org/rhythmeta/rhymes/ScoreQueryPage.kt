@@ -53,8 +53,8 @@ internal fun ScoreQueryPage(
         listOf(ScoreDimension.Rank, if (mai) ScoreDimension.Stars else ScoreDimension.Clear,
             ScoreDimension.Combo, ScoreDimension.Sync)
     }
-    val labels = if (mai) listOf("评级", "星数", "连击", "同步") else listOf("评级", "CLEAR", "Full Combo", "Full Chain")
-    val sorts = listOf("Rating", if (mai) "达成率" else "分数", "定数")
+    val labels = if (mai) listOf(appString(R.string.best50_export_filter_rank), appString(R.string.text_stars), appString(R.string.text_combo), appString(R.string.text_sync)) else listOf(appString(R.string.best50_export_filter_rank), "CLEAR", "Full Combo", "Full Chain")
+    val sorts = listOf("Rating", if (mai) appString(R.string.text_achievement) else appString(R.string.text_score), appString(R.string.best50_export_filter_level))
     val session by app.cloud.api.session.collectAsState()
     val aliases = app.communityAliases.searchable(game, session?.user?.id)
     val index = key(profile, catalog, history, aliases) {
@@ -98,7 +98,7 @@ internal fun ScoreQueryPage(
         }
     }
     val colors = MochiTheme.colorScheme
-    MochiLazyLargeTitleScaffold("成绩查询", navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLazyLargeTitleScaffold(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = back) },
         listState = state, contentSpacing = if (grid) gridGap(columns) else 8.dp,
         modifier = if (grid && !entries.isNullOrEmpty()) zoom.gestures(if (summary) 2 else 1, entries.size, zoomPrefs) else Modifier,
         actions = {
@@ -106,26 +106,26 @@ internal fun ScoreQueryPage(
                 MochiBarGroupItem(width = itemWidth, onClick = {
                     grid = !grid
                     store.edit().putBoolean("grid", grid).apply()
-                }) { MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) "列表视图" else "网格视图") }
+                }) { MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) appString(R.string.text_list_view) else appString(R.string.text_grid_view)) }
                 MochiBarGroupDropdownItem(width = itemWidth, expanded = sorting, onExpandedChange = { sorting = it },
                     items = sorts.mapIndexed { i, label -> MochiItem(label, checked = order.ordinal == i) }
-                        .toPersistentList().adding(MochiItem(if (ascending) "↑ 升序" else "↓ 降序", divider = true)),
+                        .toPersistentList().adding(MochiItem(if (ascending) appString(R.string.text_ascending) else appString(R.string.text_descending), divider = true)),
                     onItemClick = { i ->
                         sorting = false
                         if (i == sorts.size) ascending = !ascending else order = ScoreOrder.entries[i]
                         store.edit().putInt("order", order.ordinal).putBoolean("ascending", ascending).apply()
                         state.requestScrollToItem(0)
-                    }) { MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序") }
+                    }) { MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = appString(R.string.text_sort)) }
                 MochiBarGroupItem(width = itemWidth, onClick = { sheet.show() }) {
-                    Symbol("list-filter", if (filters != defaults) colors.primary else colors.onSurface, label = "筛选")
+                    Symbol("list-filter", if (filters != defaults) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
                 }
             }
         }, searchBar = {
-            MochiSearchBar(text, { text = it }, placeholder = "搜索歌曲、艺术家、别名…", cancelText = "取消")
+            MochiSearchBar(text, { text = it }, placeholder = appString(R.string.text_search_songs_artists_or_aliases), cancelText = appString(R.string.text_cancel))
         }) {
         if (catalog == null) {
-            item { MochiEmptyState("请先下载曲库", Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text("静态数据") } }) }
+            item { MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
+                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
             return@MochiLazyLargeTitleScaffold
         }
         if (entries == null) {
@@ -139,10 +139,10 @@ internal fun ScoreQueryPage(
             }
         }
         if (entries.isEmpty()) item {
-            MochiEmptyState(if (history.isEmpty()) "暂无成绩" else "没有符合条件的成绩",
+            MochiEmptyState(if (history.isEmpty()) appString(R.string.best50_export_no_scores) else appString(R.string.text_no_matching_scores),
                 Modifier.fillMaxWidth().padding(top = 48.dp), action = {
                     if (searching || filters != defaults) MochiButton(onClick = { text = ""; update(defaults) }) {
-                        Text("清除筛选")
+                        Text(appString(R.string.text_clear_filters))
                     }
                 })
         } else if (grid) items((entries.size + columns - 1) / columns, contentType = { COVER_ROW }) { i ->
@@ -169,7 +169,7 @@ internal fun ScoreQueryPage(
         CatalogFilterSheet(catalog, game, filters.catalog, { update(filters.copy(catalog = it)) }, { update(defaults) },
             queryTypes = types, scoreFilters = {
                 dimensions.forEachIndexed { i, dimension ->
-                    val title = if (mai) listOf("评级", "DX 星", "FC", "FS")[i] else labels[i]
+                    val title = if (mai) listOf(appString(R.string.best50_export_filter_rank), appString(R.string.best50_export_filter_dx_stars), "FC", "FS")[i] else labels[i]
                     MochiListSection(header = title) {
                         val options = dimension.options(game).filterNot { it == "无" || it == "SYNC" }
                         val accents = mutableMapOf<String, Color>()
@@ -204,7 +204,7 @@ private fun ScoreSummary(
     MochiListSection {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             MochiSegmentedControl(tab, select, labels.toPersistentList(), Modifier.fillMaxWidth())
-            Text("共 ${entries.size} 条", style = styles.subhead, color = muted)
+            Text(appString(R.string.text_total, entries.size), style = styles.subhead, color = muted)
             Row(Modifier.fillMaxWidth().height(10.dp).clip(MochiRoundedRectangle(5.dp))
                 .background(muted.copy(alpha = .08f)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 buckets.forEachIndexed { i, (_, count) ->
@@ -217,7 +217,7 @@ private fun ScoreSummary(
                     Column(Modifier.weight(if (label.length > 6) 1.65f else 1f),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.size(7.dp).background(bucketColor(i, buckets.size), MochiRoundedRectangle(4.dp)))
-                        Text(label, style = styles.footnote, color = muted, maxLines = 1, minFontScale = .55f)
+                        Text(gameLabel(label), style = styles.footnote, color = muted, maxLines = 1, minFontScale = .55f)
                         Text(count.toString(), style = styles.body.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1, minFontScale = .65f)
                     }
@@ -249,7 +249,7 @@ private fun ScoreCover(
                 .padding(horizontal = 5.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rank, style = style, color = rankTint(rank))
                 play.combo?.let { Text(it, style = style, color = rankTint(if (it.startsWith("FC")) "A" else "S")) }
-                play.sync?.let { Text(it, style = style, color = rankTint("AA")) }
+                play.sync?.let { Text(gameLabel(it), style = style, color = rankTint("AA")) }
                 if (game == Game.MAIMAI) play.playCount?.let { Text("PC: $it", style = style, color = Color(0xFF168998)) }
             }
         }

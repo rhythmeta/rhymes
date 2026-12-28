@@ -9,9 +9,9 @@ import java.util.Locale
 internal val games = listOf("maimai DX", "CHUNITHM")
 internal val Server.displayName: String
     get() = when (this) {
-        Server.JP -> "日服"
-        Server.INTL -> "国际服"
-        Server.CN -> "国服"
+        Server.JP -> appString(R.string.text_japan)
+        Server.INTL -> appString(R.string.text_international)
+        Server.CN -> appString(R.string.text_china)
     }
 
 internal fun Game.format(value: Double) =

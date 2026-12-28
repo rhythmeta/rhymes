@@ -77,7 +77,7 @@ internal class AliasBoardState(
             throw cancel
         } catch (failure: Exception) {
             if (candidates.isEmpty()) error = failure.message.orEmpty()
-            else notify(failure.message ?: "加载或投票失败")
+            else notify(failure.message ?: appString(R.string.text_could_not_load_votes_or_submit_your))
         } finally {
             loading = false
         }
@@ -100,12 +100,12 @@ internal class AliasBoardState(
                     if (it.candidateId != vote.candidateId) it else it.copy(
                         supportCount = vote.supportCount, opposeCount = vote.opposeCount, myVote = vote.myVote)
                 }
-                notify("投票已更新")
+                notify(appString(R.string.text_vote_updated))
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (failure: Exception) {
-            notify(if (moderate) "候选状态更新失败：${failure.message.orEmpty()}" else failure.message ?: "加载或投票失败")
+            notify(if (moderate) appString(R.string.text_could_not_update_nomination, failure.message.orEmpty()) else failure.message ?: appString(R.string.text_could_not_load_votes_or_submit_your))
         } finally {
             updating = null
         }

@@ -1,5 +1,11 @@
 <resources>
+    <string name="font_sora" translatable="false">Sora</string>
+    <string name="font_nunito" translatable="false">Nunito</string>
+    <string name="font_noto" translatable="false">Noto</string>
+    <string name="preset_ios" translatable="false">iOS</string>
+    <string name="preset_nothing" translatable="false">Nothing</string>
+    <string name="scan_onnx" translatable="false">ONNX Runtime 1.32.0</string>
     <string name="app_name">rhymes</string>
-    <string name="widget_name">rhymes Rating</string>
+    <string name="widget_name">rhymes</string>
     <string name="widget_description">显示玩家头像、服务器和 Rating</string>
 </resources>

@@ -16,8 +16,8 @@ private fun tab(label: String, name: String) = MochiTabItem(
     selectedIcon = { MochiIonicon(name, style = MochiIconStyle.Filled, size = 22.dp, tint = it) },
 ) { MochiIonicon(name, style = MochiIconStyle.Outline, size = 22.dp, tint = it) }
 
-private val destinations = persistentListOf(
-    tab("主页", "home"), tab("扫描", "scan"), tab("歌曲", "musical-notes"), tab("设置", "settings")
+private val destinations get() = persistentListOf(
+    tab(appString(R.string.text_home), "home"), tab(appString(R.string.text_scan), "scan"), tab(appString(R.string.text_songs_detail), "musical-notes"), tab(appString(R.string.text_settings), "settings")
 )
 
 @Composable
@@ -55,7 +55,7 @@ internal fun RootPages(
     onRestoreImeHandled: () -> Unit = {},
 ) {
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
-    fun pending(title: String) { notice = title to "此功能尚未接入 rhymes。" }
+    fun pending(title: String) { notice = title to appString(R.string.text_this_feature_is_not_yet_available_in) }
     MochiTabScaffold(
         items = destinations, state = tabs, collapseOnScroll = false,
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
@@ -77,7 +77,7 @@ internal fun RootPages(
     }
     MochiDialog(visible = notice != null, onDismissRequest = { notice = null },
         title = notice?.first.orEmpty(), message = notice?.second,
-        actions = persistentListOf(MochiDialogAction("好") { notice = null }))
+        actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { notice = null }))
 }
 
 @Composable

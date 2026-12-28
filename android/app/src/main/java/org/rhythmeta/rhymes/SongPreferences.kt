@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-internal enum class SongSort(val label: String) {
-    DEFAULT("默认顺序"), TIME("时间"), TITLE("曲名"), CONSTANT("最高定数")
+internal enum class SongSort(private val resource: Int) {
+    DEFAULT(R.string.text_default_order), TIME(R.string.text_time), TITLE(R.string.text_song_title), CONSTANT(R.string.text_highest_constant);
+
+    val label: String get() = appString(resource)
 }
 
 internal class SongPreferences(context: Context, val game: Game, collections: Boolean = false, storeName: String? = null) {

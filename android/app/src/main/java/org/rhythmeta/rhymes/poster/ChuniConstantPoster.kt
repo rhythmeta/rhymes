@@ -32,12 +32,12 @@ internal object ChuniConstantPoster {
         val entries = sorted.flatMap { it.charts }
         val played = entries.count { it.score != null }
         val labels = Labels(
-            title = if (worldsEnd) "WE 定数表" else "定数表",
-            charts = "谱面总数", groups = if (worldsEnd) "星级组" else "定数组",
-            songs = "收录歌曲", generated = "生成日期", played = "已游玩 $played / ${entries.size}",
-            ranks = "RANK 分布", combo = "FC / AJ 分布", chain = "FULL CHAIN 分布",
-            difficulty = "难度分布", filters = "筛选谱面", unplayed = "未游玩",
-            noScores = "暂无成绩", empty = "此筛选组合下暂无谱面",
+            title = if (worldsEnd) appString(R.string.text_we_constant_table) else appString(R.string.text_chart_constants),
+            charts = appString(R.string.text_charts_detail), groups = if (worldsEnd) appString(R.string.text_star_groups) else appString(R.string.text_constant_groups),
+            songs = appString(R.string.text_songs_detail_message), generated = appString(R.string.text_generated_on), played = appString(R.string.text_played, played, entries.size),
+            ranks = appString(R.string.best50_export_rank_distribution), combo = appString(R.string.text_fc_aj_distribution), chain = appString(R.string.text_full_chain_distribution),
+            difficulty = appString(R.string.text_difficulty_distribution), filters = appString(R.string.text_chart_filters), unplayed = appString(R.string.text_not_played),
+            noScores = appString(R.string.best50_export_no_scores), empty = appString(R.string.text_no_charts_match_these_filters),
         )
         val version = if (worldsEnd) "WORLD'S END" else catalog.filterVersions.lastOrNull().orEmpty()
         val range = if (filter.minLevel % 1 == 0.0 && filter.maxLevel % 1 == 0.0)
@@ -57,8 +57,8 @@ internal object ChuniConstantPoster {
         if (filter.favoritesOnly) add(PosterFilter(FAVORITES_ONLY_LABEL))
         if (!filter.playableOnly) add(PosterFilter(SHOW_UNPLAYABLE_LABEL))
         if (filter.hideDeleted) add(PosterFilter(HIDE_DELETED_LABEL))
-        if (filter.categories.isNotEmpty()) add(PosterFilter("分类", filter.categories.sorted().joinToString(" / ")))
-        if (filter.versions.isNotEmpty()) add(PosterFilter("版本", filter.versions.sorted().joinToString(" / ")))
+        if (filter.categories.isNotEmpty()) add(PosterFilter(appString(R.string.best50_export_filter_category), filter.categories.sorted().joinToString(" / ")))
+        if (filter.versions.isNotEmpty()) add(PosterFilter(appString(R.string.text_version), filter.versions.sorted().joinToString(" / ")))
     }
 
     private data class Labels(
@@ -213,7 +213,7 @@ internal object ChuniConstantPoster {
                 drawText(canvas, labels.generated, 546f, 226f, 9f, palette.secondary)
                 drawDistribution(
                     canvas,
-                    if (worldsEnd) "星级分布" else labels.difficulty,
+                    if (worldsEnd) appString(R.string.text_star_distribution) else labels.difficulty,
                     900f,
                     516f,
                     if (worldsEnd) starBuckets(entries) else difficultyBuckets(entries),
@@ -330,7 +330,7 @@ internal object ChuniConstantPoster {
 
         private fun chainBuckets(items: List<ConstantEntry>): List<Bucket> =
             listOf("金 FC", "铂 FC", "彩 FC").map { label ->
-                Bucket(label, items.count { it.best?.sync == label }, CHAIN_COLORS.getValue(label))
+                Bucket(gameLabel(label), items.count { it.best?.sync == label }, CHAIN_COLORS.getValue(label))
             }
 
         private fun difficultyBuckets(items: List<ConstantEntry>): List<Bucket> =
@@ -370,7 +370,7 @@ internal object ChuniConstantPoster {
                 fillRoundRect(canvas, RectF(44f, top + 23f, 47f, top + 59f), palette.green, 1.5f)
             }
             drawText(canvas, section.label, 57f, top + 53f, 35f, palette.primary, 750, tracking = -1.4f)
-            drawText(canvas, "${section.charts.size} 张谱面", 58f, top + 76f, 10f, palette.secondary)
+            drawText(canvas, appString(R.string.text_charts, section.charts.size), 58f, top + 76f, 10f, palette.secondary)
             if (includeScores) drawVerticalRanks(canvas, section.charts, top, sectionHeight)
             section.charts.forEachIndexed { index, entry ->
                 drawCell(
@@ -469,7 +469,7 @@ internal object ChuniConstantPoster {
                     "金 FC" -> if (darkTheme) 0xFFE8A957.toInt() else 0xFFC6802E.toInt()
                     else -> 0xFF879FBD.toInt()
                 }
-                drawBadge(canvas, label, badgeX, y + 145f, color)
+                drawBadge(canvas, gameLabel(label), badgeX, y + 145f, color)
             }
         }
 

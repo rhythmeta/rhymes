@@ -43,12 +43,12 @@ internal fun BestSettingsSheet(
     MochiSheetScaffold(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
         header = {
-            MochiSheetHeader(title = "Best 表设置",
+            MochiSheetHeader(title = appString(R.string.text_best_settings),
                 navigationIcon = {
-                    MochiBarIconButton({ draft = defaults }) { Symbol("rotate-ccw", colors.onSurface, label = "重置") }
+                    MochiBarIconButton({ draft = defaults }) { Symbol("rotate-ccw", colors.onSurface, label = appString(R.string.text_reset)) }
                 }, actions = {
                     MochiBarIconButton({ done(draft) }, colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled)) {
-                        Symbol("check", colors.onPrimary, label = "完成")
+                        Symbol("check", colors.onPrimary, label = appString(R.string.text_done))
                     }
                 })
         },
@@ -56,22 +56,22 @@ internal fun BestSettingsSheet(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (catalog != null) MochiListSection {
-            MochiListRow("理论 B50", subtitle = "显示当前版本的理论最高 Rating",
+            MochiListRow(appString(R.string.best50_theoretical), subtitle = appString(R.string.text_show_the_maximum_rating_for_this_version),
                 onClick = { draft = draft.copy(theoretical = !draft.theoretical) },
                 trailing = { MochiSwitch(draft.theoretical, onCheckedChange = null) })
-            OptionRow("游戏版本", "layers", listOf("自动") + versions.map { catalog.versions.badge(game, it) },
+            OptionRow(appString(R.string.text_game_version), "layers", listOf(appString(R.string.text_auto)) + versions.map { catalog.versions.badge(game, it) },
                 versions.indexOf(draft.version) + 1) {
                 draft = draft.copy(version = versions.getOrNull(it - 1))
             }
-            if (mai) OptionRow("计算定数", "calculator", listOf("默认", "使用拟合定数", "使用版本定数"),
+            if (mai) OptionRow(appString(R.string.text_calculation_constants), "calculator", listOf(appString(R.string.text_default), appString(R.string.text_use_fitted_constants), appString(R.string.text_use_version_constants)),
                 draft.constant.ordinal) { draft = draft.copy(constant = BestConstant.entries[it]) }
         }
-        MochiListSection(header = "容量设置", footer = "当前总计 ${draft.old + draft.recent} 首") {
-            CapacitySlider("旧曲", draft.old) { draft = draft.copy(old = it) }
-            CapacitySlider("新曲", draft.recent) { draft = draft.copy(recent = it) }
+        MochiListSection(header = appString(R.string.text_capacity), footer = appString(R.string.text_total_songs, draft.old + draft.recent)) {
+            CapacitySlider(appString(R.string.best50_export_old_title), draft.old) { draft = draft.copy(old = it) }
+            CapacitySlider(appString(R.string.best50_export_new_title), draft.recent) { draft = draft.copy(recent = it) }
         }
-        MochiListSection(header = "难度等级", footer = if (mai)
-            "必须选择至少一个参考难度。系统将筛选出包含该难度、且该难度定数在下方区间内的歌曲。" else null) {
+        MochiListSection(header = appString(R.string.text_difficulty), footer = if (mai)
+            appString(R.string.text_select_at_least_one_difficulty) else null) {
             val names = mapOf("BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT",
                 "MAS" to "MASTER", "Re:M" to "Re:MASTER", "ULT" to "ULTIMA")
             val levels = listOf("BAS", "ADV", "EXP", "MAS", if (mai) "Re:M" else "ULT")
@@ -79,18 +79,18 @@ internal fun BestSettingsSheet(
                 label = { names.getValue(it) }) { draft = draft.copy(filters = filter.copy(difficulties = it)) }
             if (mai) LevelRange(filter, defaults.filters.maxLevel) { draft = draft.copy(filters = it) }
         }
-        if (catalog != null && catalog.filterCategories.isNotEmpty()) MochiListSection(header = "分类") {
+        if (catalog != null && catalog.filterCategories.isNotEmpty()) MochiListSection(header = appString(R.string.best50_export_filter_category)) {
             FilterChoices(catalog.filterCategories, filter.categories) { draft = draft.copy(filters = filter.copy(categories = it)) }
         }
-        if (mai) MochiListSection(header = "类型") {
+        if (mai) MochiListSection(header = appString(R.string.best50_export_filter_type)) {
             FilterChoices(listOf("DX", "标准"), filter.types, label = { if (it == "标准") "STD" else it }) {
                 draft = draft.copy(filters = filter.copy(types = it))
             }
         }
-        MochiListSection(header = if (mai) "评级" else "Rank") {
+        MochiListSection(header = if (mai) appString(R.string.best50_export_filter_rank) else "Rank") {
             FilterChoices(chartRanks.map { it.name }, draft.ranks) { draft = draft.copy(ranks = it) }
         }
-        if (mai) MochiListSection(header = "DX 星") {
+        if (mai) MochiListSection(header = appString(R.string.best50_export_filter_dx_stars)) {
             FilterChoices((0..6).map { it.toString() }, draft.stars, label = { "$it★" }) { draft = draft.copy(stars = it) }
         } else MochiListSection(header = "CLEAR") {
             FilterChoices(listOf("CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"), draft.clear) {
@@ -112,7 +112,7 @@ internal fun BestSettingsSheet(
 
 @Composable
 private fun CapacitySlider(label: String, count: Int, change: (Int) -> Unit) {
-    SettingsSliderRow(label, count.toFloat(), "$count 首", 1f..99f, 97) { change(it.roundToInt()) }
+    SettingsSliderRow(label, count.toFloat(), appString(R.string.text_songs, count), 1f..99f, 97) { change(it.roundToInt()) }
 }
 
 @Composable

@@ -19,11 +19,11 @@ internal actual fun deflateCollection(bytes: ByteArray, compress: Boolean): Byte
             codec.setInput(bytes)
             while (!codec.finished()) {
                 val count = codec.inflate(buffer)
-                require(count > 0 || codec.finished()) { "分享码不完整或已损坏" }
-                require(output.size() + count <= CollectionMaxRawSize) { "收藏夹数据过大" }
+                require(count > 0 || codec.finished()) { SharedMessage.IncompleteOrDamagedShareCode() }
+                require(output.size() + count <= CollectionMaxRawSize) { SharedMessage.CollectionIsTooLarge() }
                 output.write(buffer, 0, count)
             }
-            require(codec.remaining == 0) { "分享码含有多余数据" }
+            require(codec.remaining == 0) { SharedMessage.UnexpectedExtraDataInShareCode() }
         } finally { codec.end() }
     }
     return output.toByteArray()

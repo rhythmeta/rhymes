@@ -129,7 +129,7 @@ internal fun HomeProfileCard(
             MochiCardStack(
                 items = cards,
                 key = { it.index },
-                title = "切换档案",
+                title = appString(R.string.text_switch_profile),
                 cornerRadius = MochiListDefaults.SectionCorner,
                 modifier = Modifier.fillMaxWidth()
                     .then(if (expanded) Modifier else Modifier.clearAndSetSemantics {}),
@@ -158,9 +158,9 @@ internal fun HomeProfileCard(
                 HomeProfileCardContent(item, if (index == 0) best?.rating else LocalProfileBests.current[item]?.rating) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         ProfileGameIcon(item.game, when {
-                            index != 0 -> "切换到此档案"
-                            saveProfile == null -> "收起档案列表"
-                            else -> "编辑当前档案"
+                            index != 0 -> appString(R.string.text_switch_to_this_profile)
+                            saveProfile == null -> appString(R.string.text_collapse_profiles)
+                            else -> appString(R.string.text_edit_current_profile)
                         })
                     }
                 }
@@ -174,8 +174,8 @@ internal fun HomeProfileCard(
                             interactionSource = null,
                             indication = mochiPressIndication(cardShape),
                             role = Role.Button,
-                            onClickLabel = if (saveProfile == null) "切换档案" else "编辑档案",
-                            onLongClickLabel = "切换档案",
+                            onClickLabel = if (saveProfile == null) appString(R.string.text_switch_profile) else appString(R.string.text_edit_profile),
+                            onLongClickLabel = appString(R.string.text_switch_profile),
                             onLongClick = { expand() },
                             onClick = { if (saveProfile == null) expand() else edit() },
                         )
@@ -191,7 +191,7 @@ internal fun HomeProfileCard(
                                 interactionSource = null,
                                 indication = null,
                                 role = Role.Button,
-                                onClickLabel = "切换档案",
+                                onClickLabel = appString(R.string.text_switch_profile),
                                 onClick = { expand() },
                             ),
                     )
@@ -201,9 +201,9 @@ internal fun HomeProfileCard(
         MochiDialog(
             visible = switchFailed,
             onDismissRequest = { switchFailed = false },
-            title = "档案切换失败",
-            message = "请稍后重试。",
-            actions = persistentListOf(MochiDialogAction("好") { switchFailed = false }),
+            title = appString(R.string.text_could_not_switch_profiles),
+            message = appString(R.string.text_try_again_later),
+            actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { switchFailed = false }),
         )
     } else {
         val action = if (profile != null && saveProfile == null) Modifier else {
@@ -212,7 +212,7 @@ internal fun HomeProfileCard(
                     interactionSource = null,
                     indication = mochiPressIndication(cardShape),
                     role = Role.Button,
-                    onClickLabel = if (profile == null) "创建档案" else "编辑档案",
+                    onClickLabel = if (profile == null) appString(R.string.text_create_profile) else appString(R.string.text_edit_profile),
                     onClick = { edit() },
                 )
         }
@@ -220,7 +220,7 @@ internal fun HomeProfileCard(
             HomeProfileCardContent(profile, best?.rating) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     if (profile == null) Symbol("chevron-right", tint = colors.onSurfaceVariant, size = 20)
-                    else ProfileGameIcon(profile.game, if (saveProfile != null) "编辑档案" else null)
+                    else ProfileGameIcon(profile.game, if (saveProfile != null) appString(R.string.text_edit_profile) else null)
                 }
             }
         }
@@ -245,9 +245,9 @@ internal fun HomeProfileCard(
     MochiDialog(
         visible = saveFailed,
         onDismissRequest = { saveFailed = false },
-        title = "档案保存失败",
-        message = "请检查可用存储空间后重试。",
-        actions = persistentListOf(MochiDialogAction("好") { saveFailed = false }),
+        title = appString(R.string.text_could_not_save_profile),
+        message = appString(R.string.text_check_available_storage_and_retry),
+        actions = persistentListOf(MochiDialogAction(appString(R.string.text_ok)) { saveFailed = false }),
     )
 }
 
@@ -280,7 +280,7 @@ internal fun HomeProfileCardContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MochiBlurText(
-                    text = profile?.name ?: "未绑定用户",
+                    text = profile?.name ?: appString(R.string.text_unbound_user),
                     modifier = Modifier.weight(1f, fill = false),
                     style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.onSurface,
@@ -298,7 +298,7 @@ internal fun HomeProfileCardContent(
             }
             if (profile == null) {
                 Text(
-                    text = "创建档案",
+                    text = appString(R.string.text_create_profile),
                     style = type.subhead,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,

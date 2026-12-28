@@ -81,7 +81,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
         loading = voice != null
         current = voice
     }
-    MochiListSection(header = "动态立绘") {
+    MochiListSection(header = appString(R.string.text_animated_portrait)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val actor = animation
@@ -97,7 +97,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
                         VoiceBubble(line, language, Modifier.align(Alignment.BottomEnd))
                     }
                 }
-                failed -> MochiButton(onClick = { attempt++ }, style = MochiButtonStyle.Tonal) { Text("重新加载立绘") }
+                failed -> MochiButton(onClick = { attempt++ }, style = MochiButtonStyle.Tonal) { Text(appString(R.string.text_reload_portrait)) }
                 else -> Box(Modifier.fillMaxWidth().height(360.dp), contentAlignment = Alignment.Center) {
                     MochiActivityIndicator(size = 24.dp)
                 }
@@ -124,7 +124,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
                 current = null
                 if (error) {
                     bubble = null
-                    toast.show("语音播放失败，请重试")
+                    toast.show(appString(R.string.text_could_not_play_voice_try_again))
                 }
             }
         }
@@ -147,14 +147,14 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
         }
     }
     val last = voices.lastIndex / VOICES_PER_PAGE
-    MochiListSection(header = "搭档语音 · ${voices.size} 条") {
+    MochiListSection(header = appString(R.string.text_partner_voice_lines, voices.size)) {
         if (last > 0) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("上一页", modifier = Modifier.clickable(page > 0) { page = (page - 1).coerceAtLeast(0) }.padding(12.dp),
+                Text(appString(R.string.text_previous_page), modifier = Modifier.clickable(page > 0) { page = (page - 1).coerceAtLeast(0) }.padding(12.dp),
                     color = if (page > 0) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant)
                 Text("${page + 1} / ${last + 1}", style = MochiTheme.textStyles.subhead)
-                Text("下一页", modifier = Modifier.clickable(page < last) { page = (page + 1).coerceAtMost(last) }.padding(12.dp),
+                Text(appString(R.string.text_next_page), modifier = Modifier.clickable(page < last) { page = (page + 1).coerceAtMost(last) }.padding(12.dp),
                     color = if (page < last) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -167,7 +167,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
                 play(if (active) null else voice)
             }, trailing = {
                 if (active && loading) MochiActivityIndicator(size = 18.dp)
-                else MorphSymbol(if (active) "square" else "play", label = if (active) "停止" else "播放")
+                else MorphSymbol(if (active) "square" else "play", label = if (active) appString(R.string.text_stop) else appString(R.string.text_play))
             })
         }
     }

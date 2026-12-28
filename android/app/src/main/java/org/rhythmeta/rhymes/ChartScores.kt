@@ -29,7 +29,7 @@ internal fun ResultValue.display() = when (this) {
 internal fun ScoreBadge(text: String, tint: Color) {
     val style = MochiTheme.textStyles.footnote.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
     Text(
-        text, style = style, color = tint, maxLines = 1,
+        gameLabel(text), style = style, color = tint, maxLines = 1,
         modifier = Modifier.background(tint.copy(alpha = 0.14f), MochiRoundedRectangle(5.dp))
             .padding(horizontal = 4.dp)
             .layout { measurable, constraints ->
@@ -54,7 +54,7 @@ internal fun StatusBadges(play: Play, maxDx: Int, colors: DetailColors, rank: Bo
         if (rank || combo == null && play.sync == null) play.clear?.let { ScoreBadge(it, colors.accent) }
         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
         play.sync?.let { ScoreBadge(it, rankTint("AA")) }
-        play.playCount?.let { ScoreBadge("${it}次", Color(0xFF168998)) }
+        play.playCount?.let { ScoreBadge(appString(R.string.text_play_count, it), Color(0xFF168998)) }
     }
 }
 
@@ -67,8 +67,8 @@ internal fun BestChartScore(
     val maxDx = (chart.notes?.total ?: 0) * 3
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (best != null || game == Game.CHUNITHM) Text("当前最佳", style = styles.footnote, color = muted)
-            if (best == null) Text("暂无成绩", style = styles.subhead, color = muted)
+            if (best != null || game == Game.CHUNITHM) Text(appString(R.string.text_current_best), style = styles.footnote, color = muted)
+            if (best == null) Text(appString(R.string.best50_export_no_scores), style = styles.subhead, color = muted)
             else {
                 Text(best.result.display(), style = styles.navTitle.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp))
                 StatusBadges(best, maxDx, colors, rank = true)
@@ -85,7 +85,7 @@ internal fun BestChartScore(
                     val stars = dxStars(dx, maxDx)
                     val next = dxMinimum(maxDx, stars + 1)?.let { " · ${stars + 1}★ -${it - dx}" }.orEmpty()
                     Text("$stars★ +${dx - (dxMinimum(maxDx, stars) ?: 0)}$next", color = colors.accent, style = styles.footnote)
-                    Text("距满分 ${maxOf(0, maxDx - dx)}", color = muted, style = styles.footnote)
+                    Text(appString(R.string.text_from_perfect, maxOf(0, maxDx - dx)), color = muted, style = styles.footnote)
                 }
             }
         }
@@ -109,8 +109,8 @@ internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, 
     val display = if (byScore) sorted else records
     val theme = MochiTheme.colorScheme
     val styles = MochiTheme.textStyles
-    ChartSection("历史成绩", colors, records.size.toString(), header = { expand ->
-        ChartOptions(listOf("时间", if (mai) "达成率" else "分数"), if (byScore) 1 else 0, colors) {
+    ChartSection(appString(R.string.text_play_history), colors, records.size.toString(), header = { expand ->
+        ChartOptions(listOf(appString(R.string.text_time), if (mai) appString(R.string.text_achievement) else appString(R.string.text_score)), if (byScore) 1 else 0, colors) {
             byScore = it == 1
             page = 0
             expand()
@@ -139,16 +139,16 @@ internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, 
                     StatusBadges(play, maxDx, colors)
                 }
                 Box(Modifier.size(32.dp).clickable { delete(play) }, contentAlignment = Alignment.Center) {
-                    Symbol("trash-2", theme.error, 16, "删除成绩记录")
+                    Symbol("trash-2", theme.error, 16, appString(R.string.text_delete_score))
                 }
             }
         }
         if (last > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("上一页", color = if (current > 0) colors.accent else theme.onSurfaceVariant,
+            Text(appString(R.string.text_previous_page), color = if (current > 0) colors.accent else theme.onSurfaceVariant,
                 modifier = Modifier.clickable(current > 0) { page = current - 1 }.padding(8.dp))
             Text("${current + 1} / ${last + 1}", style = styles.footnote)
-            Text("下一页", color = if (current < last) colors.accent else theme.onSurfaceVariant,
+            Text(appString(R.string.text_next_page), color = if (current < last) colors.accent else theme.onSurfaceVariant,
                 modifier = Modifier.clickable(current < last) { page = current + 1 }.padding(8.dp))
         }
     }

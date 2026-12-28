@@ -21,9 +21,9 @@ import ui.feice.mochi.navigation.*
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private val categories = collectibleKinds.zip(listOf("称号", "头像", "姓名框", "背景", "旅行伙伴", "搭档"))
-private val tiers = listOf(null to "全部", "Normal" to "普通", "Bronze" to "铜", "Silver" to "银", "Gold" to "金", "Rainbow" to "彩虹")
-internal val Collectible.displayName get() = if (kind == "title" || name.isNotBlank()) name else "未命名"
+private val categories get() = collectibleKinds.zip(listOf(appString(R.string.text_titles), appString(R.string.text_icons), appString(R.string.text_nameplates), appString(R.string.text_frames), appString(R.string.text_travel_companions), appString(R.string.text_partners)))
+private val tiers get() = listOf(null to appString(R.string.text_all), "Normal" to appString(R.string.text_normal), "Bronze" to appString(R.string.text_bronze), "Silver" to appString(R.string.text_silver), "Gold" to appString(R.string.text_gold), "Rainbow" to appString(R.string.text_rainbow))
+internal val Collectible.displayName get() = if (kind == "title" || name.isNotBlank()) name else appString(R.string.text_unnamed)
 
 @Composable
 internal fun CollectiblesPage(
@@ -60,31 +60,31 @@ internal fun CollectiblesPage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = query.kind in listOf("title", "plate", "frame")
         val columns = ((maxWidth - 22.dp) / (if (wide) 320.dp else 110.dp)).toInt().coerceAtLeast(1)
-        MochiLazyLargeTitleScaffold("收藏品查询", listState = list, contentSpacing = 10.dp,
+        MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_search), listState = list, contentSpacing = 10.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
             actions = {
                 MochiBarGroup {
                     MochiBarGroupDropdownItem(sorting, { sorting = it }, persistentListOf(
-                        MochiItem("ID", checked = !query.byName), MochiItem("名称", checked = query.byName),
-                        MochiItem(if (query.ascending) "↑ 升序" else "↓ 降序", divider = true),
+                        MochiItem("ID", checked = !query.byName), MochiItem(appString(R.string.text_name), checked = query.byName),
+                        MochiItem(if (query.ascending) appString(R.string.text_ascending) else appString(R.string.text_descending), divider = true),
                     ), onItemClick = {
                         sorting = false
                         update(if (it == 2) query.copy(ascending = !query.ascending) else query.copy(byName = it == 1))
-                    }) { MorphSymbol(if (query.ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序") }
+                    }) { MorphSymbol(if (query.ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = appString(R.string.text_sort)) }
                     MochiBarGroupDropdownItem(choosing, { choosing = it }, options, onItemClick = {
                         choosing = false
                         val kind = categories[it].first
                         update(query.copy(kind = kind, rarity = query.rarity.takeIf { kind == "title" }))
-                    }) { Symbol("layers", label = "收藏品分类") }
+                    }) { Symbol("layers", label = appString(R.string.text_collectible_category)) }
                 }
             }, searchBar = {
                 MochiSearchBar(query.text, { update(query.copy(text = it)) },
-                    placeholder = "搜索名称、说明、获取条件或 ID", cancelText = "取消")
+                    placeholder = appString(R.string.text_name_description_unlock_condition_or_id), cancelText = appString(R.string.text_cancel))
             },
         ) {
             if (records.isEmpty()) {
-                item { MochiEmptyState("请先下载或更新 maimai 曲库", Modifier.fillMaxWidth().padding(top = 36.dp),
-                    action = { MochiButton(onClick = staticData) { Text("静态数据") } }) }
+                item { MochiEmptyState(appString(R.string.text_download_or_update_the_maimai_library_first), Modifier.fillMaxWidth().padding(top = 36.dp),
+                    action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
                 return@MochiLazyLargeTitleScaffold
             }
             if (query.kind == "title") item("tiers") {
@@ -97,9 +97,9 @@ internal fun CollectiblesPage(
             val results = matches ?: return@MochiLazyLargeTitleScaffold
             item("summary") {
                 val category = categories.first { it.first == query.kind }.second
-                Text("$category · 共 ${results.size} 件", color = colors.onSurfaceVariant, style = MochiTheme.textStyles.footnote)
+                Text(appString(R.string.text_items, category, results.size), color = colors.onSurfaceVariant, style = MochiTheme.textStyles.footnote)
             }
-            if (results.isEmpty()) item { MochiEmptyState("没有匹配的收藏品") }
+            if (results.isEmpty()) item { MochiEmptyState(appString(R.string.text_no_matching_items)) }
             items((results.size + columns - 1) / columns, contentType = { "collectibleRow" }) { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     repeat(columns) { column ->
@@ -144,6 +144,6 @@ internal fun CollectibleArtwork(item: Collectible, large: Boolean = false) {
     Box(size, contentAlignment = Alignment.Center) {
         var missing by remember(url) { mutableStateOf(url == null) }
         if (url != null) CollectibleImage(url, item.displayName, Modifier.fillMaxSize()) { missing = true }
-        if (missing) Text("暂无图片", style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
+        if (missing) Text(appString(R.string.text_image_unavailable), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
     }
 }

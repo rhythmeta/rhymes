@@ -44,7 +44,7 @@ internal object CollectibleImages {
                         } == true
                     } catch (_: IOException) { false }
                     if (!restored) download(url, temp)
-                    check(temp.renameTo(file)) { "无法保存收藏品图片" }
+                    check(temp.renameTo(file)) { appString(R.string.text_could_not_save_collectible_image) }
                     file
                 } finally {
                     temp.delete()
@@ -71,7 +71,7 @@ internal object CollectibleImages {
             val written = connection.inputStream.use { input ->
                 temp.outputStream().use { output -> input.copyTo(output) }
             }
-            check((size < 0 || size == written) && temp.validImage()) { "收藏品图片不完整" }
+            check((size < 0 || size == written) && temp.validImage()) { appString(R.string.text_incomplete_collectible_image) }
         } finally {
             connection.disconnect()
         }

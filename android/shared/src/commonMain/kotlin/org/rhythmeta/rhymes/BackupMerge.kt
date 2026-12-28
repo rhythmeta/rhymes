@@ -46,7 +46,7 @@ fun Library.mergeBackup(
     }
     fun play(score: BackupScore, recordId: String?, index: Int): Play {
         val owner = owners.getValue(score.profileId)
-        val label = if (recordId == null) "第 ${index + 1} 条最佳成绩" else "第 ${index + 1} 条游玩记录"
+        val label = if (recordId == null) SharedMessage.BestScore(index + 1) else SharedMessage.PlayDetail(index + 1)
         var key = score.chartKey
         val mai = game == Game.MAIMAI
         val songId = if (mai) {
@@ -61,7 +61,7 @@ fun Library.mergeBackup(
             }
         } else score.songId.ifEmpty { key.substringBeforeLast(':').substringBeforeLast(':') }
         // IDs are opaque. U+3000 is a real song ID, not an absent field.
-        checkBackup(songId.isNotEmpty(), "$label 无法从谱面键识别歌曲，请更新曲库。")
+        checkBackup(songId.isNotEmpty(), SharedMessage.CannotIdentifySongFromChartKeyUpdate(label))
         val manual = songId.startsWith("manual:") && score.title.isNotBlank()
         val song = indexes[owner.server]?.get(songId)
         val chart = song?.charts?.firstOrNull { it.key(songId, game).equals(key, true) }
@@ -79,7 +79,7 @@ fun Library.mergeBackup(
             else -> score.fs.uppercase().ifBlank { null }
         }
         val difficulty = score.difficulty.ifBlank { raw.level() }
-        checkBackup(difficulty.isNotBlank(), "$label 缺少谱面难度。")
+        checkBackup(difficulty.isNotBlank(), SharedMessage.MissingDifficulty(label))
         return Play(owner.id, song?.title ?: score.title.ifEmpty { songId },
             difficulty, score.chartType.ifBlank { raw.scoreType(game) },
             score.constant.takeIf { it > 0 } ?: chart?.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
