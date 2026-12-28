@@ -1,7 +1,12 @@
 package org.rhythmeta.rhymes.wahlap
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
@@ -11,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import org.rhythmeta.rhymes.MainActivity
 import org.rhythmeta.rhymes.WahlapImportState
 
 /** 管理一次用户主动发起的 NET 会话，包括 WebView 结果页投递。 */
@@ -18,6 +24,9 @@ object WahlapCapture {
     internal const val TAG = "WahlapCapture"
 
     private const val HOOKING_TIMEOUT_MS = 10L * 60L * 1000L
+    private const val RETURN_WAIT_MS = 60_000L
+    private const val RETURN_CHANNEL = "net_return"
+    private const val RETURN_NOTIFICATION_ID = 4381
 
     private val lock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -38,6 +47,10 @@ object WahlapCapture {
     private var onAuthCaptured: ((String) -> Unit)? = null
     private var onError: ((String) -> Unit)? = null
     private var sessionState: StateFlow<WahlapImportState>? = null
+    private var appContext: Context? = null
+    @Volatile private var returnRequest: CompletableDeferred<Unit>? = null
+    @Volatile private var appForeground = false
+    @Volatile private var lastReturnRequestMs = 0L
 
     /** 当前授权尝试的保留时间；0 表示空闲。 */
     @Volatile private var hookingSinceMs: Long = 0L
@@ -55,6 +68,7 @@ object WahlapCapture {
                 this@WahlapCapture.onVpnEstablished(generation)
             override fun onVpnStopped(generation: Long, errorMessage: String?) =
                 this@WahlapCapture.onVpnStopped(generation, errorMessage)
+            override fun onReturnRequested() = this@WahlapCapture.onReturnRequested()
         })
         InterceptHandler.setListener { url -> onAuthUrlCaptured(url) }
     }
@@ -78,6 +92,10 @@ object WahlapCapture {
             this.onAuthCaptured = onAuthCaptured
             this.onError = onError
             this.sessionState = state
+            this.appContext = appContext
+            this.lastReturnRequestMs = 0L
+            val returned = CompletableDeferred<Unit>()
+            this.returnRequest = returned
             val progress = NetProgressPage(state)
             current.value = Phase.Starting
             try {
@@ -89,6 +107,8 @@ object WahlapCapture {
                 stopServersLocked()
                 clearHooking()
                 this.sessionState = null
+                this.appContext = null
+                this.returnRequest = null
                 notifyErrorLocked("无法启动本地服务，请重试。")
                 return
             }
@@ -104,6 +124,8 @@ object WahlapCapture {
                 stopServersLocked()
                 clearHooking()
                 this.sessionState = null
+                this.appContext = null
+                this.returnRequest = null
                 notifyErrorLocked("无法启动本地服务，请重试。")
                 return
             }
@@ -112,8 +134,9 @@ object WahlapCapture {
                 val finished = withTimeoutOrNull(HOOKING_TIMEOUT_MS) {
                     state.first { !it.busy && (it.result != null || it.error != null || it.cancelled) }
                     progress.awaitDelivery()
-                    // 等最后一块内容到达浏览器后再释放网络。
-                    delay(500)
+                    // 等微信加载本地返回页；若一直没返回，短暂保留本地服务后收尾。
+                    withTimeoutOrNull(RETURN_WAIT_MS) { returned.await() }
+                    delay(700)
                     true
                 }
                 if (session != generation) return@launch
@@ -136,6 +159,8 @@ object WahlapCapture {
             onAuthCaptured = null
             onError = null
             sessionState = null
+            this.appContext = null
+            returnRequest = null
         }
         if (WahlapVpnService.isAlive()) {
             val disconnect = Intent(appContext, WahlapVpnService::class.java)
@@ -187,6 +212,77 @@ object WahlapCapture {
             onAuthCaptured = null
             onError = null
             sessionState = null
+            this.appContext = null
+            returnRequest = null
+        }
+    }
+
+    internal fun setAppForeground(foreground: Boolean) {
+        appForeground = foreground
+    }
+
+    /**
+     * 微信会拦截自定义 scheme。返回页先走本地 HTTP 路由，这里尝试直接拉起主界面；
+     * 若系统拦截后台启动，再发一条高优先级通知，用户点击即可回到导入结果。
+     */
+    internal fun onReturnRequested() {
+        val now = System.currentTimeMillis()
+        if (now - lastReturnRequestMs < 1_200L) return
+        returnRequest?.complete(Unit)
+        val context: Context
+        val state: WahlapImportState?
+        synchronized(lock) {
+            if (!desiredRunning || current.value == Phase.Off) return
+            context = appContext ?: return
+            state = sessionState?.value
+        }
+        lastReturnRequestMs = now
+        mainHandler.post {
+            if (appForeground) return@post
+            try {
+                val open = Intent(Intent.ACTION_VIEW, Uri.parse(NetLinks.RETURN_URI), context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                context.startActivity(open)
+            } catch (_: Exception) {
+            }
+            mainHandler.postDelayed({
+                if (!appForeground) postReturnNotification(context, state)
+            }, 700)
+        }
+    }
+
+    private fun postReturnNotification(context: Context, state: WahlapImportState?) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(RETURN_CHANNEL, "NET 导入返回", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "从微信返回 rhymes 查看 NET 导入结果"
+            },
+        )
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse(NetLinks.RETURN_URI), context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pending = PendingIntent.getActivity(
+            context, RETURN_NOTIFICATION_ID, open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val title = when {
+            state?.result != null -> "成绩导入完成"
+            state?.cancelled == true -> "已取消导入"
+            else -> "NET 导入已结束"
+        }
+        val text = if (state?.result != null) "点击返回 rhymes 查看导入结果" else "点击返回 rhymes 查看详情"
+        val notification = Notification.Builder(context, RETURN_CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .build()
+        try {
+            manager.notify(RETURN_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
         }
     }
 
@@ -267,4 +363,5 @@ object WahlapCapture {
         }
         receiptServer = null
     }
+
 }

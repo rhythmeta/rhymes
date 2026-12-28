@@ -107,6 +107,21 @@ public class HookServer {
                 return;
             }
             sendRedirect(out, authUrl);
+        } else if (path.equals("/return")) {
+            CaptureEvents.onReturnRequested();
+            sendHtml(out, 200,
+                    "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+                    "<title>返回 rhymes</title><style>" +
+                    ":root{color-scheme:light dark;font:16px system-ui,sans-serif;--accent:light-dark(#175cc2,#92bcff)}" +
+                    "body{margin:0 auto;padding:18vh 8vw 2rem;text-align:center;max-width:26rem}" +
+                    "b{color:var(--accent);letter-spacing:.04em}h1{font-size:1.5rem;margin:2rem 0 1rem}" +
+                    "p{line-height:1.6;opacity:.75}a{display:block;background:#175cc2;color:white;text-decoration:none;" +
+                    "border-radius:1rem;padding:1rem;margin-top:2rem}</style>" +
+                    "<b>rhymes</b><main><h1>正在返回 rhymes…</h1>" +
+                    "<p>如果应用没有自动打开，请点击通知中的「返回 rhymes」，或手动切回应用。</p>" +
+                    "<a href=\"intent://import/net#Intent;scheme=rhymes;package=org.rhythmeta.rhymes;end\">再次打开 rhymes</a>" +
+                    "</main><script>setTimeout(function(){try{location.href=" +
+                    "'intent://import/net#Intent;scheme=rhymes;package=org.rhythmeta.rhymes;end'}catch(e){}},200)</script>");
         } else if (path.equals("/")) {
             sendRedirect(out, NetLinks.ENTRY + "auth/chunithm?random=" + System.currentTimeMillis());
         } else {

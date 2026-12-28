@@ -64,9 +64,9 @@ internal class NetProgressPage(private val state: StateFlow<WahlapImportState>) 
         }
         send("""
             <style>main{display:none}</style><h1>$title</h1><p>$detail</p>
-            <a href="${NetLinks.RETURN_URI}">返回 rhymes</a>
-            <p>如未自动返回，请手动切回应用。</p>
-            <script>setTimeout(function(){location.replace('${NetLinks.RETURN_URI}')},800)</script>
+            <a href="${NetLinks.RETURN_HTTP}">返回 rhymes</a>
+            <p>如未自动返回，请点击通知或手动切回应用。</p>
+            <script>setTimeout(function(){location.replace('${NetLinks.RETURN_HTTP}')},800)</script>
         """.trimIndent())
         sent.complete(Unit)
     }

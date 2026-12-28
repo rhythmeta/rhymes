@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.theme.*
 import ui.feice.mochi.navigation.*
+import org.rhythmeta.rhymes.wahlap.WahlapCapture
 
 internal val Context.store by preferencesDataStore("rhymes")
 internal val libraryKey = stringPreferencesKey("manual_library_v1")
@@ -77,7 +78,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WahlapCapture.setAppForeground(true)
         refreshNotificationState()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        WahlapCapture.setAppForeground(false)
     }
 
     internal fun requestDownloadNotifications() {
@@ -233,7 +240,7 @@ private fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): Li
     copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
         .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
@@ -394,6 +401,7 @@ internal fun Rhymes(
                     }
                 },
                 theme = { open(Page.THEME) },
+                about = { open(Page.ABOUT) },
                 sgwcmaid = ::openCabinet,
                 otogame = { open(Page.OTOGAME) },
                 importNet = { open(Page.NET_IMPORT) },
@@ -446,6 +454,11 @@ internal fun Rhymes(
                     activateSwitcherProfile, save, ::back,
                     { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
             }
+            Page.ABOUT -> AboutPage(::back) { open(Page.LICENSES) }
+            Page.LICENSES -> LicensePage(::back) { document ->
+                if (nav.current == route) nav.push("${Page.LICENSE_TEXT.name}:${document.name}")
+            }
+            Page.LICENSE_TEXT -> LicenseTextPage(LicenseDocument.valueOf(route.substringAfter(':')), ::back)
             Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
             Page.COLLECTIONS, Page.FOLDER -> {

@@ -7,7 +7,7 @@ import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.MochiLargeTitleScaffold
 
 @Composable
-private fun Setting(
+internal fun Setting(
     icon: String, title: String, detail: String? = null, value: String? = null,
     toggle: Boolean? = null, action: (() -> Unit)? = null,
 ) {
@@ -20,7 +20,7 @@ private fun Setting(
 }
 
 @Composable
-internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
+internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, about: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
@@ -63,10 +63,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
             }
         }
         MochiListSection(header = "关于") {
-            link("download", "检查更新", "检查 main 分支的最新 CI 构建")
-            Setting("cloud", "后端状态", value = "未连接")
-            link("bug", "发送日志", "收集应用诊断信息并分享，用于排查问题")
-            Setting("info", "版本", value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            Setting("info", "关于", "版本、检查更新、发送日志与作者信息", action = about)
         }
     }
 }

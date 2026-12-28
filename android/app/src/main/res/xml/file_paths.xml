@@ -3,4 +3,5 @@
     <cache-path name="shared_jackets" path="shared_jackets/" />
     <cache-path name="best_posters" path="best-posters/" />
     <cache-path name="shared_charts" path="shared_charts/" />
+    <cache-path name="diagnostics" path="diagnostics/" />
 </paths>

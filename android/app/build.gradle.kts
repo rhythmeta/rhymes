@@ -143,3 +143,11 @@ val prepareSgwAssets = tasks.register("prepareSgwAssets") {
 }
 android.sourceSets.getByName("main").assets.directories.add(sgwAssets.get().asFile.absolutePath)
 tasks.named("preBuild").configure { dependsOn(prepareSgwAssets) }
+
+val licenseAssets = layout.buildDirectory.dir("generated/licenses/assets")
+val prepareLicenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
+    from(rootProject.file("..")) { include("LICENSE", "LICENSE.zh-CN") }
+    into(licenseAssets.map { it.dir("licenses") })
+}
+android.sourceSets.getByName("main").assets.directories.add(licenseAssets.get().asFile.absolutePath)
+tasks.named("preBuild").configure { dependsOn(prepareLicenseAssets) }

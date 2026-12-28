@@ -24,6 +24,8 @@ final class CaptureEvents {
         void onVpnEstablished(long generation);
 
         void onVpnStopped(long generation, String errorMessage);
+
+        void onReturnRequested();
     }
 
     private static volatile Listener listener;
@@ -69,5 +71,10 @@ final class CaptureEvents {
     static void onVpnStopped(long generation, String errorMessage) {
         Listener l = listener;
         if (l != null) l.onVpnStopped(generation, errorMessage);
+    }
+
+    static void onReturnRequested() {
+        Listener l = listener;
+        if (l != null) l.onReturnRequested();
     }
 }
