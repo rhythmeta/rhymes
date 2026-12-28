@@ -14,6 +14,19 @@ val sdgaConfig = providers.environmentVariable("MAIMAID_SDGA")
     .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("local-secrets/sdga.json")).asText)
     .orElse("{}")
 
+fun gitValue(vararg arguments: String) = providers.exec {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("git", *arguments)
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }
+
+val rhymesBuildNumber = providers.environmentVariable("RHYMES_BUILD_NUMBER")
+    .orElse(gitValue("rev-list", "--count", "HEAD"))
+    .map { value ->
+        value.toIntOrNull()?.takeIf { it > 0 }
+            ?: error("Cannot determine versionCode. Use a full Git checkout or set RHYMES_BUILD_NUMBER to a positive integer.")
+    }
+
 android {
     buildFeatures { compose = true; buildConfig = true; aidl = true }
     namespace = "org.rhythmeta.rhymes"
@@ -27,8 +40,11 @@ android {
         targetSdk = 37
         buildConfigField("String", "SGWCMAID_CONFIG", groovy.json.JsonOutput.toJson(sgwConfig.get()))
         buildConfigField("String", "SDGA_CONFIG", groovy.json.JsonOutput.toJson(sdgaConfig.get()))
-        versionCode = 1
+        versionCode = rhymesBuildNumber.get()
         versionName = "1.0"
+        buildConfigField("String", "BUILD_COMMIT", groovy.json.JsonOutput.toJson(
+            providers.environmentVariable("GITHUB_SHA").orElse(gitValue("rev-parse", "HEAD")).get()
+        ))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
