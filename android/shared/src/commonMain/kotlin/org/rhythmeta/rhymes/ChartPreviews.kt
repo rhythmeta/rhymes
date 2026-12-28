@@ -93,7 +93,7 @@ class ChartPreviews internal constructor(private val client: HttpClient) {
     }
 
     private suspend fun chuniChoices(song: CatalogSong, type: String): List<PreviewChoice> {
-        val index = chuni ?: PreviewIndex.parse(text("$CHUNI_ASSETS/mapping.json")).also { chuni = it }
+        val index = chuni ?: PreviewIndex.parse(text("$CHUNI_ASSETS/music.json")).also { chuni = it }
         return index.options(song, type).map { option ->
             val sheet = song.charts.first { it.type == type && it.difficulty == option.label }
             PreviewChoice(sheet) {

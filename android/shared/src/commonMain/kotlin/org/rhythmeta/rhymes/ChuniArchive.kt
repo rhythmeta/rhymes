@@ -32,7 +32,7 @@ private object ArchiveTracks {
         cached?.let { return it }
         val client = HttpClient { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
         try {
-            val response = client.get("https://chusandump.rhythmeta.org/mapping.json")
+            val response = client.get("https://chusandump.rhythmeta.org/music.json")
             check(response.status.value == 200)
             val tracks = archiveJson.decodeFromString<TrackIndex>(response.bodyAsText()).songs
             check(tracks.isNotEmpty())

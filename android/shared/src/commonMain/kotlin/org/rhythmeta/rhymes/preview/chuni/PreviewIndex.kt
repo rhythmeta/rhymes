@@ -68,7 +68,7 @@ internal class PreviewIndex(songs: List<Track>) {
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Parses the chusandump mapping object: `{ schemaVersion, version, options, songs, ... }`. */
+        /** Parses the chusandump music index: `{ schemaVersion, songs, ... }`. */
         fun parse(text: String): PreviewIndex =
             PreviewIndex(json.decodeFromString(Index.serializer(), text).songs)
     }
