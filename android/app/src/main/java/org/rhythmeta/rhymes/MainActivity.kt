@@ -226,7 +226,7 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ASTRO_DX, OTOGAME, SGWCMAID }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ASTRO_DX, OTOGAME, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
@@ -364,6 +364,7 @@ internal fun Rhymes(
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
                 openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
+                openScores = { open(if (profile == null) Page.CREATE else Page.SCORES, Page.SCORES.name) },
                 openRecommendations = { open(if (profile == null) Page.CREATE else Page.RECOMMEND, Page.RECOMMEND.name) },
                 openDan = { open(if (profile == null) Page.CREATE else Page.DAN, Page.DAN.name) },
                 openCollectibles = { open(if (profile == null) Page.CREATE else Page.COLLECTIBLES, Page.COLLECTIBLES.name) },
@@ -503,6 +504,14 @@ internal fun Rhymes(
                 if (profile == null || category == null) LaunchedEffect(route) { back() }
                 else DanDetailPage(profile, catalog, version, category, history, ::back) { source, from, chart ->
                     open(Page.SONG, from, source, chart)
+                }
+            }
+            Page.SCORES -> {
+                if (profile == null) LaunchedEffect(route) { back() }
+                else key(profile.id) {
+                    ScoreQueryPage(profile, catalog, history, favorites, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
+                        open(Page.SONG, from, source, chart)
+                    }
                 }
             }
             Page.RECOMMEND -> {

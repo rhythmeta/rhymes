@@ -157,7 +157,7 @@ internal fun SongAliasSection(
                 }
             }
             if (state.candidates.size > 4) MochiListRow(if (expanded) "收起" else "查看全部 ${state.candidates.size} 条",
-                onClick = { expanded = !expanded }, trailing = { Symbol(if (expanded) "chevron-up" else "chevron-down") })
+                onClick = { expanded = !expanded }, trailing = { MorphSymbol(if (expanded) "chevron-up" else "chevron-down") })
         }
         if (state.failed) MochiListRow("社区别名同步失败，点击重试", destructive = true,
             onClick = { scope.launch { state.refresh(true) } })

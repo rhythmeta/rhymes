@@ -103,7 +103,7 @@ internal fun DanDetailPage(
                     }
                 },
             ) {
-                Symbol(if (hardestFirst) "arrow-down-wide-narrow" else "arrow-up-narrow-wide", label = "段位排序")
+                MorphSymbol(if (hardestFirst) "arrow-down-wide-narrow" else "arrow-up-narrow-wide", label = "段位排序")
             }
         },
     ) {

@@ -10,9 +10,9 @@ internal enum class SongSort(val label: String) {
     DEFAULT("默认顺序"), TIME("时间"), TITLE("曲名"), CONSTANT("最高定数")
 }
 
-internal class SongPreferences(context: Context, val game: Game, collections: Boolean = false) {
+internal class SongPreferences(context: Context, val game: Game, collections: Boolean = false, storeName: String? = null) {
     private val store = context.getSharedPreferences(
-        if (collections) "collections_${game.name}" else "songs_${game.name}", Context.MODE_PRIVATE)
+        storeName ?: if (collections) "collections_${game.name}" else "songs_${game.name}", Context.MODE_PRIVATE)
     private val defaults = CatalogFilters.defaults(game)
     var sort by mutableStateOf(SongSort.entries.firstOrNull { it.name == store.getString("sort", null) } ?:
         if (collections) SongSort.DEFAULT else SongSort.TIME)

@@ -63,18 +63,20 @@ internal fun CollectiblesPage(
         MochiLazyLargeTitleScaffold("收藏品查询", listState = list, contentSpacing = 10.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
             actions = {
-                MochiBarIconDropdown(sorting, { sorting = it }, persistentListOf(
-                    MochiItem("ID", checked = !query.byName), MochiItem("名称", checked = query.byName),
-                    MochiItem(if (query.ascending) "↑ 升序" else "↓ 降序", divider = true),
-                ), onItemClick = {
-                    sorting = false
-                    update(if (it == 2) query.copy(ascending = !query.ascending) else query.copy(byName = it == 1))
-                }) { Symbol(if (query.ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序") }
-                MochiBarIconDropdown(choosing, { choosing = it }, options, onItemClick = {
-                    choosing = false
-                    val kind = categories[it].first
-                    update(query.copy(kind = kind, rarity = query.rarity.takeIf { kind == "title" }))
-                }) { Symbol("layers", label = "收藏品分类") }
+                MochiBarGroup {
+                    MochiBarGroupDropdownItem(sorting, { sorting = it }, persistentListOf(
+                        MochiItem("ID", checked = !query.byName), MochiItem("名称", checked = query.byName),
+                        MochiItem(if (query.ascending) "↑ 升序" else "↓ 降序", divider = true),
+                    ), onItemClick = {
+                        sorting = false
+                        update(if (it == 2) query.copy(ascending = !query.ascending) else query.copy(byName = it == 1))
+                    }) { MorphSymbol(if (query.ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序") }
+                    MochiBarGroupDropdownItem(choosing, { choosing = it }, options, onItemClick = {
+                        choosing = false
+                        val kind = categories[it].first
+                        update(query.copy(kind = kind, rarity = query.rarity.takeIf { kind == "title" }))
+                    }) { Symbol("layers", label = "收藏品分类") }
+                }
             }, searchBar = {
                 MochiSearchBar(query.text, { update(query.copy(text = it)) },
                     placeholder = "搜索名称、说明、获取条件或 ID", cancelText = "取消")

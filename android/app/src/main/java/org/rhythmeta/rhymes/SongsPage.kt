@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,11 +12,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 
@@ -66,7 +69,7 @@ internal fun SongBrowser(
     songs: List<SongRow>, title: String, showSong: (SongRow) -> Unit,
     profiles: () -> Unit = {}, restoreIme: Boolean = false, onRestoreImeHandled: () -> Unit = {},
     back: (() -> Unit)? = null, remove: ((BackupCollectionItem) -> Unit)? = null,
-    extraActions: @Composable () -> Unit = {},
+    extraActions: @Composable RowScope.() -> Unit = {},
 ) {
     val catalog = LocalCatalogs.current[profile?.game]
     val inFolder = remove != null
@@ -158,37 +161,40 @@ internal fun SongBrowser(
     val columns = zoom.previewColumns ?: preferences?.gridColumns ?: 5
     // Mochi places the title and search bar in a single leading item.
     val firstSong = if (catalog == null) 2 else 1
-    MochiLazyLargeTitleScaffold(title,
-        navigationIcon = if (back == null) null else ({ MochiBackButton(onClick = back) }),
-        modifier = if (grid && entries.isNotEmpty())
-            zoom.gestures(firstSong, entries.size, preferences) else Modifier,
-        listState = listState,
-        contentSpacing = if (grid) gridGap(columns) else 8.dp, actions = {
-        MochiBarIconButton({ preferences?.toggleGrid() }, enabled = preferences != null) { Symbol(if (grid) "list" else "grid-2x2", label = "切换布局") }
-        MochiBarIconDropdown(
+    val layoutIcon: @Composable () -> Unit = {
+        MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) "列表视图" else "网格视图")
+    }
+    val toggleLayout: () -> Unit = { preferences?.toggleGrid() }
+    val controls: @Composable RowScope.() -> Unit = {
+        if (inFolder) MochiBarGroupItem(toggleLayout, enabled = preferences != null, content = layoutIcon)
+        MochiBarGroupDropdownItem(
             expanded = sorting,
             onExpandedChange = { sorting = it },
             items = SongSort.entries.map { MochiItem(if (inFolder && it == SongSort.CONSTANT) "定数" else it.label, checked = sort == it) }
-                .toPersistentList().add(MochiItem(if (ascending) "↑ 升序" else "↓ 降序", divider = true)),
+                .toPersistentList().adding(MochiItem(if (ascending) "↑ 升序" else "↓ 降序", divider = true)),
             onItemClick = { index ->
                 val option = SongSort.entries.getOrNull(index)
                 if (option == null) preferences?.reverseOrder() else preferences?.setOrder(option)
                 sorting = false
             },
         ) {
-            Symbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序")
+            MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = "排序")
         }
-        MochiBarIconButton({ sheet.show() }, enabled = profile != null) {
+        MochiBarGroupItem({ sheet.show() }, enabled = profile != null) {
             Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = "筛选")
         }
         extraActions()
-    }, searchBar = {
+    }
+    val gestures = if (grid && entries.isNotEmpty()) zoom.gestures(firstSong, entries.size, preferences) else Modifier
+    val spacing = if (grid) gridGap(columns) else 8.dp
+    val search: @Composable () -> Unit = {
         MochiSearchBar(
             query, { query = it },
             modifier = Modifier.focusRequester(searchFocus),
             placeholder = "搜索歌曲、艺术家、别名…", cancelText = "取消",
         )
-    }) {
+    }
+    val content: LazyListScope.() -> Unit = rows@{
         if (profile == null) {
             item {
                 MochiEmptyState("请先创建档案",
@@ -196,7 +202,7 @@ internal fun SongBrowser(
                     icon = { Symbol("music", size = 42) },
                     action = { MochiButton(onClick = profiles) { Text("前往玩家档案") } })
             }
-            return@MochiLazyLargeTitleScaffold
+            return@rows
         }
         if (catalog == null) item {
             MochiListSection {
@@ -220,7 +226,7 @@ internal fun SongBrowser(
         }
         if (grid) items(
             count = (entries.size + columns - 1) / columns,
-            contentType = { "covers" },
+            contentType = { COVER_ROW },
         ) { index ->
             SongGridRow(entries, index * columns, columns, profile.game, bestScores,
                 zoom, showSong, remove)
@@ -229,6 +235,23 @@ internal fun SongBrowser(
                 SongCard(row, profile.game, bestScores) { showSong(row) }
             }
         }
+    }
+    if (inFolder) {
+        // Keep the folder name with the search field in the same scrolling header.
+        MochiLazyCompactTitleScaffold("", modifier = gestures, listState = listState, contentSpacing = spacing,
+            navigationIcon = { MochiBackButton(onClick = back) },
+            actions = { MochiBarGroup(content = controls) },
+            searchBar = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(title, style = MochiTheme.textStyles.largeTitle, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, minFontScale = .7f)
+                    search()
+                }
+            }, content = content)
+    } else {
+        MochiLazyLargeTitleScaffold(title, modifier = gestures, listState = listState, contentSpacing = spacing,
+            navigationIcon = { MochiBarIconButton(toggleLayout, enabled = preferences != null, content = layoutIcon) },
+            actions = { MochiBarGroup(content = controls) }, searchBar = search, content = content)
     }
     if (preferences != null) {
         MochiSheet(state = sheet, onDismiss = {}) {

@@ -140,7 +140,7 @@ internal fun AstroDxImportPage(
         }
         MochiListSection(header = "步骤 1 · 授权") {
             MochiListRow(if (authorized) "Shizuku 已授权" else "授权 rhymes",
-                leading = { Symbol(if (authorized) "check" else "key-round") },
+                leading = { MorphSymbol(if (authorized) "check" else "key-round") },
                 enabled = !busy || authorized, onClick = if (authorized) null else ({ perform(null) }))
         }
         val colors = MochiTheme.colorScheme

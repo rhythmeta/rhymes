@@ -40,7 +40,8 @@ private val chartColors = mapOf(
 @Composable
 internal fun CatalogFilterSheet(
     catalog: InstalledCatalog?, game: Game, filter: CatalogFilters,
-    update: (CatalogFilters) -> Unit, reset: () -> Unit, includeChartFilters: Boolean = true, done: () -> Unit,
+    update: (CatalogFilters) -> Unit, reset: () -> Unit, includeChartFilters: Boolean = true,
+    queryTypes: List<String>? = null, scoreFilters: @Composable () -> Unit = {}, done: () -> Unit,
 ) {
     val mai = game == Game.MAIMAI
     val colors = MochiTheme.colorScheme
@@ -97,11 +98,17 @@ internal fun CatalogFilterSheet(
                 }
             }
         }
-        if (mai && includeChartFilters) MochiListSection(header = "类型") {
+        if (queryTypes != null && queryTypes.size > 1) MochiListSection(header = if (mai) "类型" else "谱面类型") {
+            FilterChoices(queryTypes, filter.types, chartColors,
+                label = { if (it == "we") "WORLD'S END" else it.uppercase() }) {
+                update(filter.copy(types = it))
+            }
+        } else if (queryTypes == null && mai && includeChartFilters) MochiListSection(header = "类型") {
             FilterChoices(chartTypes, filter.types, chartColors, label = { it.uppercase() }) {
                 update(filter.copy(types = it))
             }
         }
+        scoreFilters()
     }
 }
 

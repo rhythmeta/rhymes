@@ -3,6 +3,7 @@ package org.rhythmeta.rhymes
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
@@ -13,7 +14,7 @@ import ui.feice.mochi.basic.*
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
-internal fun BestExportMenu(
+internal fun RowScope.BestExportMenu(
     profile: Profile, catalog: InstalledCatalog?, poster: BestPoster?, settings: BestSettings,
     message: (String) -> Unit,
 ) {
@@ -27,7 +28,7 @@ internal fun BestExportMenu(
         MochiItem("保存到相册", icon = { Symbol("download", it) }),
         MochiItem("分享", icon = { Symbol("share", it) }),
     )
-    MochiBarIconDropdown(
+    MochiBarGroupDropdownItem(
         expanded, { expanded = it }, items, onItemClick = { index ->
             expanded = false
             if (poster != null && !busy) {
@@ -62,8 +63,11 @@ internal fun BestExportMenu(
         },
         enabled = poster != null && !busy,
     ) {
-        if (busy) Symbol("hourglass", label = if (mai) "正在导出图片…" else "正在生成图片")
-        else Symbol("share", label = if (mai) "导出图片" else "分享")
+        MorphSymbol(if (busy) "hourglass" else "share", label = when {
+            busy -> if (mai) "正在导出图片…" else "正在生成图片"
+            mai -> "导出图片"
+            else -> "分享"
+        })
     }
 }
 

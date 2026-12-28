@@ -34,7 +34,7 @@ import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurVisibility
 import ui.feice.mochi.icons.MochiIconStyle
-import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.icons.rememberMochiIonicon
 import ui.feice.mochi.navigation.*
 import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.foundation.combinedClickable
@@ -190,13 +190,11 @@ private fun SongDetailContent(
                         }
                     }
                 }) {
-                    MochiIonicon(
-                        "heart",
-                        style = if (liked) MochiIconStyle.Filled else MochiIconStyle.Outline,
-                        size = 22.dp,
-                        tint = if (liked) Color(0xFFE23D67) else detail.accent,
-                        contentDescription = if (liked) "取消喜爱" else "设为喜爱",
-                    )
+                    val style = if (liked) MochiIconStyle.Filled else MochiIconStyle.Outline
+                    rememberMochiIonicon("heart", style)?.let { icon ->
+                        MorphSymbol(icon, if (liked) Color(0xFFE23D67) else detail.accent, 22,
+                            if (liked) "取消喜爱" else "设为喜爱")
+                    }
                 }
             }
         },

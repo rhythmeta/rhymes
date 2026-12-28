@@ -59,6 +59,11 @@ internal fun CollectionsPage(
     val clipboard = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<BackupCollection?>(null) }
+    fun edit(target: BackupCollection? = null) {
+        editTarget = target
+        editing = true
+    }
     var adding by remember { mutableStateOf(false) }
     var pendingFolder by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pendingFolder, folders) {
@@ -139,7 +144,7 @@ internal fun CollectionsPage(
                     items = persistentListOf(MochiItem("从剪贴板导入"), MochiItem("新建收藏夹")),
                     onItemClick = {
                         adding = false
-                        if (it == 0) importFolder() else editing = true
+                        if (it == 0) importFolder() else edit()
                     }) { Symbol("plus", label = "添加收藏夹") }
             }) {
             if (folders.isEmpty()) item {
@@ -147,7 +152,7 @@ internal fun CollectionsPage(
                     message = "新建收藏夹后，可在歌曲详情中加入谱面。", icon = { Symbol("folder-heart", size = 42) },
                     action = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MochiButton(onClick = { editing = true }, enabled = !busy) { Text("新建收藏夹") }
+                            MochiButton(onClick = { edit() }, enabled = !busy) { Text("新建收藏夹") }
                             MochiButton(onClick = { importFolder() }, enabled = !busy, style = MochiButtonStyle.Tonal) {
                                 Text("从剪贴板导入")
                             }
@@ -166,10 +171,14 @@ internal fun CollectionsPage(
                                     deletionTarget = target
                                     deleting = true
                                 }, contentColor = colors.onError),
+                                MochiSwipeAction("重命名", colors.primary, { edit(target) },
+                                    contentColor = colors.onPrimary),
                             ),
                             leadingActions = listOf(
                                 MochiSwipeAction("分享", colors.primary, { share(target, false) },
                                     contentColor = colors.onPrimary),
+                                MochiSwipeAction("复制", colors.secondary, { share(target, true) },
+                                    contentColor = colors.onSecondary),
                             ),
                             fullSwipe = false,
                             dividerInset = MochiListDefaults.RowPadding + 52.dp + MochiListDefaults.LeadingGap,
@@ -208,7 +217,7 @@ internal fun CollectionsPage(
                 if (row.song == null) remove(item) else openSong(item.songId, row.source, row.actualChart?.type)
             },
             extraActions = {
-                MochiBarIconDropdown(expanded = menu, onExpandedChange = { menu = it },
+                MochiBarGroupDropdownItem(expanded = menu, onExpandedChange = { menu = it },
                     items = persistentListOf(MochiItem("分享链接"), MochiItem("复制分享码"), MochiItem("重命名"),
                         MochiItem("删除收藏夹", divider = true)),
                     onItemClick = {
@@ -216,19 +225,20 @@ internal fun CollectionsPage(
                         when (it) {
                             0 -> share(folder, false)
                             1 -> share(folder, true)
-                            2 -> editing = true
+                            2 -> edit(folder)
                             3 -> remove(null)
                         }
                     }) { Symbol("ellipsis", label = "管理收藏夹") }
             })
     } else LaunchedEffect(folderId) { back() }
 
-    FolderNameDialog(editing, folders, busy, { editing = false }, original = folder) { name ->
+    FolderNameDialog(editing, folders, busy, { editing = false }, original = editTarget) { name ->
+        val targetId = editTarget?.id
         perform("保存失败，请重试") {
-            if (folderId == null) add(SharedFolder(game, name, emptyList()))
+            if (targetId == null) add(SharedFolder(game, name, emptyList()))
             else save { data ->
                 val updated = data.collections[game].orEmpty().map {
-                    if (it.id == folderId) it.copy(name = name, updatedAt = System.currentTimeMillis()) else it
+                    if (it.id == targetId) it.copy(name = name, updatedAt = System.currentTimeMillis()) else it
                 }
                 data.copy(collections = data.collections + (game to updated))
             }

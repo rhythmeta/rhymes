@@ -22,6 +22,7 @@ import ui.feice.mochi.theme.MochiTheme
 private data class Tool(val id: String, val icon: String, val title: String, val subtitle: String)
 
 private fun tools(mai: Boolean) = buildList {
+    add(Tool("scores", "search", "成绩查询", "浏览全部成绩与分布"))
     add(Tool("random", "dices", "随机歌曲", "老虎机式随机抽曲"))
     add(Tool("recommend", "trending-up", "吃分推荐", if (mai) "定数拟合分析" else "查看推分目标与预计增益"))
     add(Tool("constants", "grid-2x2", "定数表",
@@ -57,7 +58,7 @@ internal fun HomePage(
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
     openBest: () -> Unit, openAliases: () -> Unit, openCollections: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, openConstants: () -> Unit,
-    openRecommendations: () -> Unit, openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
+    openScores: () -> Unit, openRecommendations: () -> Unit, openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -100,7 +101,7 @@ internal fun HomePage(
         contentSpacing = 14.dp,
         actions = {
             MochiBarIconButton(onClick = { editing = !editing }) {
-                Symbol(if (editing) "check" else "pencil",
+                MorphSymbol(if (editing) "check" else "pencil",
                     label = if (editing) "完成" else "整理功能卡片")
             }
         },
@@ -147,6 +148,7 @@ internal fun HomePage(
                     "constants" -> openConstants()
                     "dan" -> openDan()
                     "collectibles" -> openCollectibles()
+                    "scores" -> openScores()
                     "recommend" -> openRecommendations()
                     else -> open(tool.title)
                 }
@@ -159,6 +161,7 @@ internal fun HomePage(
                 modifier = Modifier.fillMaxSize()
                     .then(when (tool.id) {
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
+                        "scores" -> Modifier.mochiNavSource(Page.SCORES.name, 24.dp, container)
                         "recommend" -> Modifier.mochiNavSource(Page.RECOMMEND.name, 24.dp, container)
                         "dan" -> Modifier.mochiNavSource(Page.DAN.name, 24.dp, container)
                         "collectibles" -> Modifier.mochiNavSource(Page.COLLECTIBLES.name, 24.dp, container)

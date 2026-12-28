@@ -122,7 +122,7 @@ internal fun OtogamePage(
                 else -> "打开 Otogame 登录页面"
             }, leading = {
                 if (verifying) MochiActivityIndicator(size = 20.dp)
-                else Symbol(if (connected) "check" else "globe")
+                else MorphSymbol(if (connected) "check" else "globe")
             }, enabled = !busy, chevron = !connected && !busy, onClick = if (connected) null else ({
                     notice = null
                     browser.open(player.game.otogameUrl)

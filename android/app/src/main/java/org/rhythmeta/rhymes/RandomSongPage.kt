@@ -143,7 +143,7 @@ internal fun RandomSongPage(
                     }
                 }
                 MochiButton(onClick = ::draw, enabled = spinning || pool.isNotEmpty(), modifier = Modifier.fillMaxWidth(.78f)) {
-                    Symbol(if (spinning) "fast-forward" else "dices", colors.onPrimary, 20)
+                    MorphSymbol(if (spinning) "fast-forward" else "dices", colors.onPrimary, 20)
                     Spacer(Modifier.width(8.dp))
                     MochiBlurText(if (spinning) "直接跳过" else "立刻随机抽取", color = colors.onPrimary)
                 }

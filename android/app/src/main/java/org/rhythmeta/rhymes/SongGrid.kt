@@ -35,6 +35,8 @@ import ui.feice.mochi.theme.MochiTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal const val COVER_ROW = "covers"
+
 internal fun gridGap(columns: Int) = if (columns == 3) 8.dp else 4.dp
 
 @Composable
@@ -50,63 +52,65 @@ internal fun SongGridRow(
     val dark = surface.luminance() < 0.5f
     val dotSurface = if (dark) Color(0xFFF9F7FC) else surface.copy(alpha = 0.94f)
     val outline = MochiTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val extend = !compact && zoom.active
-    Row(zoom.rowModifier(columns).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gridGap(columns))) {
-        if (extend) {
-            val left = entries.getOrNull(start - 1) ?: entries[minOf(start + 2, entries.lastIndex)]
-            PreviewCover(left, shape)
+    ZoomableCoverRow(entries, start, columns, zoom, shape, { it }) { row, modifier ->
+        val charts = remember(row, game) { row.progressCharts(game) }
+        val utage = remember(row, game) {
+            game == Game.MAIMAI && (row.song?.let { song ->
+                '宴' in song.category || song.category.contains("utage", true) ||
+                    song.charts.any { it.level() == "宴" || it.type == "宴" }
+            } ?: charts.any { it.level() == "宴" || it.type == "宴" })
         }
-        repeat(columns) { column ->
-            val row = entries.getOrNull(start + column)
-            if (row == null) {
-                Spacer(Modifier.weight(1f))
-                return@repeat
-            }
-            val charts = remember(row, game) { row.progressCharts(game) }
-            val utage = remember(row, game) {
-                game == Game.MAIMAI && (row.song?.let { song ->
-                    '宴' in song.category || song.category.contains("utage", true) ||
-                        song.charts.any { it.level() == "宴" || it.type == "宴" }
-                } ?: charts.any { it.level() == "宴" || it.type == "宴" })
-            }
-            SongItemMenu(row, remove, Modifier.weight(1f).aspectRatio(1f)) { cell ->
-                MochiSurface(
-                    cell
-                        .mochiNavSource(row.source, radius, surface)
-                        .border(1.dp, outline, shape),
-                    shape = shape, color = surface, onClick = { showSong(row) },
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        Jacket(row, Modifier.fillMaxSize())
-                        if (utage || charts.isNotEmpty()) {
-                            Row(Modifier.align(Alignment.BottomEnd)
-                                .padding(if (compact) 4.dp else 6.dp)
-                                .background(dotSurface, RoundedCornerShape(50))
-                                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                if (utage) {
-                                    Text("宴", color = Color(0xFFBC357F),
-                                        style = MochiTheme.textStyles.footnote.copy(
-                                            fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black),
-                                        maxLines = 1)
-                                }
-                                SongScoreDots(row, game, charts, scores, dark, compact, onCover = true)
+        SongItemMenu(row, remove, modifier) { cell ->
+            MochiSurface(
+                cell
+                    .mochiNavSource(row.source, radius, surface)
+                    .border(1.dp, outline, shape),
+                shape = shape, color = surface, onClick = { showSong(row) },
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    Jacket(row, Modifier.fillMaxSize())
+                    if (utage || charts.isNotEmpty()) {
+                        Row(Modifier.align(Alignment.BottomEnd)
+                            .padding(if (compact) 4.dp else 6.dp)
+                            .background(dotSurface, RoundedCornerShape(50))
+                            .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            if (utage) {
+                                Text("宴", color = Color(0xFFBC357F),
+                                    style = MochiTheme.textStyles.footnote.copy(
+                                        fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black),
+                                    maxLines = 1)
                             }
+                            SongScoreDots(row, game, charts, scores, dark, compact, onCover = true)
                         }
                     }
                 }
             }
         }
-        if (extend) PreviewCover(entries.getOrNull(start + columns) ?: entries[start], shape)
     }
 }
 
-// Edge covers are visual only. Registering another navigation source would steal the real card's transition.
 @Composable
-private fun RowScope.PreviewCover(row: SongRow, shape: RoundedCornerShape) {
-    Jacket(row, Modifier.weight(1f).aspectRatio(1f).clip(shape))
+internal fun <T : Any> ZoomableCoverRow(
+    entries: List<T>, start: Int, columns: Int, zoom: SongGridZoom, shape: androidx.compose.ui.graphics.Shape,
+    preview: @Composable (T) -> SongRow, content: @Composable (T, Modifier) -> Unit,
+) {
+    val extend = columns == 3 && zoom.active
+    Row(zoom.rowModifier(columns).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gridGap(columns))) {
+        val cell = Modifier.weight(1f).aspectRatio(1f)
+        // Only real cells register navigation sources during a pinch.
+        if (extend) {
+            val left = entries.getOrNull(start - 1) ?: entries[minOf(start + 2, entries.lastIndex)]
+            Jacket(preview(left), cell.clip(shape))
+        }
+        repeat(columns) { column ->
+            val entry = entries.getOrNull(start + column)
+            if (entry == null) Spacer(Modifier.weight(1f)) else content(entry, cell)
+        }
+        if (extend) Jacket(preview(entries.getOrNull(start + columns) ?: entries[start]), cell.clip(shape))
+    }
 }
 
 internal class SongGridZoom(private val list: LazyListState) {
@@ -176,7 +180,7 @@ internal class SongGridZoom(private val list: LazyListState) {
                                     val focus = (fingers[0].position + fingers[1].position) / 2f
                                     val info = list.layoutInfo
                                     val y = focus.y - info.beforeContentPadding
-                                    val row = info.visibleItemsInfo.filter { it.contentType == "covers" }
+                                    val row = info.visibleItemsInfo.filter { it.contentType == COVER_ROW }
                                         .minByOrNull { abs(it.offset + it.size / 2f - y) }
                                         ?: return@awaitEachGesture
                                     settle?.cancel()

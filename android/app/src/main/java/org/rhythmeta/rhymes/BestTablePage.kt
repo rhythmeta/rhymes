@@ -80,10 +80,12 @@ internal fun BestTablePage(
         title = "Best 表", listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {
-            MochiBarIconButton({ sheet.show() }) {
-                Symbol(if (custom) "filter" else "sliders-horizontal", label = "Best 表设置")
+            MochiBarGroup {
+                MochiBarGroupItem({ sheet.show() }) {
+                    MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = "Best 表设置")
+                }
+                BestExportMenu(profile, catalog, poster, settings) { toast.show(it) }
             }
-            BestExportMenu(profile, catalog, poster, settings) { toast.show(it) }
         },
     ) {
         item("groups") {
@@ -107,7 +109,7 @@ internal fun BestTablePage(
         // 同一排名复用卡片，让文字在新旧曲切换时原位过渡。
         items(group, key = { it.position }) { entry ->
             val from = "best:$label:${entry.position}"
-            BestEntryCard(entry, game, from) { showSong(entry.row.source, from, entry.play.chartType) }
+            ScoreListCard(entry.play, entry.row, entry.maxDx, game, from) { showSong(entry.row.source, from, entry.play.chartType) }
         }
     }
     MochiToastHost(toast)
@@ -201,10 +203,9 @@ private fun StatRow(mai: Boolean, label: String, entries: List<BestEntry>?, tint
 }
 
 @Composable
-private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -> Unit) {
+internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, from: String, open: () -> Unit) {
     val colors = MochiTheme.colorScheme
     val type = MochiTheme.textStyles
-    val play = entry.play
     val surface = MochiDefaults.groupedContainer()
     val accent = chartColor(game, play.difficulty, colors.isDark)
     MochiSurface(Modifier.fillMaxWidth().mochiNavSource(from, 18.dp, surface),
@@ -213,10 +214,10 @@ private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.width(4.dp).height(52.dp)
                 .background(chartBrush(play.difficulty, accent, false), MochiCapsule))
-            Jacket(entry.row, Modifier.size(56.dp).clip(MochiRoundedRectangle(13.dp))
+            Jacket(row, Modifier.size(56.dp).clip(MochiRoundedRectangle(13.dp))
                 .background(accent.copy(alpha = .12f)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MochiBlurCrossfade(entry.row.displayTitle, Modifier.fillMaxWidth().height(21.dp),
+                MochiBlurCrossfade(row.displayTitle, Modifier.fillMaxWidth().height(21.dp),
                     contentAlignment = Alignment.CenterStart) { title ->
                     MochiMarqueeText(title, Modifier.fillMaxSize(),
                         style = type.body.copy(fontWeight = FontWeight.SemiBold, lineHeight = 21.sp))
@@ -226,7 +227,7 @@ private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -
                         color = colors.onSurfaceVariant, maxLines = 1, minFontScale = .75f)
                     ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
                 }
-                val stars = dxStars(play.dxScore ?: 0, entry.maxDx)
+                val stars = dxStars(play.dxScore ?: 0, maxDx)
                 val mai = game == Game.MAIMAI
                 val combo = play.combo ?: "AP".takeIf { (play.result as? ResultValue.Mai)?.circleAp == true }
                 if (mai || combo != null || play.sync != null || play.clear != null) {
@@ -243,7 +244,12 @@ private fun BestEntryCard(entry: BestEntry, game: Game, from: String, open: () -
                     }
                 }
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (play.difficulty == "WE" || play.difficulty == "宴") {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("—", style = type.navTitle, color = colors.onSurfaceVariant)
+                    Text(if (play.difficulty == "WE") "WORLD'S END" else "宴", style = type.footnote, color = colors.onSurfaceVariant)
+                }
+            } else Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val brush = ratingBrush(game, if (game == Game.MAIMAI) play.rating * 50 else play.rating)
                 MochiBlurText(game.format(play.rating), contentAlignment = Alignment.CenterEnd, style = type.navTitle.copy(brush = brush,
                     fontSize = 23.sp, fontWeight = FontWeight.Bold))

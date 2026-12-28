@@ -167,7 +167,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
                 play(if (active) null else voice)
             }, trailing = {
                 if (active && loading) MochiActivityIndicator(size = 18.dp)
-                else Symbol(if (active) "square" else "play", label = if (active) "停止" else "播放")
+                else MorphSymbol(if (active) "square" else "play", label = if (active) "停止" else "播放")
             })
         }
     }
