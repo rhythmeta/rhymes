@@ -94,11 +94,16 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
+    private var cabinetLink by mutableStateOf<String?>(null)
     private var collectionLink by mutableStateOf<String?>(null)
 
     private fun handleLink(intent: Intent) {
         val uri = intent.data ?: return
-        if ((uri.scheme == "rhymes" && uri.host == "collection") ||
+        val cabinetCode = SgwcmaidDeepLink.extractCode(uri.toString())
+        if (cabinetCode != null || SgwcmaidDeepLink.isCabinetLink(uri.toString())) {
+            cabinetLink = cabinetCode.orEmpty()
+            intent.data = null
+        } else if ((uri.scheme == "rhymes" && uri.host == "collection") ||
             (uri.scheme == "https" && uri.host == "dash.rhythmeta.org" && uri.path?.startsWith("/collection/") == true)) {
             collectionLink = uri.toString()
             intent.data = null
@@ -154,7 +159,8 @@ class MainActivity : ComponentActivity() {
                     if (failed) Text("无法读取本地档案，原始数据已保留。")
                     CompositionLocalProvider(LocalCatalogs provides catalogs) {
                         val library = data ?: return@CompositionLocalProvider
-                        Rhymes(library, theme, collectionLink, { collectionLink = null }, onThemeChange = { transform ->
+                        Rhymes(library, theme, collectionLink, { collectionLink = null },
+                            cabinetLink, { cabinetLink = null }, onThemeChange = { transform ->
                             val next = transform(theme)
                             reveal.revealIfShadeChanges(theme.mode.isDark(systemDark), next.mode.isDark(systemDark)) {
                                 theme = next
@@ -220,13 +226,14 @@ private class BestCache {
     val values = mutableMapOf<Pair<Profile, String?>, Best>()
 }
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, PHOTO, STATIC_DATA, SONG, ACCOUNT, THEME, FISH_IMPORT, LXNS_IMPORT, ASTRO_DX, OTOGAME, SGWCMAID }
 
 @Composable
 internal fun Rhymes(
     stored: Library,
     theme: ThemeSettings,
     collectionLink: String?, consumeLink: () -> Unit,
+    cabinetLink: String?, consumeCabinetLink: () -> Unit,
     onThemeChange: ((ThemeSettings) -> ThemeSettings) -> Unit,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
@@ -267,6 +274,20 @@ internal fun Rhymes(
         } else stored
     }
     val profile = library.active
+    var cabinetCode by remember { mutableStateOf("") }
+    LaunchedEffect(nav.current) {
+        if (Page.SGWCMAID.name !in nav.backStack) cabinetCode = ""
+    }
+    fun openCabinet(code: String) {
+        cabinetCode = code
+        if (nav.current != Page.SGWCMAID.name) nav.push(Page.SGWCMAID.name)
+    }
+    LaunchedEffect(cabinetLink) {
+        if (cabinetLink != null) {
+            openCabinet(cabinetLink)
+            consumeCabinetLink()
+        }
+    }
     LaunchedEffect(collectionLink, profile?.id) {
         if (collectionLink != null) {
             val target = if (profile == null) Page.CREATE else Page.COLLECTIONS
@@ -360,6 +381,10 @@ internal fun Rhymes(
                     }
                 },
                 theme = { open(Page.THEME) },
+                sgwcmaid = ::openCabinet,
+                otogame = { open(Page.OTOGAME) },
+                astroDx = { open(Page.ASTRO_DX) },
+                importScores = { open(if (it == ScoreSource.FISH) Page.FISH_IMPORT else Page.LXNS_IMPORT) },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
                 preview = { uri -> photo = uri; open(Page.PHOTO) },
                 active = nav.current == route,
@@ -372,6 +397,30 @@ internal fun Rhymes(
             Page.STATIC_DATA -> StaticDataPage(
                 (androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication).updates, ::back,
             )
+            Page.SGWCMAID -> {
+                val eligible = library.profiles.filter { it.game == Game.MAIMAI && it.server == Server.CN }
+                if (profile == null || profile !in eligible) {
+                    SgwcmaidProfilePicker(eligible, activateSwitcherProfile, ::back) { open(Page.CREATE) }
+                } else SgwcmaidPage(app.sgwcmaid, profile, best, eligible, activateSwitcherProfile,
+                    save, ::back, { open(Page.STATIC_DATA) }, cabinetCode, { cabinetCode = it })
+            }
+            Page.OTOGAME -> {
+                val jp = profile?.takeIf { it.server == Server.JP }
+                if (jp == null) LaunchedEffect(route) { back() }
+                else OtogamePage(app.otogame, jp, best, library.profiles.filter { it.server == Server.JP },
+                    activateSwitcherProfile, save, ::back, { open(Page.STATIC_DATA) })
+            }
+            Page.ASTRO_DX -> AstroDxImportPage(
+                profile?.takeIf { it.game == Game.MAIMAI }, best,
+                library.profiles.filter { it.game == Game.MAIMAI }, activateSwitcherProfile,
+                save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) },
+            )
+            Page.FISH_IMPORT, Page.LXNS_IMPORT -> {
+                val source = if (page == Page.FISH_IMPORT) ScoreSource.FISH else ScoreSource.LXNS
+                ScoreImportPage(app.imports.getValue(source), profile, best, library.profiles,
+                    activateSwitcherProfile, save, ::back,
+                    { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
+            }
             Page.THEME -> AppearancePage(::back, theme, onThemeChange)
             Page.ACCOUNT -> CloudAccountPage(cloud, library, ::back, { open(Page.STATIC_DATA) })
             Page.COLLECTIONS, Page.FOLDER -> {

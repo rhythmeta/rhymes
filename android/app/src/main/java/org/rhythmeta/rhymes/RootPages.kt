@@ -41,6 +41,10 @@ internal fun RootPages(
     showSong: (String) -> Unit,
     account: () -> Unit,
     theme: () -> Unit,
+    importScores: (ScoreSource) -> Unit,
+    astroDx: () -> Unit,
+    otogame: () -> Unit,
+    sgwcmaid: (String) -> Unit,
     favorites: Set<String>,
     preview: (Uri) -> Unit,
     active: Boolean,
@@ -56,13 +60,13 @@ internal fun RootPages(
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
                 { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openRecommendations, openDan, openCollectibles, ::pending)
-            1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview)
+            1 -> ScannerPage(active = active && tabs.selectedIndex == 1, preview = preview, openImport = sgwcmaid)
             2 -> key(profile?.id) {
                 SongsPage(profile, history, staticData, showSong, favorites,
                     profiles = { profiles(null) },
                     restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
             }
-            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, ::pending)
+            3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, importScores, astroDx, otogame, { sgwcmaid("") }, ::pending)
         }
     }
     MochiDialog(visible = notice != null, onDismissRequest = { notice = null },

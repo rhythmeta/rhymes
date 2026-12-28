@@ -9,18 +9,18 @@ import ui.feice.mochi.navigation.MochiLargeTitleScaffold
 @Composable
 private fun Setting(
     icon: String, title: String, detail: String? = null, value: String? = null,
-    toggle: Boolean? = null, enabled: Boolean = true, action: (() -> Unit)? = null,
+    toggle: Boolean? = null, action: (() -> Unit)? = null,
 ) {
-    MochiListRow(title = title, subtitle = detail, value = value, enabled = enabled,
+    MochiListRow(title = title, subtitle = detail, value = value,
         onClick = action, chevron = action != null && toggle == null,
         leading = { Symbol(icon) },
         trailing = if (toggle == null) null else ({
-            MochiSwitch(toggle, onCheckedChange = null, enabled = enabled)
+            MochiSwitch(toggle, onCheckedChange = null)
         }))
 }
 
 @Composable
-internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, pending: (String) -> Unit) {
+internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, importScores: (ScoreSource) -> Unit, astroDx: () -> Unit, otogame: () -> Unit, sgwcmaid: () -> Unit, pending: (String) -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
     var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
@@ -38,20 +38,18 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
         }
         MochiListSection(header = "成绩同步") {
             val summary = if (mai) "为任意服务器档案导入成绩" else "导入成绩"
-            link("fish", if (mai) "水鱼查分器" else "水鱼导入", summary)
-            link("snowflake", if (mai) "落雪咖啡屋" else "落雪导入", summary)
+            Setting("fish", "水鱼查分器", summary) { importScores(ScoreSource.FISH) }
+            Setting("snowflake", "落雪咖啡屋", summary) { importScores(ScoreSource.LXNS) }
             if (mai) {
                 when (profile?.server) {
-                    Server.CN -> link("qr-code", "通过 SGWCMAID 导入", "为国服档案导入成绩")
+                    Server.CN -> Setting("qr-code", "通过 SGWCMAID 导入", "为国服档案导入成绩", action = sgwcmaid)
                     Server.INTL -> link("globe", "通过 SDGA 导入", "为国际服档案导入成绩")
                     else -> Unit
                 }
-                link("download", "从 AstroDX 导入", "通过 Shizuku 导入 AstroDX 成绩")
-                if (profile?.server == Server.JP) link("history", "Otogame", "导入可获取的游玩记录")
-                Setting("refresh-cw", "同步成绩", "将新成绩上传至已绑定的水鱼查分器和落雪咖啡屋账户",
-                    toggle = false, enabled = false)
+                Setting("download", "从 AstroDX 导入", "通过 Shizuku 导入 AstroDX 成绩", action = astroDx)
+                if (profile?.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
             } else {
-                if (profile.server == Server.JP) link("gamepad-2", "Otogame 导入", summary)
+                if (profile.server == Server.JP) Setting("history", "从 Otogame 导入", "同步日服近期游玩记录", action = otogame)
                 if (profile.server == Server.CN) link("lock", "从 NET 导入", summary)
                 link("file-input", "存档导入", "导入游玩记录和最高成绩")
             }

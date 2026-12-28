@@ -118,7 +118,7 @@ internal fun ProfileEditor(
         }
         MochiListSection(header = "基本信息") {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MochiTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "名字", maxLength = 32)
+                MochiTextField(name, { name = it.take(32) }, Modifier.fillMaxWidth(), placeholder = "名字")
                 MochiTextField(title, { title = it }, Modifier.fillMaxWidth(), placeholder = "称号")
             }
         }

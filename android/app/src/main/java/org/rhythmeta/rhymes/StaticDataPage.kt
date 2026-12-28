@@ -24,6 +24,12 @@ import ui.feice.mochi.theme.MochiTheme
 import java.util.Locale
 
 class RhymesApplication : Application() {
+    internal val sgwcmaid by lazy { SgwcmaidImport(this, AndroidSecretStore(this), BuildConfig.SGWCMAID_CONFIG) }
+    internal val otogame by lazy { OtogameClient() }
+    internal val imports by lazy {
+        val secrets = AndroidSecretStore(this)
+        ScoreSource.entries.associateWith { ImportSession(ScoreImport(it, secrets)) }
+    }
     internal val cloud by lazy { CloudAccount(this) }
     internal val communityAliases by lazy { CommunityAliases(this) }
     internal val songPreferences by lazy { Game.entries.associateWith { SongPreferences(this, it) } }

@@ -1,11 +1,15 @@
 package org.rhythmeta.rhymes
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import kotlinx.collections.immutable.toPersistentList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -21,6 +25,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextMotion
@@ -51,7 +57,7 @@ internal fun HomeProfileCard(
     profiles: List<Profile>,
     activateProfile: suspend (String) -> Boolean,
     onOpenProfiles: () -> Unit,
-    saveProfile: suspend (Profile) -> Unit,
+    saveProfile: (suspend (Profile) -> Unit)? = null,
 ) {
     val colors = MochiTheme.colorScheme
     val cardShape = MochiRoundedRectangle(MochiListDefaults.SectionCorner)
@@ -75,13 +81,14 @@ internal fun HomeProfileCard(
             onOpenProfiles()
             return
         }
+        if (saveProfile == null) return
         editing = current
         saveFailed = false
         editSheet.show()
     }
 
     fun store(draft: Profile, cropped: Bitmap?) {
-        if (saving) return
+        if (saving || saveProfile == null) return
         val original = editing ?: return
         saving = true
         saveFailed = false
@@ -133,7 +140,7 @@ internal fun HomeProfileCard(
                 },
                 onCardClick = { (_, target) ->
                     if (target.id == profile.id) {
-                        edit()
+                        if (saveProfile == null) expanded = false else edit()
                     } else if (!switching) {
                         switching = true
                         expanded = false
@@ -150,11 +157,11 @@ internal fun HomeProfileCard(
                 // Keep the front slot composed so Mochi can animate each changed value.
                 HomeProfileCardContent(item, if (index == 0) best?.rating else null) {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        if (index != 0) {
-                            Symbol("chevron-right", tint = colors.onSurfaceVariant, label = "切换到此档案")
-                        } else if (expanded) {
-                            Symbol("pencil", label = "编辑当前档案")
-                        }
+                        ProfileGameIcon(item.game, when {
+                            index != 0 -> "切换到此档案"
+                            saveProfile == null -> "收起档案列表"
+                            else -> "编辑当前档案"
+                        })
                     }
                 }
             }
@@ -167,17 +174,27 @@ internal fun HomeProfileCard(
                             interactionSource = null,
                             indication = mochiPressIndication(cardShape),
                             role = Role.Button,
-                            onClickLabel = "编辑档案",
+                            onClickLabel = if (saveProfile == null) "切换档案" else "编辑档案",
                             onLongClickLabel = "切换档案",
                             onLongClick = { expand() },
-                            onClick = { edit() },
+                            onClick = { if (saveProfile == null) expand() else edit() },
                         )
                         .padding(end = 16.dp, top = 22.dp),
                     contentAlignment = Alignment.TopEnd,
                 ) {
-                    MochiIconButton(onClick = { expand() }) {
-                        Symbol("arrow-up-down", label = "切换档案")
-                    }
+                    // The card owns the artwork throughout the stack transition.
+                    Spacer(
+                        Modifier.size(48.dp)
+                            .semantics { contentDescription = games[profile.game.ordinal] }
+                            .clickable(
+                                enabled = !switching,
+                                interactionSource = null,
+                                indication = null,
+                                role = Role.Button,
+                                onClickLabel = "切换档案",
+                                onClick = { expand() },
+                            ),
+                    )
                 }
             }
         }
@@ -189,20 +206,21 @@ internal fun HomeProfileCard(
             actions = persistentListOf(MochiDialogAction("好") { switchFailed = false }),
         )
     } else {
-        Box(
-            Modifier.fillMaxWidth().clip(cardShape).background(container)
-                .mochiFocusRing(cardShape)
+        val action = if (profile != null && saveProfile == null) Modifier else {
+            Modifier.mochiFocusRing(cardShape)
                 .combinedClickable(
                     interactionSource = null,
                     indication = mochiPressIndication(cardShape),
                     role = Role.Button,
                     onClickLabel = if (profile == null) "创建档案" else "编辑档案",
                     onClick = { edit() },
-                ),
-        ) {
+                )
+        }
+        Box(Modifier.fillMaxWidth().clip(cardShape).background(container).then(action)) {
             HomeProfileCardContent(profile, best?.rating) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Symbol("chevron-right", tint = colors.onSurfaceVariant, size = 20)
+                    if (profile == null) Symbol("chevron-right", tint = colors.onSurfaceVariant, size = 20)
+                    else ProfileGameIcon(profile.game, if (saveProfile != null) "编辑档案" else null)
                 }
             }
         }
@@ -270,17 +288,11 @@ internal fun HomeProfileCardContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (profile != null) {
-                    val tint = serverBadgeTint(profile.server)
+                    val serverTint = serverBadgeTint(profile.server)
                     MochiBadge(
                         text = profile.server.displayName,
-                        color = tint.copy(alpha = 0.14f),
-                        contentColor = tint,
-                    )
-                    val gameTint = gameBadgeTint(profile.game)
-                    MochiBadge(
-                        text = games[profile.game.ordinal],
-                        color = gameTint.copy(alpha = 0.14f),
-                        contentColor = gameTint,
+                        color = serverTint.copy(alpha = 0.14f),
+                        contentColor = serverTint,
                     )
                 }
             }
@@ -379,10 +391,15 @@ internal fun serverBadgeTint(server: Server): Color {
 }
 
 @Composable
-internal fun gameBadgeTint(game: Game): Color {
-    val dark = MochiTheme.colorScheme.isDark
-    return when (game) {
-        Game.MAIMAI -> if (dark) Color(0xFF8EC5FF) else Color(0xFF11469E)
-        Game.CHUNITHM -> if (dark) Color(0xFFD6BCFF) else Color(0xFF51268F)
+internal fun ProfileGameIcon(game: Game, action: String? = null) {
+    val icon = when (game) {
+        Game.MAIMAI -> R.drawable.profile_maimaid
+        Game.CHUNITHM -> R.drawable.profile_chunithmd
     }
+    Image(
+        painter = painterResource(icon),
+        contentDescription = listOfNotNull(games[game.ordinal], action).joinToString("，"),
+        modifier = Modifier.size(32.dp),
+        colorFilter = ColorFilter.tint(MochiTheme.colorScheme.primary),
+    )
 }

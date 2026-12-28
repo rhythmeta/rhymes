@@ -27,7 +27,10 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.13.0")
         }
-        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation("com.squareup.okhttp3:okhttp:4.12.0")
+        }
         iosMain.dependencies { implementation(libs.ktor.client.darwin) }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
