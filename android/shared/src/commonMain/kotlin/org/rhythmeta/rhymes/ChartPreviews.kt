@@ -98,7 +98,7 @@ class ChartPreviews internal constructor(private val client: HttpClient) {
             val sheet = song.charts.first { it.type == type && it.difficulty == option.label }
             PreviewChoice(sheet) {
                 val chart = C2s.parse(text("$CHUNI_ASSETS/${option.chartPath}"), option.level, option.id,
-                    option.title, option.artist, option.rating)
+                    option.title, option.artist, option.rating, option.stars)
                 PreviewData.Chuni(chart, option.audioPath)
             }
         }

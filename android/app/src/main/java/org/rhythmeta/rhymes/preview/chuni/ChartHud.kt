@@ -69,6 +69,11 @@ internal class HudArt(data: DataInputStream) {
             RectF(readFloat(), readFloat(), readFloat(), readFloat()))
     }
 
+    // LXNS hud/scene level variants 1, 3, 5, 7 and 9 crop the same left-aligned strip.
+    val worldsEndStars = listOf(14, 28, 42, 55, 70).map { width ->
+        Sprite(images[0], Rect(1590, 57, 1590 + width, 73), RectF(1765f, 44f, 1765f + width, 60f))
+    }
+
     val fixed = data.group()
     val difficulty = List(data.readInt()) { data.group() }
     val mirror = List(data.readInt()) { data.group() }
@@ -120,6 +125,10 @@ internal class ChartHud(
         jacket?.let { c.drawBitmap(it, null, jacketBounds, paint) }
         drawGroup(c, art.speed[speed])
         drawGroup(c, art.mirror[if (mirror) 1 else 0])
+        chart.stars?.let { count ->
+            val stars = art.worldsEndStars[count - 1]
+            c.drawBitmap(stars.image, stars.src, stars.dst, paint)
+        }
         if (chart.level.endsWith('+')) drawGroup(c, art.plus)
         // The preview only feeds a combo count into JUSTICE CRITICAL; the other three
         // judgment counts stay zero. The reference interface draws opaque black cover quads

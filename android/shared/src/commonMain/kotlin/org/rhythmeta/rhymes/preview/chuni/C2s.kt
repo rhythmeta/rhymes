@@ -62,6 +62,7 @@ class PreviewChart internal constructor(
     val notes: List<ChartNote>,
     private val timeline: Timeline,
     records: List<ChartNote>,
+    val stars: Int?,
 ) {
     val sounds: List<ChartSound> by lazy { ChartSounds.build(records, timeline) }
 
@@ -123,7 +124,7 @@ object C2s {
     private fun ChartPoint.key(group: String) = Endpoint(tick, left, right, group)
 
     fun parse(file: String, difficulty: Int, id: Int = 0, title: String = "", artist: String = "",
-              level: String = ""): PreviewChart {
+              level: String = "", stars: Int? = null): PreviewChart {
         require(difficulty in 0..5)
         val fields = file.removePrefix("\uFEFF").lineSequence().map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("T_") }.map { it.split(whitespace) }.toList()
@@ -264,7 +265,7 @@ object C2s {
             }
         }
         return PreviewChart(title, artist, level, difficulty, judgments(records, timeline), id,
-            notes.sortedByDescending { it.points.first().ms }, timeline, records)
+            notes.sortedByDescending { it.points.first().ms }, timeline, records, stars)
     }
 
     // Resolve attachments against their original types before applying EX coverage.

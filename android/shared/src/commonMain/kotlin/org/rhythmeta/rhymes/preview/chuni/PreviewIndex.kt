@@ -3,11 +3,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.rhythmeta.rhymes.CatalogChart
 import org.rhythmeta.rhymes.CatalogSong
+import org.rhythmeta.rhymes.worldsEndStars
 private val ChartPath = Regex("""charts/\d+/\d+_\d+\.c2s""")
 private val AudioPath = Regex("""audio/\d+\.ogg""")
 data class PreviewOption(
     val id: Int, val level: Int, val label: String, val chartPath: String, val audioPath: String,
-    val title: String, val artist: String, val rating: String,
+    val title: String, val artist: String, val rating: String, val stars: Int?,
 )
 
 private fun CatalogChart.previewDifficulty(): Int? = when (type.lowercase()) {
@@ -58,7 +59,8 @@ internal class PreviewIndex(songs: List<Track>) {
                 // Standard charts carry their displayed level in the mapping chart entry;
                 // WORLD'S END entries leave `level` empty, so their level is the song's we_kanji.
                 val rating = if (level == 5) track.kanji.orEmpty() else chart.level.ifEmpty { sheet.levelLabel.orEmpty() }
-                PreviewOption(track.id, level, sheet.difficulty, chart.path, track.audio, song.title, song.artist, rating)
+                PreviewOption(track.id, level, sheet.difficulty, chart.path, track.audio, song.title, song.artist, rating,
+                    if (level == 5) sheet.worldsEndStars() else null)
             }.distinctBy { it.chartPath }
     }
 

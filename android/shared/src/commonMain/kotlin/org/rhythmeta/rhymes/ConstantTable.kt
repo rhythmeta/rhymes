@@ -12,7 +12,7 @@ data class ConstantEntry(
 
 data class ConstantSection(val tick: Int, val label: String, val charts: List<ConstantEntry>)
 
-private fun CatalogChart.stars(): Int? =
+internal fun CatalogChart.worldsEndStars(): Int? =
     filterLevel?.takeIf { it.isFinite() }?.roundToInt()?.minus(100)?.takeIf { it in 1..5 }
         ?: levelLabel?.count { it == '☆' || it == '★' }?.takeIf { it in 1..5 }
         ?: levelLabel?.toIntOrNull()?.takeIf { it in 1..5 }
@@ -37,7 +37,7 @@ class ConstantTable(catalog: InstalledCatalog, profile: Profile, history: List<P
                 val level = chart.level()
                 val special = if (mai) party || level == "宴" else level == "WE"
                 if (!mai && (party || level == "宴")) return@mapNotNull null
-                val tick = if (!mai && special) chart.stars() ?: return@mapNotNull null else {
+                val tick = if (!mai && special) chart.worldsEndStars() ?: return@mapNotNull null else {
                     val value = chart.constant?.takeIf { it.isFinite() && it > 0 } ?: return@mapNotNull null
                     floor(value * 10 + LEVEL_EPSILON).toInt()
                 }
