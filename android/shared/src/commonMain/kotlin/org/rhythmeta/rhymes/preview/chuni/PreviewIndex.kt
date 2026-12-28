@@ -8,7 +8,7 @@ private val ChartPath = Regex("""charts/\d+/\d+_\d+\.c2s""")
 private val AudioPath = Regex("""audio/\d+\.ogg""")
 data class PreviewOption(
     val id: Int, val level: Int, val label: String, val chartPath: String, val audioPath: String,
-    val title: String, val artist: String, val rating: String, val stars: Int?,
+    val title: String, val artist: String, val rating: String, val stars: Int?, val version: String,
 )
 
 private fun CatalogChart.previewDifficulty(): Int? = when (type.lowercase()) {
@@ -25,6 +25,7 @@ internal class PreviewIndex(songs: List<Track>) {
         val title: String,
         val charts: List<Level>,
         val audio: String,
+        val version: String? = null,
         @kotlinx.serialization.SerialName("we_kanji") val kanji: String? = null,
     )
 
@@ -60,7 +61,7 @@ internal class PreviewIndex(songs: List<Track>) {
                 // WORLD'S END entries leave `level` empty, so their level is the song's we_kanji.
                 val rating = if (level == 5) track.kanji.orEmpty() else chart.level.ifEmpty { sheet.levelLabel.orEmpty() }
                 PreviewOption(track.id, level, sheet.difficulty, chart.path, track.audio, song.title, song.artist, rating,
-                    if (level == 5) sheet.worldsEndStars() else null)
+                    if (level == 5) sheet.worldsEndStars() else null, track.version.orEmpty())
             }.distinctBy { it.chartPath }
     }
 

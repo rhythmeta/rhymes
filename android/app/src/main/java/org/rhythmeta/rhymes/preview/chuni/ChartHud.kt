@@ -18,7 +18,21 @@ import java.util.Locale
 import org.rhythmeta.rhymes.preview.chuni.PreviewChart
 import org.rhythmeta.rhymes.RatingBadgeColors
 
-internal class HudArt(data: DataInputStream) {
+internal class HudArt(data: DataInputStream, private val frames: Map<Int, Bitmap>) {
+    fun frameFor(version: String): Bitmap {
+        val series = version.trim().uppercase().removePrefix("CHUNITHM ")
+            .removeSuffix("+").removeSuffix("PLUS").trimEnd()
+        // Regular uiframe IDs from chusandump. MATE is the latest regular frame.
+        val id = when (series) {
+            "NEW" -> 1
+            "SUN" -> 2
+            "LUMINOUS", "LMN" -> 3
+            "VERSE", "X-VERSE", "X-VERSE-X", "VRS" -> 4
+            else -> 5
+        }
+        return frames.getValue(id)
+    }
+
     class Sprite(val image: Bitmap, val src: Rect, val dst: RectF)
     class Digits(val x: Float, val y: Float, val scale: Float, val spacing: Float,
                  val comma: Float, val group: Int, val width: Float, val height: Float,
@@ -96,6 +110,8 @@ internal class ChartHud(
     // hud/scene primitive 298 occupies the same rectangle as fallback 297.
     private val jacketBounds = RectF(1373f, 51f, 1489f, 167f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val frame = art.frameFor(chart.version)
+    private val frameBounds = RectF(578f, 36f, 1342f, 176f)
     private val dst = RectF()
     private val level = chart.level.removeSuffix("+").toIntOrNull()
 
@@ -118,9 +134,10 @@ internal class ChartHud(
         c.save()
         c.scale(camera.width / 1920f, camera.height / 1080f)
         paint.color = 0xff000000.toInt()
-        c.drawRect(578f, 36f, 1342f, 176f, paint)
+        c.drawRect(frameBounds, paint)
         paint.color = -1
         drawGroup(c, art.difficulty[chart.difficulty])
+        c.drawBitmap(frame, null, frameBounds, paint)
         drawGroup(c, art.fixed)
         jacket?.let { c.drawBitmap(it, null, jacketBounds, paint) }
         drawGroup(c, art.speed[speed])

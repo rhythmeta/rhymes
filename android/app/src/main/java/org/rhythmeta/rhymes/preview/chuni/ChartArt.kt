@@ -41,10 +41,14 @@ internal class ChartArt private constructor(
             // Every chart shares the shrine backdrop and stone field, including charts without a stage ID.
             val background = open(STAGE).use { checkNotNull(android.graphics.BitmapFactory.decodeStream(it)) }
             val jacket = jacketPath?.let { android.graphics.BitmapFactory.decodeFile(it) }
-            return read(open(FILE), background, HitArt(open("chart/hit.cha")), jacket)
+            val frames = (1..5).associateWith { id ->
+                open("chart/uiframe/$id.webp").use { checkNotNull(android.graphics.BitmapFactory.decodeStream(it)) }
+            }
+            return read(open(FILE), background, HitArt(open("chart/hit.cha")), jacket, frames)
         }
 
-        private fun read(input: InputStream, background: Bitmap, effects: HitArt, jacket: Bitmap?): ChartArt = input.use {
+        private fun read(input: InputStream, background: Bitmap, effects: HitArt, jacket: Bitmap?,
+                         frames: Map<Int, Bitmap>): ChartArt = input.use {
             val data = DataInputStream(GZIPInputStream(it).buffered())
             check(data.readInt() == 0x43484135) // CHA5, see scripts/pack-chart-art.mjs
             val chains = mutableMapOf<Bitmap, Chain>()
@@ -77,7 +81,7 @@ internal class ChartArt private constructor(
             val bands = List(data.readInt()) { textures[data.readInt()] }
             // AIR SLIDE has no lower levels in the supplied pack.
             for (id in listOf(2, 3, 4, 7, 8, 9, 10)) bands[id].setHasMipMap(false)
-            val hud = HudArt(data)
+            val hud = HudArt(data, frames)
             check(data.read() == -1)
             ChartArt(models, background, effects, hud, jacket, bands, chains)
         }
