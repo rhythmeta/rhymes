@@ -21,7 +21,7 @@ struct Home: View {
             ScrollView {
                 VStack(spacing: 16) {
                     card
-                    NavigationLink { HomeScores(player: player, bestOnly: true) } label: { bestBanner }
+                    NavigationLink { BestTableView(player: player).id(player.id) } label: { bestBanner }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
                         ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
                             let feature = tool.card(mai: mai)
@@ -29,7 +29,7 @@ struct Home: View {
                             case .random:
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
                             case .scores:
-                                NavigationLink { HomeScores(player: player, bestOnly: false) } label: { feature }
+                                NavigationLink { HomeScores(player: player) } label: { feature }
                             case .collections:
                                 NavigationLink { SongBrowser(player: player, favorites: true).id(player) } label: { feature }
                             default:

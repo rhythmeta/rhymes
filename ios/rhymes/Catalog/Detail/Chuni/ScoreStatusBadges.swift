@@ -27,8 +27,12 @@ struct ScoreStatusBadges: View {
                 ChuniTintBadge(text: name, tint: tint, font: font)
             }
             if let comboName { ChuniTintBadge(text: comboName, tint: AnyShapeStyle(argbColor(0xFFFFB300)), font: font) }
-            if let chainName { ChuniTintBadge(text: chainName, tint: AnyShapeStyle(chain == "金 FC" ? Color.orange : .cyan), font: font) }
+            if let chainName { ChuniTintBadge(text: chainName, tint: AnyShapeStyle(Self.chainColor(chainName)), font: font) }
         }
+    }
+
+    static func chainColor(_ chain: String) -> Color {
+        chain == "金 FC" ? .orange : .cyan
     }
 
     private func comboLabel(_ value: String?) -> String? {

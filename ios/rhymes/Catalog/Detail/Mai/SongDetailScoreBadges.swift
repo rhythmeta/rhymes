@@ -11,12 +11,17 @@ struct SongDetailScoreBadges: View {
     var playCount: Int?
     var font: Font = .caption.bold()
     var rank: String?
+    var chartType: String?
 
     @ScaledMetric(relativeTo: .caption) private var textHeight: CGFloat = 16
 
     var body: some View {
         let stars = DXScoreStars.count(score: dxScore, maximum: maxDxScore)
         FilterFlowLayout(spacing: 4) {
+            if let chartType, !chartType.isEmpty {
+                ScoreTintBadge(text: chartType == "标准" ? "STD" : chartType, tint: chartType == "DX" ? .orange : .blue,
+                               font: font, textHeight: textHeight)
+            }
             if let rank, !rank.isEmpty {
                 ScoreRankBadge(rank: rank, font: font, textHeight: textHeight)
             }

@@ -25,6 +25,18 @@ class IosLibrary {
     fun aliases(catalog: InstalledCatalog, song: CatalogSong) = catalog.aliasIndex.aliasesFor(song, catalog.aliases)
     fun cover(catalog: InstalledCatalog, song: CatalogSong) = catalog.covers[song.imageName]?.model?.value
 
+    @Throws(Exception::class)
+    suspend fun bestTable(
+        library: Library, profile: Profile, catalog: InstalledCatalog?, automatic: String, settings: BestSettings,
+    ): BestPoster? = withContext(Dispatchers.Default) {
+        val best = if (settings == BestSettings.defaults(profile.game)) {
+            library.best(profile, catalog, automatic)
+        } else {
+            settings.calculate(profile, library.plays, catalog, automatic)
+        }
+        best?.poster(profile, catalog)
+    }
+
     fun randomPool(
         catalog: InstalledCatalog, profile: Profile, filters: CatalogFilters, favorites: Set<String>,
     ) = IosRandomPool(catalog.songs[profile.server].orEmpty(), filters, favorites)

@@ -1,0 +1,104 @@
+import Shared
+import SwiftUI
+
+struct BestTableView: View {
+    let player: Profile
+    @Environment(AppStore.self) private var store
+    @State private var options: BestOptions
+    @State private var showingRecent = true
+    @State private var showingSettings = false
+    @State private var loadedRequest: Request?
+    @State private var result: BestPoster?
+    @State private var error: String?
+    private var game: Game { player.game }
+
+    init(player: Profile) {
+        self.player = player
+        _options = State(initialValue: BestOptions(player: player))
+    }
+
+    private struct Request: Equatable {
+        let player: Profile
+        let library: Library?
+        let catalog: InstalledCatalog?
+        let options: BestOptions
+    }
+
+    var body: some View {
+        let data = store.state(game)
+        let request = Request(player: player, library: store.library, catalog: data.catalog, options: options)
+        Group {
+            if data.catalog == nil && (game == .maimai || options.theoretical) {
+                MissingCatalog(game: game)
+            } else if let error {
+                ContentUnavailableView("无法计算 Best 表", systemImage: "exclamationmark.circle", description: Text(error))
+            } else if let result {
+                let settings = request.options.settings
+                List {
+                    Section {
+                        BestSummary(table: result, game: game, settings: settings)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                        SongGroupPicker(showingRecent: $showingRecent)
+                    }
+                    ranking(showingRecent ? settings.recentTitle(game) : settings.oldTitle,
+                            entries: showingRecent ? result.recent : result.old, catalog: data.catalog)
+                }.listStyle(.insetGrouped)
+            } else {
+                ProgressView("正在计算 Best 表…")
+            }
+        }
+        .navigationTitle("Best 表")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Best 表设置", systemImage: "slider.horizontal.3") { showingSettings = true }
+                    .labelStyle(.iconOnly).tint(options == BestOptions(game: game) ? Color.primary : .orange)
+            }
+        }
+        .sheet(isPresented: $showingSettings) {
+            BestSettingsSheet(player: player, data: data, options: $options)
+        }
+        .onChange(of: options) { options.persist(for: player) }
+        .task(id: request) { await load(request, versions: data.versions) }
+    }
+
+    private func load(_ request: Request, versions: VersionIndex) async {
+        guard request != loadedRequest else { return }
+        loadedRequest = nil
+        result = nil
+        error = nil
+        guard let library = request.library else { error = "无法读取玩家档案"; return }
+        if request.catalog == nil && (game == .maimai || request.options.theoretical) { return }
+        do {
+            if showingSettings { try await Task.sleep(for: .milliseconds(180)) }
+            let table = try await store.bridge.bestTable(library: library, profile: request.player, catalog: request.catalog,
+                automatic: versions.current(game, player.server), settings: request.options.settings)
+            try Task.checkCancellation()
+            if table != nil { loadedRequest = request }
+            result = table
+            if table == nil { error = "请检查曲库和游戏版本。" }
+        } catch {
+            if !Task.isCancelled { self.error = error.localizedDescription }
+        }
+    }
+
+    private func ranking(_ title: String, entries: [BestPosterEntry], catalog: InstalledCatalog?) -> some View {
+        Section {
+            if entries.isEmpty {
+                Text("暂无可计入 \(title) 的成绩").foregroundStyle(.secondary)
+            }
+            ForEach(entries, id: \.play.chart) { entry in
+                let row = BestRow(entry: entry, game: game, catalog: catalog)
+                if let catalog, let song = entry.song {
+                    let type = song.charts.first {
+                        $0.level() == entry.play.difficulty && $0.scoreType(game: game) == entry.play.chartType
+                    }?.type
+                    SongDetailLink(player: player, song: song, catalog: catalog, preferredType: type) { row }
+                } else {
+                    row
+                }
+            }
+        }
+    }
+}
