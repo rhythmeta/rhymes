@@ -1,0 +1,14 @@
+<resources>
+    <string name="tour_skip">"跳过"</string>
+    <string name="tour_next">"继续"</string>
+    <string name="tour_profiles">"切档案，换游戏"</string>
+    <string name="tour_switch">"每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。"</string>
+    <string name="tour_intro">"maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。"</string>
+    <string name="tour_download">"按需下载，稍后也能在设置中更新。"</string>
+    <string name="tour_features">"更多功能"</string>
+    <string name="tour_swipe">"左右滑动，看看 rhymes 还能做什么。"</string>
+    <string name="tour_scan">"相机和相册都能用，识别在本机完成。"</string>
+    <string name="tour_cloud">"备份到 Rhythmeta，也能引继旧档案。"</string>
+    <string name="tour_theme">"用喜欢的配色和字体，打造自己的界面。"</string>
+    <string name="tour_widget">"固定一个档案，或跟随应用切换。"</string>
+</resources>

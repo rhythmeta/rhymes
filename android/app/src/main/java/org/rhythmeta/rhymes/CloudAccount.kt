@@ -118,7 +118,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         var failure: Exception? = null
         for (client in clients) {
             val key = legacyStatusKey(userId, client)
-            if (key != null && prefs[key] != null) continue
+            if (key != null && prefs[key] == "transferred") continue
             val entries = try {
                 api.listBackups(client)
             } catch (e: CancellationException) {
@@ -129,11 +129,8 @@ internal class CloudAccount(private val app: RhymesApplication) {
                 if (failure == null) failure = e
                 continue
             }
-            if (key != null && entries.isEmpty()) {
-                app.store.edit { it[key] = "empty" }
-            } else {
-                lists[client] = entries
-            }
+            // Older installs cached "empty". A legacy backup can appear on a later refresh.
+            if (key == null || entries.isNotEmpty()) lists[client] = entries
         }
         withContext(Dispatchers.Main) { backups = lists }
         failure?.let { throw it }
@@ -189,7 +186,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         val key = legacyStatusKey(userId, backup.game)
         val replace = key == null
         val initial = app.store.data.first()
-        if (key != null && initial[key] != null) return@runTask appString(R.string.text_refresh_the_backup_list)
+        if (key != null && initial[key] == "transferred") return@runTask appString(R.string.text_refresh_the_backup_list)
         val baseline = initial[libraryKey]
         val parts = api.download(backup)
         val staged = mutableListOf<String>()
@@ -220,7 +217,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             app.store.edit { prefs ->
                 if (prefs[libraryKey] != baseline) throw BackupImportError(appString(R.string.text_local_profiles_changed_retry_the_transfer_or))
                 if (key != null) {
-                    if (prefs[key] != null) throw BackupImportError(appString(R.string.text_refresh_the_backup_list))
+                    if (prefs[key] == "transferred") throw BackupImportError(appString(R.string.text_refresh_the_backup_list))
                     prefs[key] = "transferred"
                 }
                 prefs[libraryKey] = encoded

@@ -25,7 +25,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -240,7 +239,7 @@ internal fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): L
     copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
         .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, OVERPOWER, OP_LEVEL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }
+internal enum class Page { HOME, TOUR, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, OVERPOWER, OP_LEVEL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }
 
 @Composable
 internal fun Rhymes(
@@ -252,14 +251,29 @@ internal fun Rhymes(
     onThemeChange: ((ThemeSettings) -> ThemeSettings) -> Unit,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
+    val needsProfile = stored.profiles.isEmpty()
+    // Keep the first-run host alive until the profile editor has finished closing.
+    var firstRun by remember { mutableStateOf(needsProfile) }
+    if (firstRun || needsProfile) {
+        val tour = rememberMochiNavigator(Page.TOUR.name)
+        MochiNavHost(tour, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) {
+            OnboardingPage(
+                firstRun = true, needsProfile = needsProfile, updates = app.updates,
+                save = save, finish = { if (!needsProfile) firstRun = false },
+            )
+        }
+        return
+    }
+
     val tabs = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator(Page.HOME.name)
     val collectionToast = rememberMochiToastState()
-    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication
     val cloud = app.cloud
     val nightlyUpdates = remember(app) { NightlyUpdates(app) }
     var checkRequested by remember { mutableStateOf(false) }
-    val updateSheet = rememberAppUpdateSheet(nightlyUpdates, checkRequested) { checkRequested = false }
+    val updateSheetState = rememberMochiSheetState()
+    val updateSheet = rememberAppUpdateSheet(nightlyUpdates, checkRequested, updateSheetState) { checkRequested = false }
     val keyboard = LocalSoftwareKeyboardController.current
     val view = LocalView.current
     fun imeVisible(): Boolean =
@@ -394,6 +408,10 @@ internal fun Rhymes(
             if (nav.current == route) nav.pop()
         }
         when (page) {
+            Page.TOUR -> OnboardingPage(
+                firstRun = false, needsProfile = false,
+                updates = app.updates, save = save, finish = ::back,
+            )
             Page.HOME -> RootPages(
                 tabs, profile, best, history,
                 allProfiles = library.profiles,
@@ -483,7 +501,10 @@ internal fun Rhymes(
                     activateSwitcherProfile, save, ::back,
                     { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
             }
-            Page.ABOUT -> AboutPage(nightlyUpdates, check = { checkRequested = true }, back = ::back) {
+            Page.ABOUT -> AboutPage(
+                nightlyUpdates, active = nav.current == route && !nav.isTransitioning && !updateSheetState.isVisible,
+                check = { checkRequested = true }, back = ::back, tour = { open(Page.TOUR) },
+            ) {
                 open(Page.LICENSES)
             }
             Page.LICENSES -> LicensePage(::back) { document ->

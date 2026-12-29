@@ -21,6 +21,21 @@ import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 
+internal suspend fun storeProfile(
+    original: Profile?, draft: Profile, cropped: Bitmap?, avatars: AvatarFiles,
+    save: suspend ((Library) -> Library) -> Unit,
+) {
+    val newFile = cropped?.let { avatars.write(it) }
+    val updated = draft.copy(avatarFile = newFile ?: draft.avatarFile)
+    try {
+        save { if (original == null) it.add(updated) else it.edit(updated) }
+    } catch (e: Exception) {
+        avatars.remove(newFile)
+        throw e
+    }
+    if (original?.avatarFile != updated.avatarFile) avatars.remove(original?.avatarFile)
+}
+
 @Composable
 internal fun ProfileScreen(
     library: Library,
@@ -62,15 +77,7 @@ internal fun ProfileScreen(
     fun store(draft: Profile, cropped: Bitmap?) {
         val original = library.profiles.find { it.id == draft.id }
         commit {
-            val newFile = cropped?.let { avatars.write(it) }
-            val updated = draft.copy(avatarFile = newFile ?: draft.avatarFile)
-            try {
-                save { if (original == null) it.add(updated) else it.edit(updated) }
-            } catch (e: Exception) {
-                avatars.remove(newFile)
-                throw e
-            }
-            if (original?.avatarFile != updated.avatarFile) avatars.remove(original?.avatarFile)
+            storeProfile(original, draft, cropped, avatars, save)
             sheet.hide()
         }
     }

@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes
 
 import android.content.Intent
+import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,7 +60,7 @@ import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
-internal fun AboutPage(updates: NightlyUpdates, check: () -> Unit, back: () -> Unit, licenses: () -> Unit) {
+internal fun AboutPage(updates: NightlyUpdates, active: Boolean, check: () -> Unit, back: () -> Unit, tour: () -> Unit, licenses: () -> Unit) {
     var automatic by remember(updates) { mutableStateOf(updates.autoCheck) }
     val handler = LocalUriHandler.current
     val context = LocalContext.current
@@ -69,8 +70,23 @@ internal fun AboutPage(updates: NightlyUpdates, check: () -> Unit, back: () -> U
 
     MochiLargeTitleScaffold(appString(R.string.text_about), navigationIcon = { MochiBackButton(onClick = back) }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(112.dp).scale(1.5f))
-            Text(stringResource(R.string.app_name), style = MochiTheme.textStyles.largeTitle)
+            var taps by remember { mutableIntStateOf(0) }
+            var lastTap by remember { mutableLongStateOf(0L) }
+            Column(
+                modifier = Modifier.clickable(interactionSource = null, indication = null) {
+                    val now = SystemClock.uptimeMillis()
+                    taps = if (now - lastTap > 700L) 1 else taps + 1
+                    lastTap = now
+                    if (taps == 5) {
+                        taps = 0
+                        tour()
+                    }
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(112.dp).scale(1.5f))
+                Text(stringResource(R.string.app_name), style = MochiTheme.textStyles.largeTitle)
+            }
             Text("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onPrimary,
                 modifier = Modifier.padding(top = 10.dp)
@@ -113,7 +129,7 @@ internal fun AboutPage(updates: NightlyUpdates, check: () -> Unit, back: () -> U
             Setting("file-text", appString(R.string.text_open_source_licenses), appString(R.string.text_licenses_for_rhymes_and_its_dependencies), action = licenses)
         }
         MochiListSection(header = appString(R.string.text_credits)) {
-            CreditsPlayground(credits, onOpen = { url ->
+            CreditsPlayground(credits, active = active, onOpen = { url ->
                 runCatching { handler.openUri(url) }.onFailure {
                     Toast.makeText(context, appString(R.string.text_could_not_open_link), Toast.LENGTH_SHORT).show()
                 }
@@ -142,12 +158,11 @@ private fun UpdateButton(check: () -> Unit) {
 
 @Composable
 internal fun rememberAppUpdateSheet(
-    updates: NightlyUpdates, checkRequested: Boolean, onHandled: () -> Unit,
+    updates: NightlyUpdates, checkRequested: Boolean, sheet: MochiSheetState, onHandled: () -> Unit,
 ): @Composable () -> Unit {
     val context = LocalContext.current
     var silent by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val sheet = rememberMochiSheetState()
     var step by remember { mutableStateOf(UpdateStep.Checking) }
     var update by remember { mutableStateOf<NightlyUpdate?>(null) }
     var file by remember { mutableStateOf<File?>(null) }

@@ -38,7 +38,11 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -118,7 +122,7 @@ internal class CreditsState {
 }
 
 @Composable
-internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun CreditsPlayground(state: CreditsState, active: Boolean, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val cs = MochiTheme.colorScheme
     val ts = MochiTheme.textStyles
     val people = state.people
@@ -130,15 +134,22 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
     val path = remember { Path() }
     val layerPaint = remember { Paint() }
 
+    var resumed by remember { mutableStateOf(false) }
+    var inView by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        onPauseOrDispose { resumed = false }
+    }
+    val visible = active && resumed && inView
     SideEffect {
         pile.calm = calm
-        pile.onBump = haptics::tick
+        pile.onBump = { if (visible) haptics.tick() }
         pile.onIntroduce = {
-            haptics.longPress()
+            if (visible) haptics.longPress()
             state.introduced = true
         }
     }
-    val tilts = tiltEffect(enabled = !calm) { x, y ->
+    val tilts = tiltEffect(enabled = visible && !calm) { x, y ->
         pile.tilt(x, y)
         if (pile.awake && !state.running) state.running = true
     }
@@ -154,8 +165,8 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
             }
         }
     }
-    LaunchedEffect(state, state.running) {
-        if (!state.running) return@LaunchedEffect
+    LaunchedEffect(state, state.running, visible) {
+        if (!visible || !state.running) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (pile.awake) {
             withFrameNanos { now ->
@@ -189,6 +200,11 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
         modifier
             .fillMaxWidth()
             .height(StageHeight)
+            .onGloballyPositioned { layout ->
+                // The header can be on screen while the entire interactive area is still below it.
+                val bounds = layout.boundsInWindow()
+                inView = !bounds.isEmpty && bounds.bottom > layout.positionInWindow().y + HeaderHeight * density
+            }
             .clip(MochiRoundedRectangle(26.dp))
             .background(MochiDefaults.groupedContainer()),
     ) {
@@ -213,7 +229,8 @@ internal fun CreditsPlayground(state: CreditsState, onOpen: (String) -> Unit, mo
                     contentDescription = names
                     customActions = actions
                 }
-                .pointerInput(state, density) {
+                .pointerInput(state, density, visible) {
+                    if (!visible) return@pointerInput
                     val held = mutableMapOf<PointerId, MochiBall>()
                     awaitPointerEventScope {
                         try {

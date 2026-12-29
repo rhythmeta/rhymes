@@ -125,7 +125,10 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boo
 }
 
 @Composable
-private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpdates, download: (() -> Unit) -> Unit) {
+internal fun BundleSection(
+    game: Game, status: BundleStatus, updates: CatalogUpdates,
+    download: (() -> Unit) -> Unit, compact: Boolean = false,
+) {
     val covers by updates.covers(game).collectAsState()
     val title = games[game.ordinal]
     val local = status.installed
@@ -158,8 +161,13 @@ private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpda
     MochiListSection {
         MochiListRow(
             title = title,
-            subtitle = message,
+            subtitle = if (compact && stage == UpdateStage.AVAILABLE && remote != null)
+                remote.bytes?.let { "$message · " + it.fileSize() } ?: message else message,
             trailing = {
+                if (compact && stage == UpdateStage.READY) {
+                    Symbol("check")
+                    return@MochiListRow
+                }
                 MochiDownloadButton(
                     state = buttonState, label = action,
                     modifier = Modifier.semantics { contentDescription = if (downloading) appString(R.string.text_cancel_download, title) else "$action $title" },
@@ -176,6 +184,7 @@ private fun BundleSection(game: Game, status: BundleStatus, updates: CatalogUpda
             TransferRow(bytes, if (downloading) status.bytesPerSecond.speed() else null,
                 if (downloading) status.progress else null)
         }
+        if (compact) return@MochiListSection
         MochiListRow(appString(R.string.text_local_bundle), subtitle = local?.manifest?.version ?: appString(R.string.text_not_installed))
         val count = appString(R.string.text_cover_count, covers.saved, covers.total)
         if (covers.active) {

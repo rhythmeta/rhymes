@@ -1,0 +1,14 @@
+<resources>
+    <string name="tour_skip">"略過"</string>
+    <string name="tour_next">"繼續"</string>
+    <string name="tour_profiles">"切換檔案，切換遊戲"</string>
+    <string name="tour_switch">"每個檔案綁定一款遊戲和一個伺服器。\n點右側圖示或長按卡片，選擇另一個檔案。"</string>
+    <string name="tour_intro">"maimai DX 和 CHUNITHM 的隨身助手。\n一個應用程式，管理多個玩家檔案。"</string>
+    <string name="tour_download">"按需下載，稍後也能在設定中更新。"</string>
+    <string name="tour_features">"更多功能"</string>
+    <string name="tour_swipe">"左右滑動，看看 rhymes 還能做什麼。"</string>
+    <string name="tour_scan">"相機和相簿都能用，辨識在本機完成。"</string>
+    <string name="tour_cloud">"備份到 Rhythmeta，也能引繼舊檔案。"</string>
+    <string name="tour_theme">"用喜歡的配色和字型，打造自己的介面。"</string>
+    <string name="tour_widget">"固定一個檔案，或跟著應用程式切換。"</string>
+</resources>

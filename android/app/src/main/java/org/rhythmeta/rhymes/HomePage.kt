@@ -19,21 +19,21 @@ import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private data class Tool(val id: String, val icon: String, val title: String, val subtitle: String)
+internal data class HomeTool(val id: String, val icon: String, val title: String, val subtitle: String)
 
-private fun tools(mai: Boolean) = buildList {
-    add(Tool("scores", "search", appString(R.string.text_scores), appString(R.string.text_browse_scores_and_distributions)))
-    add(Tool("random", "dices", appString(R.string.text_random_song), appString(R.string.text_pick_a_song_with_a_slot_machine)))
-    add(Tool("recommend", "trending-up", appString(R.string.text_rating_targets), if (mai) appString(R.string.text_constant_analysis) else appString(R.string.text_see_targets_and_potential_gains)))
-    add(Tool("constants", "grid-2x2", appString(R.string.text_chart_constants),
+internal fun homeTools(mai: Boolean) = buildList {
+    add(HomeTool("scores", "search", appString(R.string.text_scores), appString(R.string.text_browse_scores_and_distributions)))
+    add(HomeTool("random", "dices", appString(R.string.text_random_song), appString(R.string.text_pick_a_song_with_a_slot_machine)))
+    add(HomeTool("recommend", "trending-up", appString(R.string.text_rating_targets), if (mai) appString(R.string.text_constant_analysis) else appString(R.string.text_see_targets_and_potential_gains)))
+    add(HomeTool("constants", "grid-2x2", appString(R.string.text_chart_constants),
         if (mai) appString(R.string.text_create_and_share_constant_chart_images) else appString(R.string.text_browse_charts_by_constant)))
-    if (!mai) add(Tool("overpower", "zap", "OVER POWER", appString(R.string.text_track_all_songs_and_new_songs)))
-    add(Tool("plate", "list-checks", appString(R.string.text_plate_progress), if (mai) appString(R.string.text_version_plate_progress) else appString(R.string.text_track_plates_by_version)))
-    if (mai) add(Tool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_view_dan_exam_songs_for_each_version)))
-    add(Tool("aliases", "users", appString(R.string.text_community_aliases), appString(R.string.text_review_public_aliases_and_vote_up_down)))
-    add(Tool("collections", "folder-heart", appString(R.string.text_collections), if (mai) appString(R.string.text_organize_charts_into_custom_collections) else appString(R.string.text_organize_favorite_charts)))
-    if (mai) add(Tool("collectibles", "library", appString(R.string.text_collectible_search), appString(R.string.text_find_titles_icons_nameplates_and_more_by)))
-    else add(Tool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_past_courses_and_songs)))
+    if (!mai) add(HomeTool("overpower", "zap", "OVER POWER", appString(R.string.text_track_all_songs_and_new_songs)))
+    add(HomeTool("plate", "list-checks", appString(R.string.text_plate_progress), if (mai) appString(R.string.text_version_plate_progress) else appString(R.string.text_track_plates_by_version)))
+    if (mai) add(HomeTool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_view_dan_exam_songs_for_each_version)))
+    add(HomeTool("aliases", "users", appString(R.string.text_community_aliases), appString(R.string.text_review_public_aliases_and_vote_up_down)))
+    add(HomeTool("collections", "folder-heart", appString(R.string.text_collections), if (mai) appString(R.string.text_organize_charts_into_custom_collections) else appString(R.string.text_organize_favorite_charts)))
+    if (mai) add(HomeTool("collectibles", "library", appString(R.string.text_collectible_search), appString(R.string.text_find_titles_icons_nameplates_and_more_by)))
+    else add(HomeTool("dan", "medal", appString(R.string.text_dan_course), appString(R.string.text_past_courses_and_songs)))
 }
 
 private fun decodeOrder(raw: String?): List<String> =
@@ -63,21 +63,11 @@ internal fun HomePage(
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
-    val colors = MochiTheme.colorScheme
-    val type = MochiTheme.textStyles
     val container = MochiDefaults.groupedContainer()
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val gridRowHeight = with(LocalDensity.current) {
-        val bodyLine = type.body.lineHeight
-        val footnoteLine = type.footnote.lineHeight
-        if (bodyLine.isSp && footnoteLine.isSp) {
-            maxOf(128.dp, 26.dp + 10.dp + bodyLine.toDp() + 2.dp + footnoteLine.toDp() * 2 + 32.dp)
-        } else {
-            128.dp
-        }
-    }
-    val defaults = remember(mai) { tools(mai) }
+    val gridRowHeight = homeToolHeight()
+    val defaults = remember(mai) { homeTools(mai) }
     val store = remember(game) {
         context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)
     }
@@ -140,7 +130,7 @@ internal fun HomePage(
                     store.edit().putString("spans", encodeSpans(spans)).apply()
                 }
             },
-            onItemClick = if (editing) null else { tool: Tool ->
+            onItemClick = if (editing) null else { tool: HomeTool ->
                 when (tool.id) {
                     "aliases" -> openAliases()
                     "collections" -> openCollections()
@@ -159,7 +149,7 @@ internal fun HomePage(
             rowHeight = gridRowHeight,
             actionLabels = MochiGridActionLabels(appString(R.string.text_move_earlier), appString(R.string.text_move_later), appString(R.string.text_widen_by_one_column), appString(R.string.text_narrow_by_one_column)),
         ) { tool, _ ->
-            Column(
+            HomeToolCard(tool, opReport,
                 modifier = Modifier.fillMaxSize()
                     .then(when (tool.id) {
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
@@ -173,31 +163,53 @@ internal fun HomePage(
                         "collections" -> Modifier.mochiNavSource(Page.COLLECTIONS.name, 24.dp, container)
                         "random" -> Modifier.mochiNavSource(Page.RANDOM.name, 24.dp, container)
                         else -> Modifier
-                    })
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Symbol(tool.icon, size = 26)
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(end = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = tool.title,
-                        style = type.body.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (tool.id == "overpower" && opReport != null && opReport.all.recordedCount > 0)
-                            appString(R.string.op_home, overPowerPercent(opReport.all.points.percent)) else tool.subtitle,
-                        style = type.footnote,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+                    }),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun homeToolHeight(): androidx.compose.ui.unit.Dp {
+    val type = MochiTheme.textStyles
+    return with(LocalDensity.current) {
+        val bodyLine = type.body.lineHeight
+        val footnoteLine = type.footnote.lineHeight
+        if (bodyLine.isSp && footnoteLine.isSp) {
+            maxOf(128.dp, 26.dp + 10.dp + bodyLine.toDp() + 2.dp + footnoteLine.toDp() * 2 + 32.dp)
+        } else {
+            128.dp
+        }
+    }
+}
+
+@Composable
+internal fun HomeToolCard(tool: HomeTool, opReport: OverPowerReport?, modifier: Modifier) {
+    val colors = MochiTheme.colorScheme
+    val type = MochiTheme.textStyles
+    Column(
+        modifier = modifier.padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Symbol(tool.icon, size = 26)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(end = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = tool.title,
+                style = type.body.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (tool.id == "overpower" && opReport != null && opReport.all.recordedCount > 0)
+                    appString(R.string.op_home, overPowerPercent(opReport.all.points.percent)) else tool.subtitle,
+                style = type.footnote,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
