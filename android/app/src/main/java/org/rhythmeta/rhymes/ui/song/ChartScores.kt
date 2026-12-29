@@ -60,7 +60,7 @@ internal fun StatusBadges(
         if (stars > 0) ScoreBadge("$stars★", dxStarTint(stars))
         if (alwaysShowClear || combo == null && play.sync == null) play.clear?.let { ScoreBadge(it, clearTint) }
         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
-        play.sync?.let { ScoreBadge(it, rankTint("AA")) }
+        play.sync?.let { ScoreBadge(it, syncTint(it)) }
         play.playCount?.let { ScoreBadge(appString(R.string.text_play_count, it), Color(0xFF168998)) }
     }
 }

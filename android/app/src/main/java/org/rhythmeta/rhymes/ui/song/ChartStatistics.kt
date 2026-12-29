@@ -164,6 +164,9 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
 }
 
 @Composable
+internal fun syncTint(status: String): Color = rankTint(if (status.startsWith("FDX")) "S" else "AA")
+
+@Composable
 internal fun rankTint(rank: String): Color {
     val dark = MochiTheme.colorScheme.isDark
     return when (rank.removeSuffix("+")) {

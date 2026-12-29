@@ -237,7 +237,7 @@ private fun RowScope.ConstantCover(
                 ConstantBadge(rank, rankTint(rank), Modifier.align(Alignment.BottomEnd))
                 play.combo?.let { ConstantBadge(it, rankTint(if (it.startsWith("FC")) "A" else "S"), Modifier.align(Alignment.BottomStart)) }
                 play.sync?.let { ConstantBadge(gameLabel(it), rankTint(when (it) {
-                    "金 FC" -> "S"
+                    "金 FC", "FDX", "FDX+" -> "S"
                     "彩 FC" -> "AAA"
                     else -> "AA"
                 }), Modifier.align(Alignment.TopEnd)) }

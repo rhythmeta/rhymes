@@ -47,6 +47,7 @@ import org.rhythmeta.rhymes.ui.profile.automaticVersion
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.dxStarTint
 import org.rhythmeta.rhymes.ui.song.rankTint
+import org.rhythmeta.rhymes.ui.song.syncTint
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.*
@@ -202,7 +203,8 @@ internal fun ScoreQueryPage(
                             accents[option] = when (dimension) {
                                 ScoreDimension.Rank -> rankTint(option)
                                 ScoreDimension.Stars -> dxStarTint(6 - index)
-                                else -> bucketColor(index, options.size + 1)
+                                else -> if (option.startsWith("AP") || option.startsWith("FDX")) rankTint("S")
+                                    else bucketColor(index, options.size + 1)
                             }
                         }
                         FilterChoices(options, filters.selected[dimension].orEmpty(), accents) {
@@ -274,7 +276,7 @@ private fun ScoreCover(
                 .padding(horizontal = 5.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rank, style = style, color = rankTint(rank))
                 play.combo?.let { Text(it, style = style, color = rankTint(if (it.startsWith("FC")) "A" else "S")) }
-                play.sync?.let { Text(gameLabel(it), style = style, color = rankTint("AA")) }
+                play.sync?.let { Text(gameLabel(it), style = style, color = syncTint(it)) }
                 if (game == Game.MAIMAI) play.playCount?.let { Text("PC: $it", style = style, color = Color(0xFF168998)) }
             }
         }

@@ -40,15 +40,17 @@ enum ThemeUtils {
         default: highContrastOnLight ? "61646b" : "b0b3ba"
         }
     }
+    private nonisolated static let gold = Color(red: 1.0, green: 0.6, blue: 0.0)
+
     nonisolated static func fcColor(_ fc: String) -> Color {
         let low = fc.lowercased()
-        if low.contains("ap") { return Color(red: 1.0, green: 0.6, blue: 0.0) }   // gold
+        if low.contains("ap") { return gold }
         if low.contains("fc") { return Color(red: 0.2, green: 0.75, blue: 0.2) }  // green
         return .secondary
     }
     nonisolated static func fsColor(_ fs: String) -> Color {
         let low = fs.lowercased()
-        if low.contains("fsd") || low.contains("fdx") { return Color(red: 0.7, green: 0.3, blue: 1.0) } // purple
+        if low.contains("fsd") || low.contains("fdx") { return gold }
         if low.contains("fs") || low.contains("sync") { return Color(red: 0.3, green: 0.5, blue: 1.0) } // blue
         return .secondary
     }

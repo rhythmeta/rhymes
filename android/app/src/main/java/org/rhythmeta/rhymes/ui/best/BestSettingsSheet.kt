@@ -16,6 +16,7 @@ import org.rhythmeta.rhymes.ui.catalog.LevelRange
 import org.rhythmeta.rhymes.ui.catalog.chartColor
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.profile.OptionRow
+import org.rhythmeta.rhymes.ui.song.rankTint
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.theme.MochiDefaults
@@ -105,13 +106,15 @@ internal fun BestSettingsSheet(
                 draft = draft.copy(clear = it)
             }
         }
+        val gold = rankTint("S")
+        val goldAccents = if (mai) mapOf("AP" to gold, "AP+" to gold, "FDX" to gold, "FDX+" to gold) else emptyMap()
         MochiListSection(header = if (mai) "FC" else "FULL COMBO") {
-            FilterChoices(if (mai) listOf("AP+", "AP", "FC+", "FC") else listOf("AJC", "AJ", "FC"), draft.combo) {
+            FilterChoices(if (mai) listOf("AP+", "AP", "FC+", "FC") else listOf("AJC", "AJ", "FC"), draft.combo, goldAccents) {
                 draft = draft.copy(combo = it)
             }
         }
         MochiListSection(header = if (mai) "FS" else "FULL CHAIN") {
-            FilterChoices(if (mai) listOf("FDX+", "FDX", "FS+", "FS") else listOf("金 FC", "铂 FC", "彩 FC"), draft.sync) {
+            FilterChoices(if (mai) listOf("FDX+", "FDX", "FS+", "FS") else listOf("金 FC", "铂 FC", "彩 FC"), draft.sync, goldAccents) {
                 draft = draft.copy(sync = it)
             }
         }

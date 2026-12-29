@@ -321,8 +321,7 @@ private fun RowScope.PlateCover(
                 Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(gradient))
                 val tint = when {
                     mai && marker.startsWith("FC") -> Color(0xFF33BF33)
-                    mai && marker.startsWith("AP") -> Color(0xFFFF9900)
-                    mai && marker.startsWith("FDX") -> Color(0xFFFFD700)
+                    mai && (marker.startsWith("AP") || marker.startsWith("FDX")) -> Color(0xFFFF9900)
                     mai -> Color(0xFFFFD900)
                     marker == "彩 FC" -> Color(0xFFB47BE1)
                     marker == "铂 FC" -> Color(0xFFB7C4D6)

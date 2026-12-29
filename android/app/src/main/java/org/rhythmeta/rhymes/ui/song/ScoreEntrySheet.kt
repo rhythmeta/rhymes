@@ -534,12 +534,12 @@ private fun statusTint(kind: StatusKind, value: String?): Color? {
     return when (kind) {
         StatusKind.MaiCombo -> when (value) {
             "FC", "FC+" -> tone(0xFF33BF33, 0xFF196839)
-            "AP", "AP+" -> tone(0xFFFF9900, 0xFFA14600)
+            "AP", "AP+" -> rankTint("S")
             else -> null
         }
         StatusKind.MaiSync -> when (value) {
             "SYNC", "FS", "FS+" -> tone(0xFF4D80FF, 0xFF205D9F)
-            "FDX", "FDX+" -> tone(0xFFFFD700, 0xFF715900)
+            "FDX", "FDX+" -> rankTint("S")
             else -> null
         }
         StatusKind.ChuniClear -> when (value) {

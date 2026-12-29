@@ -38,6 +38,7 @@ import org.rhythmeta.rhymes.ui.song.ScoreBadge
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.dxStarTint
 import org.rhythmeta.rhymes.ui.song.rankTint
+import org.rhythmeta.rhymes.ui.song.syncTint
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurCrossfade
 import ui.feice.mochi.effect.content.MochiBlurText
@@ -271,7 +272,7 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
                         if (stars > 0) ScoreBadge("$stars ★", dxStarTint(stars))
                         if (!mai) play.clear?.let { ScoreBadge(it, colors.primary) }
                         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
-                        play.sync?.let { ScoreBadge(it, rankTint("AA")) }
+                        play.sync?.let { ScoreBadge(it, syncTint(it)) }
                         if (mai) play.playCount?.let { ScoreBadge("PC: $it", Color(0xFF168998)) }
                     }
                 }
