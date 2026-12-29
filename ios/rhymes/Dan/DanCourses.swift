@@ -61,7 +61,6 @@ struct DanCourses: View {
             }.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 24)
         }
         .scrollPosition(advanced ? $advancedScroll : $regularScroll)
-        .id(advanced)
         .background(Color(.systemGroupedBackground))
         .navigationTitle(category.name)
         .navigationBarTitleDisplayMode(.large)
