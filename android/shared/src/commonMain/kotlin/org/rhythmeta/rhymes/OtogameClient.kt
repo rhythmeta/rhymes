@@ -50,38 +50,48 @@ class OtogameClient {
                       normalize: (String) -> String, progress: (Int, Int) -> Unit): OtogameBatch {
         require(profile.server == Server.JP)
         val auth = session ?: throw OtogameExpired()
-        val mapper = OtogameMapper(profile, catalog, version, normalize)
-        val records = mutableListOf<Play>()
-        var fetched = 0
-        for (page in 1..4) {
-            val data = try {
-                get(profile.game, "playlog?page=$page", auth)
+        return otogameBatch(profile, catalog, version, normalize, progress) { path ->
+            try {
+                get(profile.game, path, auth)
             } catch (e: OtogameExpired) {
-                if (session == auth) disconnect()
+                if (session == auth && path != "rating") disconnect()
                 throw e
             }
-            val pagination = data.getValue("pagination").jsonObject
-            check(pagination.int("page") == page)
-            val total = checkNotNull(pagination.int("total_page")).coerceIn(1, 4)
-            val rows = data.getValue("data").jsonArray
-            fetched += rows.size
-            rows.filterIsInstance<JsonObject>().mapNotNullTo(records) { mapper.play(it, false) }
-            progress(page, total)
-            if (rows.isEmpty() || page >= total) break
         }
-        val ratings = if (profile.game == Game.MAIMAI) {
-            try {
-                val data = get(profile.game, "rating", auth)
-                listOf("rating_list", "new_rating_list").flatMap { key ->
-                    (data.field(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-                        .mapNotNull { mapper.play(it, true) }
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { emptyList() } // DX Pass is optional.
-        } else emptyList()
-        return OtogameBatch(ScoreBatch(profile, fetched, records.sortedBy { it.playedAt }),
-            if (ratings.isEmpty()) null else ScoreBatch(profile, ratings.size, ratings))
     }
+}
+
+internal suspend fun otogameBatch(
+    profile: Profile, catalog: InstalledCatalog, version: String, normalize: (String) -> String,
+    progress: (Int, Int) -> Unit, read: suspend (String) -> JsonObject,
+): OtogameBatch {
+    require(profile.server == Server.JP)
+    val mapper = OtogameMapper(profile, catalog, version, normalize)
+    val records = mutableListOf<Play>()
+    var fetched = 0
+    for (page in 1..4) {
+        val data = read("playlog?page=$page")
+        val pagination = data.getValue("pagination").jsonObject
+        check(pagination.int("page") == page)
+        val total = checkNotNull(pagination.int("total_page")).coerceIn(1, 4)
+        val rows = data.getValue("data").jsonArray
+        fetched += rows.size
+        rows.filterIsInstance<JsonObject>().mapNotNullTo(records) { mapper.play(it, false) }
+        progress(page, total)
+        if (rows.isEmpty() || page >= total) break
+    }
+    val ratings = if (profile.game == Game.MAIMAI) {
+        try {
+            val data = read("rating")
+            listOf("rating_list", "new_rating_list").flatMap { key ->
+                (data.field(key) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+                    .mapNotNull { mapper.play(it, true) }
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { emptyList() } // DX Pass is optional.
+    } else emptyList()
+    return OtogameBatch(ScoreBatch(profile, fetched, records.sortedBy { it.playedAt }),
+        if (ratings.isEmpty()) null else ScoreBatch(profile, ratings.size, ratings))
 }
 
 class OtogameBatch internal constructor(private val logs: ScoreBatch, private val ratings: ScoreBatch?) {
