@@ -10,8 +10,7 @@ struct Downloads: View {
             $0.stage == .checking || $0.stage == .restoring
         }
         let busy = checking || states.contains { $0.busy }
-        let pending = states.filter { $0.stage != .ready }
-        let sizes = pending.compactMap { $0.remote?.bytes?.int64Value }
+        let hasUpdates = states.contains { $0.stage != .ready }
 
         List {
             DownloadCards(compact: false)
@@ -19,28 +18,12 @@ struct Downloads: View {
         .navigationTitle("静态数据")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
+                Button("全部更新", systemImage: "arrow.down.to.line") {
                     store.updates.updateAll()
-                } label: {
-                    if checking {
-                        Text("正在检查版本…")
-                    } else if busy {
-                        ViewThatFits(in: .horizontal) {
-                            Text("正在更新 · \(states.count - pending.count) / \(states.count) 已就绪")
-                            Text("正在更新")
-                        }
-                    } else if pending.isEmpty {
-                        Text("全部已是最新")
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            if sizes.count == pending.count {
-                                Text("全部更新 · " + fileSize(sizes.reduce(0, +)))
-                            }
-                            Text("全部更新")
-                        }
-                    }
                 }
-                .disabled(busy || pending.isEmpty)
+                .labelStyle(.iconOnly)
+                .tint(.primary)
+                .disabled(busy || !hasUpdates)
             }
         }
         .task { try? await store.updates.checkAll() }

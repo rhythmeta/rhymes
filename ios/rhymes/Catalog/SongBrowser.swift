@@ -186,13 +186,13 @@ struct MissingCatalog: View {
             DelayedFeedback(active: true) { if $0 { ProgressView("正在读取曲库") } }
         } else {
             ContentUnavailableView {
-                Label(game == .maimai ? "暂无歌曲" : game.label, systemImage: "music.note.list")
+                Label("尚未下载曲库", systemImage: "music.note.list")
             } description: {
                 if status?.busy == true {
                     Text("曲库正在准备中")
                     ProgressView(value: status?.progress?.doubleValue)
                 } else {
-                    Text(status?.error ?? (game == .maimai ? "进入设置页面下载数据" : "请先下载当前游戏的曲库。"))
+                    Text(status?.error ?? "请先下载当前游戏的曲库。")
                 }
             } actions: {
                 if game == .chunithm && status?.busy == false {

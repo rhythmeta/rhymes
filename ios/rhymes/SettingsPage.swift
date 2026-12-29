@@ -23,7 +23,7 @@ struct SettingsPage: View {
                     SettingsRowLabel(title: "用户档案", icon: "person.2.fill", color: .purple)
                 }
             } header: { Text("用户管理") } footer: {
-                Text(mai ? "管理多个用户档案，支持不同服务器。" : "为不同玩家或服务器分别保存成绩。")
+                Text("管理多个用户档案，支持不同服务器。")
             }
             Section {
                 NavigationLink { Downloads() } label: {
@@ -80,15 +80,15 @@ struct SettingsPage: View {
 
     private var imports: some View {
         Section {
-            pendingRow(mai ? "从 Diving Fish 导入成绩" : "从水鱼查分器导入", "fish.fill", .blue)
-            pendingRow(mai ? "从 LXNS 导入成绩" : "从落雪咖啡屋导入", "snowflake", .cyan)
+            pendingRow("从 Diving Fish 导入成绩", "fish.fill", .blue)
+            pendingRow("从 LXNS 导入成绩", "snowflake", .cyan)
             if mai {
                 pendingRow("从 AstroDX 导入成绩", "externaldrive.fill", .teal)
                 if player.server == .cn { pendingRow("通过 SGWCMAID 导入", "qrcode", .green) }
                 if player.server == .intl { pendingRow("通过 SDGA 导入", "globe.asia.australia.fill", .indigo) }
             }
             if player.server == .jp {
-                pendingRow(mai ? "从 Otogame 导入成绩" : "从 Otogame 导入",
+                pendingRow("从 Otogame 导入成绩",
                            "clock.arrow.trianglehead.counterclockwise.rotate.90", .orange)
             }
             if mai {

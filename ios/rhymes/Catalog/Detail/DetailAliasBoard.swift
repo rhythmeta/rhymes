@@ -27,12 +27,10 @@ struct DetailAliasBoard: View {
         List {
             if store.cloud.user == nil && !approved {
                 Section {
-                    if game == .maimai {
-                        CommunityMessageCard(title: "需要登录", message: "登录后可参与社区别名投票。") {
+                    CommunityMessageCard(title: "需要登录", message: String(localized: "community.alias.section.loginHint")) {
+                        if game == .maimai {
                             Button("已登录后点此刷新") { Task { await load(force: true) } }.buttonStyle(.bordered)
-                        }
-                    } else {
-                        CommunityMessageCard(title: "需要登录", message: "登录后可以投稿和参与社区别名投票。") {
+                        } else {
                             NavigationLink { CloudAccountView() } label: {
                                 Text("登录 Rhythmeta").font(.system(size: 14, weight: .semibold)).frame(maxWidth: .infinity)
                             }.buttonStyle(.borderedProminent)
@@ -47,15 +45,13 @@ struct DetailAliasBoard: View {
             } else if loading && rows.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text(approved ? "正在加载已通过的别名…" : game == .maimai ? "正在加载公示列表…" : "正在加载…").foregroundStyle(.secondary)
+                    Text(approved ? "正在加载已通过的别名…" : "正在加载…").foregroundStyle(.secondary)
                 }
             } else if rows.isEmpty && (approved || game != .maimai || store.cloud.user != nil) {
                 if approved {
                     CommunityMessageCard(title: "暂无已通过的别名", message: "别名通过投票并被采纳后会显示在这里。") { EmptyView() }
-                } else if game == .maimai {
-                    CommunityMessageCard(title: "当前没有公示中的别名", message: "请稍后再来，或先去歌曲详情页投稿别名。") { EmptyView() }
                 } else {
-                    CommunityMessageCard(title: "当前没有投票中的候选别名", message: "新的候选别名会在公示期显示于此。") { EmptyView() }
+                    CommunityMessageCard(title: "当前没有公示中的别名", message: "新的候选别名会在公示期显示于此。") { EmptyView() }
                 }
             }
             ForEach(ids, id: \.self) { id in

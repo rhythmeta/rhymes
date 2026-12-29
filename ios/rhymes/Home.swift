@@ -82,14 +82,15 @@ enum HomeTool {
         switch self {
         case .random: FeatureCard("随机歌曲", "老虎机式随机抽曲", "dice.fill", [.purple, .pink])
         case .recommendation: FeatureCard("吃分推荐", "定数拟合分析", "sparkles", [.orange, .red])
-        case .scores: FeatureCard("成绩查询", mai ? "浏览全部成绩" : "查询歌曲成绩", "list.bullet.rectangle.portrait.fill", [.indigo, .purple])
+        case .scores: FeatureCard("成绩查询", "浏览全部成绩", "list.bullet.rectangle.portrait.fill", [.indigo, .purple])
         case .constants: FeatureCard("定数表", "生成并分享定数表图片", "square.and.arrow.up.on.square.fill", [.pink, .orange])
         case .overPower: FeatureCard("OVER POWER", "查看全曲与新曲进度", "bolt.fill", [.orange, .yellow])
-        case .plate: FeatureCard("牌子进度", mai ? "查看各版本牌子获取进度" : "查看各版本牌子达成情况", "chart.bar.xaxis", [.green, .blue])
-        case .dan: mai ? FeatureCard("段位认定", "查看各版本段位考核曲目", "checkmark.seal.fill", [.red, .orange])
-                       : FeatureCard("段位认定", "历代课程与曲目", "medal.fill", [.indigo, .purple])
-        case .community: FeatureCard("社区别名", mai ? "浏览公示中的别名并支持/反对" : "提交、投票与发现歌曲别名", "person.3.sequence.fill", [.teal, .green])
-        case .collections: FeatureCard("收藏夹", mai ? "按谱面整理自定义收藏" : "整理喜爱的歌曲谱面", "rectangle.stack.fill", [.orange, .green])
+        case .plate: FeatureCard("牌子进度", "查看各版本牌子获取进度", "chart.bar.xaxis", [.green, .blue])
+        case .dan: FeatureCard("段位认定", "查看各版本段位考核曲目",
+                               mai ? "checkmark.seal.fill" : "medal.fill",
+                               mai ? [.red, .orange] : [.indigo, .purple])
+        case .community: FeatureCard("社区别名", "浏览公示中的别名并支持/反对", "person.3.sequence.fill", [.teal, .green])
+        case .collections: FeatureCard("收藏夹", "按谱面整理自定义收藏", "rectangle.stack.fill", [.orange, .green])
         case .collectibles: FeatureCard("收藏品查询", "按名称或 ID 查找称号、头像、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
         }
     }

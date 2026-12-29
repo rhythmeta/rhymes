@@ -14,7 +14,7 @@ struct DetailFolderPicker: View {
         NavigationStack {
             List {
                 if folders.isEmpty {
-                    ContentUnavailableView(mai ? String(localized: "collections_picker_empty") : "还没有收藏夹", systemImage: "rectangle.stack",
+                    ContentUnavailableView("collections_picker_empty", systemImage: "rectangle.stack",
                                            description: mai ? nil : Text("前往主页的「收藏夹」新建一个，再回来收下这张谱面。"))
                         .listRowBackground(Color.clear)
                 }
@@ -40,7 +40,7 @@ struct DetailFolderPicker: View {
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .navigationTitle(mai ? String(localized: "collections_picker_title") : "加入收藏夹")
+            .navigationTitle("collections_picker_title")
             .navigationBarTitleDisplayMode(mai ? .automatic : .inline)
             .toolbar {
                 if mai {

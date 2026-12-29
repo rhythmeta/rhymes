@@ -65,12 +65,11 @@
 "community.alias.section.submit.placeholder" = "提交一个社区别名（投稿后立即公示）";
 "community.alias.section.submit.action" = "投稿";
 "community.alias.section.dailyQuota %lld %lld" = "今日投稿：%lld/%lld";
-"community.alias.section.loginHint" = "登录云端账号后可投稿并参与投票。";
+"community.alias.section.loginHint" = "登录后参与投稿和社区别名投票";
 "community.alias.section.mySubmissions" = "我的投稿";
 "community.alias.status.voting" = "公示中";
 "community.alias.status.approved" = "已通过";
 "community.alias.status.rejected" = "未通过";
 "community.alias.submit.success" = "别名投稿成功，已进入当前公示投票。";
-"collections_add_chart" = "添加至收藏夹";
-"collections_picker_title" = "添加至收藏夹";
-"collections_picker_empty" = "暂无可用收藏夹";
+"collections_picker_title" = "加入收藏夹";
+"collections_picker_empty" = "还没有收藏夹";

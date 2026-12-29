@@ -33,29 +33,29 @@ struct CatalogFilterSheet: View {
     private var rangeEnabled: Bool { filters.difficulties.contains { $0 != "world's end" } }
 
     var body: some View {
-        FilterFormSheet(title: mai ? "筛选选项" : "筛选歌曲", canReset: filters != defaults,
+        FilterFormSheet(title: "筛选", canReset: filters != defaults,
                         reset: { filters = defaults }) {
             Section("快速筛选") {
-                toggle(mai ? "仅显示喜爱" : "仅显示喜爱歌曲", "star", $filters.favorites)
-                toggle("隐藏删除曲", "eye.slash", $filters.hideDeleted)
-                toggle("显示不可玩歌曲", "play.circle", $filters.unavailable)
+                Toggle("仅显示喜爱歌曲", isOn: $filters.favorites)
+                Toggle("隐藏删除曲", isOn: $filters.hideDeleted)
+                Toggle("显示不可玩歌曲", isOn: $filters.unavailable)
             }
             Section {
                 FilterChoices(options: ["basic", "advanced", "expert", "master"] +
                               (mai ? ["remaster"] : ["ultima", "world's end"]), selection: $filters.difficulties,
-                              displayValue: { mai ? ($0 == "remaster" ? "Re:Master" : $0.capitalized) : $0.uppercased() },
+                              displayValue: { $0 == "remaster" ? "Re:Master" : $0.uppercased() },
                               tint: ChartInk.filter)
                 VStack(spacing: 0) {
-                    LabeledContent(mai ? "定数区间" : "定数范围") {
+                    LabeledContent("定数区间") {
                         Text("\(filters.lower, specifier: "%.1f") – \(filters.upper, specifier: "%.1f")")
                             .monospacedDigit().foregroundStyle(rangeEnabled ? Color.accentColor : .secondary)
                     }
                     LevelRangeSlider(lower: $filters.lower, upper: $filters.upper,
-                                     active: rangeEnabled, range: 1...defaults.upper)
+                                     range: defaults.lower...defaults.upper)
                         .disabled(!rangeEnabled)
                 }
-            } header: { Text(mai ? "难度等级" : "难度与定数") } footer: {
-                Text(mai ? "必须选择至少一个参考难度。系统将筛选出包含该难度、且该难度定数在下方区间内的歌曲。" : "选择难度后，按该难度的定数范围筛选。")
+            } header: { Text("难度与定数") } footer: {
+                Text(LevelRangeSlider.guidance)
             }
             Section("分类") {
                 FilterChoices(options: catalog.filterCategories, selection: $filters.categories)
@@ -70,12 +70,6 @@ struct CatalogFilterSheet: View {
                                   displayValue: { $0.uppercased() }, tint: ChartInk.filter)
                 }
             }
-        }
-    }
-
-    private func toggle(_ title: String, _ symbol: String, _ binding: Binding<Bool>) -> some View {
-        Toggle(isOn: binding) {
-            if mai { Text(title) } else { Label(title, systemImage: symbol) }
         }
     }
 }

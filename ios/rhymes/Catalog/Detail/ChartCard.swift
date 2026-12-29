@@ -73,7 +73,7 @@ struct ChartCard: View {
                     if !history.isEmpty {
                         ScoreHistorySection(sheet: sheet, history: history, tint: color)
                     }
-                    ChartActions(tint: color, collectionTitle: "collections_add_chart",
+                    ChartActions(tint: color, collectionTitle: "collections_picker_title",
                                  record: { recording = true }, showingCollections: $collections)
                 }.padding(.bottom, 14)
                     .transition(.opacity.combined(with: .move(edge: .top)))
