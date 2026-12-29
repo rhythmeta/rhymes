@@ -47,20 +47,8 @@ struct ScoreHistorySection: View {
                         ScoreHistoryRow(sheet: sheet, record: record, isBest: record.id == bestID, alternate: index.isMultiple(of: 2), tint: tint) { deleting = record }
                     }
                     if totalPages > 1 {
-                        HStack(spacing: 12) {
-                            Button("上一页", systemImage: "chevron.left") { page = validPage - 1 }
-                                .labelStyle(.iconOnly).padding(8).disabled(validPage <= 1)
-                            Menu {
-                                Picker("\(validPage) / \(totalPages)", selection: $page) {
-                                    ForEach(1...totalPages, id: \.self) { number in Text("\(number)").tag(number) }
-                                }
-                            } label: {
-                                Text("\(validPage) / \(totalPages)").font(.caption.monospaced().bold()).foregroundStyle(.primary)
-                                    .padding(.horizontal, 16).padding(.vertical, 6).background(.primary.opacity(0.05), in: .capsule)
-                            }
-                            Button("下一页", systemImage: "chevron.right") { page = validPage + 1 }
-                                .labelStyle(.iconOnly).padding(8).disabled(validPage >= totalPages)
-                        }.font(.subheadline.bold()).foregroundStyle(tint).buttonStyle(.plain).padding(.vertical, 12)
+                        PageControls(page: $page, totalPages: totalPages)
+                            .foregroundStyle(tint).padding(.vertical, 4)
                     }
                 }.transition(.opacity.combined(with: .move(edge: .top)))
             }
