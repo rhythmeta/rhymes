@@ -66,11 +66,12 @@ internal fun SongGridRow(
             MochiSurface(
                 cell
                     .mochiNavSource(row.source, radius, surface)
+                    .sharedJacket(row.source, radius)
                     .border(1.dp, outline, shape),
                 shape = shape, color = surface, onClick = { showSong(row) },
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    Jacket(row, Modifier.fillMaxSize().sharedJacket(row.source, radius))
+                    Jacket(row, Modifier.fillMaxSize())
                     if (utage || charts.isNotEmpty()) {
                         Row(Modifier.align(Alignment.BottomEnd)
                             .padding(if (compact) 4.dp else 6.dp)

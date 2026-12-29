@@ -303,13 +303,14 @@ private fun RowScope.PlateCover(
     } else if (marker == null) 0.55f else 1f
     MochiSurface(
         Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
+            .sharedJacket(if (model != null) from else null, radius)
             .then(if (width > 0.dp) Modifier.border(width, outline, shape) else Modifier)
             .semantics { contentDescription = "${song.title} ${entry.difficulty} ${marker ?: appString(R.string.text_incomplete)}" },
         shape = shape, color = surface,
         onClick = { showSong("catalog:${song.id}", from, entry.chart.scoreType(game)) },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model != null) JacketImage(model, null, Modifier.fillMaxSize().sharedJacket(from, radius),
+            if (model != null) JacketImage(model, null, Modifier.fillMaxSize(),
                 colorFilter = if (marker == null) unfinishedFilter else null, alpha = opacity)
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             Spacer(Modifier.align(Alignment.TopStart).padding(5.dp).size(8.dp)

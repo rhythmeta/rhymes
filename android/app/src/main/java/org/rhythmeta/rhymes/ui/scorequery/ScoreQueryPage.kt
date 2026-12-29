@@ -266,11 +266,12 @@ private fun ScoreCover(
     val style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.Bold,
         fontSize = if (compact) 8.sp else 10.sp, lineHeight = if (compact) 10.sp else 13.sp)
     MochiSurface(modifier.mochiNavSource(from, 8.dp, surface)
+        .sharedJacket(from, 8.dp)
         .border(if (compact) 1.dp else 2.dp, chartHorizontalBrush(play.difficulty, accent), shape)
         .semantics { contentDescription = "${row.displayTitle} ${play.difficulty} $rank ${play.result.display()}" },
         shape = shape, color = surface, onClick = open) {
         Box(Modifier.fillMaxSize()) {
-            Jacket(row, Modifier.fillMaxSize().sharedJacket(from, 8.dp))
+            Jacket(row, Modifier.fillMaxSize())
             FlowRow(Modifier.align(Alignment.BottomEnd).background(surface.copy(alpha = .96f), shape)
                 .padding(horizontal = 5.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rank, style = style, color = rankTint(rank))

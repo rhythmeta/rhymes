@@ -226,11 +226,12 @@ private fun RowScope.ConstantCover(
     val surface = MochiDefaults.groupedContainer()
     val accent = chartColor(game, level, MochiTheme.colorScheme.isDark)
     MochiSurface(Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
+        .sharedJacket(if (model != null) from else null, radius)
         .border(1.5.dp, chartHorizontalBrush(level, accent), shape)
         .semantics { contentDescription = "${song.title} $level" },
         shape = shape, color = surface, onClick = { showSong("catalog:${song.id}", from, chart.scoreType(game)) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model != null) JacketImage(model, null, Modifier.fillMaxSize().sharedJacket(from, radius))
+            if (model != null) JacketImage(model, null, Modifier.fillMaxSize())
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             entry.marker?.let { ConstantBadge(it, accent, Modifier.align(Alignment.TopStart)) }
             if (scores) entry.best?.let { play ->

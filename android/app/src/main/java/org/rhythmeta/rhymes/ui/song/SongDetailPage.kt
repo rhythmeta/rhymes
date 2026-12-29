@@ -46,6 +46,7 @@ import org.rhythmeta.rhymes.ui.collections.rememberFolderContents
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.cachedJacketScheme
+import org.rhythmeta.rhymes.ui.components.activeArtworkSource
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurVisibility
@@ -185,15 +186,7 @@ private fun SongDetailContent(
     }
     val version = if (game == Game.MAIMAI && mainVersion != null) versions?.formatVersionName(mainVersion) else row.badge
     val list = rememberLazyListState()
-    // Detach the overlay as soon as scrolling takes ownership of the jacket.
-    // Also release it at rest, then register again for a return from the top.
-    val shareJacket by remember(list, settled) {
-        derivedStateOf {
-            !settled.value && !list.isScrollInProgress &&
-                list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
-        }
-    }
-    val activeJacket = if (shareJacket) jacketSource else null
+    val activeJacket = activeArtworkSource(jacketSource, list, settled)
     val titleBottom = with(LocalDensity.current) { 280.dp.roundToPx() }
     val collapsed by remember(list, titleBottom) {
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom }
