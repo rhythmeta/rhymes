@@ -25,6 +25,8 @@ internal fun checkBackup(valid: Boolean, message: String) {
     if (!valid) throw BackupImportError(message)
 }
 
+internal const val TRANSFER_KEY = "rhymes.transferred"
+
 object BackupCodec {
     const val MAX_COMPRESSED = 64 * 1024 * 1024
     const val MAX_RAW = 512 * 1024 * 1024
@@ -110,7 +112,7 @@ object BackupCodec {
         }.also { checkBackup(it.isNotEmpty() && it.sumOf { part -> part.profiles.size } == backup.profileCount, SharedMessage.ProfileCountDiffersFromTheCloudRecord()) }
     }
 
-    fun encode(library: Library, avatars: Map<String, ByteArray>): ByteArray {
+    fun encode(library: Library, avatars: Map<String, ByteArray>, transferred: Set<String> = emptySet()): ByteArray {
         require(library.active != null)
         fun part(game: Game): ByteArray {
             val profiles = library.profiles.filter { it.game == game }
@@ -136,7 +138,11 @@ object BackupCodec {
                 }, scores = best, playRecords = records, collections = library.collections[game].orEmpty(),
                 collectionItems = library.collectionItems[game].orEmpty(),
                 favoriteSongIds = library.favorites[game].orEmpty().toList(),
-                settings = listOf(BackupSetting("rhymes.active", "bool", boolValue = library.active?.game == game)))
+                settings = listOf(
+                    BackupSetting("rhymes.active", "bool", boolValue = library.active?.game == game),
+                    // Repeat the complete set even when one game has no remaining profiles.
+                    BackupSetting(TRANSFER_KEY, "strings", stringValues = Game.entries.map { it.backupName }.filter { it in transferred }),
+                ))
             return ProtoBuf.encodeToByteArray(snapshot)
         }
         val mai = part(Game.MAIMAI)

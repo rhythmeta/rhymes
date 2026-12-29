@@ -118,6 +118,41 @@ class RhythmetaClient(private val secrets: RhythmetaSecretStore) {
         return json.decodeFromJsonElement<BackupList>(request("$clientId/v1/backups")).backups
             .onEach { require(it.game == clientId) }
     }
+    /** Only verified rhymes snapshots may carry receipts for other clients. */
+    suspend fun completedTransfers(
+        entry: CloudBackup, parts: List<BackupSnapshot>, candidates: List<CloudBackup>,
+    ): Set<String> {
+        if (entry.game != "rhymes") return setOf(entry.game)
+        val receipts = parts.flatMap { it.settings }.filter { it.key == TRANSFER_KEY }
+        if (receipts.isNotEmpty()) {
+            return receipts.flatMap { it.stringValues }.toSet().intersect(Game.entries.map { it.backupName }.toSet())
+        }
+
+        // Pre-receipt exports preserved source IDs and creation times. A game partition
+        // alone is insufficient evidence: it may contain only native rhymes profiles.
+        val completed = mutableSetOf<String>()
+        for (part in parts) {
+            val identities = part.profiles.associate { it.id to it.createdAt }
+            for (legacy in candidates) {
+                if (legacy.game != part.game || legacy.profileCount !in 1..identities.size ||
+                    legacy.committedAt > entry.committedAt) continue
+                val snapshot = try {
+                    download(legacy).single()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // An unavailable legacy snapshot must not block a valid restore.
+                    continue
+                }
+                if (snapshot.profiles.all { identities[it.id] == it.createdAt }) {
+                    completed += part.game
+                    break
+                }
+            }
+        }
+        return completed
+    }
+
     suspend fun approvedAliases(game: Game): List<CommunityAliasSyncRow> {
         val rows = mutableListOf<CommunityAliasSyncRow>()
         val cursors = mutableSetOf<String>()

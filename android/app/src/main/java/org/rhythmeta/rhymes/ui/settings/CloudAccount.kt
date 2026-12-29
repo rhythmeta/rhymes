@@ -181,9 +181,14 @@ internal class CloudAccount(private val app: RhymesApplication) {
     }
 
     fun backup() = runTask(CloudTask.Backup) {
-        val data = local(app.store.data.first()[libraryKey])
+        val userId = api.session.value?.user?.id ?: return@runTask appString(R.string.text_session_expired_sign_in_again)
+        val prefs = app.store.data.first()
+        val data = local(prefs[libraryKey])
+        val transferred = Game.entries.map { it.backupName }.filter { client ->
+            legacyStatusKey(userId, client)?.let { prefs[it] } == "transferred"
+        }.toSet()
         val images = data.profiles.mapNotNull { p -> p.avatarFile?.let(avatars::bytes)?.let { p.id to it } }.toMap()
-        api.backup(BackupCodec.encode(data, images), data.profiles.size, Build.MODEL.ifBlank { "Android" })
+        api.backup(BackupCodec.encode(data, images, transferred), data.profiles.size, Build.MODEL.ifBlank { "Android" })
         val entries = api.listBackups("rhymes")
         withContext(Dispatchers.Main) { backups = backups + ("rhymes" to entries) }
         appString(R.string.text_created_a_rhymes_backup)
@@ -197,6 +202,8 @@ internal class CloudAccount(private val app: RhymesApplication) {
         if (key != null && initial[key] == "transferred") return@runTask appString(R.string.text_refresh_the_backup_list)
         val baseline = initial[libraryKey]
         val parts = api.download(backup)
+        val legacy = withContext(Dispatchers.Main) { backups.values.flatten().filter { it.game != "rhymes" } }
+        val completed = api.completedTransfers(backup, parts, legacy)
         val staged = mutableListOf<String>()
         var merged = if (replace) Library(favorites = Game.entries.associateWith { emptySet() }) else local(baseline)
         try {
@@ -226,7 +233,9 @@ internal class CloudAccount(private val app: RhymesApplication) {
                 if (prefs[libraryKey] != baseline) throw BackupImportError(appString(R.string.text_local_profiles_changed_retry_the_transfer_or))
                 if (key != null) {
                     if (prefs[key] == "transferred") throw BackupImportError(appString(R.string.text_refresh_the_backup_list))
-                    prefs[key] = "transferred"
+                }
+                for (client in completed) {
+                    legacyStatusKey(userId, client)?.let { prefs[it] = "transferred" }
                 }
                 prefs[libraryKey] = encoded
             }
@@ -235,7 +244,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             throw error
         }
         if (replace) local(baseline).profiles.forEach { avatars.remove(it.avatarFile) }
-        else withContext(Dispatchers.Main) { backups = backups - backup.game }
+        withContext(Dispatchers.Main) { backups = backups - completed }
         appString(R.string.text_complete_profiles_plays, if (replace) appString(R.string.text_restore) else appString(R.string.text_merge), merged.profiles.size, merged.plays.count { !it.bestOnly })
     }
 }
@@ -259,11 +268,8 @@ private fun CloudAccountSummary(user: RhythmetaUser?) {
                 Text(user?.email ?: appString(R.string.text_sign_in_with_email_to_enable_secure), style = styles.subhead, color = muted)
             }
         }
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Symbol("lock", muted, 14)
-            Text(appString(R.string.text_account_information_enables_cloud_sync_tokens_are), style = styles.footnote, color = muted)
-        }
+        Text(appString(R.string.text_account_information_enables_cloud_sync_tokens_are),
+            modifier = Modifier.padding(horizontal = 4.dp), style = styles.footnote, color = muted)
     }
 }
 
