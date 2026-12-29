@@ -71,6 +71,9 @@ struct HomeProfileSwitcherOverlay: View {
             }
         }
         .frame(width: viewport.width, height: viewport.height, alignment: .topLeading)
+        // A List row can report window coordinates. Use the resolved overlay anchor
+        // for both hit testing and the flight, including the navigation bar inset.
+        .onChange(of: cardFrame, initial: true) { _, frame in drag.sourceFrame = frame }
         .accessibilityAction(.escape, onClose)
         .onAppear {
             guard !isClosing else { return }

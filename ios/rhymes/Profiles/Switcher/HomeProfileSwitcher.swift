@@ -24,9 +24,6 @@ struct HomeProfileSwitcher<Content: View>: View {
         let card = PlayerCard(profile: player, rating: rating(player), action: edit,
                               switchAction: canSwitch ? { open() } : nil)
             .simultaneousGesture(switcherGesture, isEnabled: canSwitch)
-            .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named(HomeProfileSwitcherDrag.coordinateSpace))
-            } action: { drag.sourceFrame = $0 }
             .anchorPreference(key: HomeProfileCardAnchor.self, value: .bounds) { Optional($0) }
         return content(AnyView(card))
             .scrollDisabled(source != nil)
