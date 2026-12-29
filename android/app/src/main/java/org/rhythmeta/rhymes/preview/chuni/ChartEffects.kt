@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.ComposeShader
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import java.io.DataInputStream
 import java.io.InputStream
@@ -112,6 +113,18 @@ internal class ChartEffects(private val art: HitArt, private val camera: PlayCam
         Triple(start, end, note.points)
     }.sortedBy { it.first }
 
+    // The stone track is baked into 1001.jpg, so Canvas has no stage depth buffer.
+    // Match its outer edges in the 1920 x 1080 backdrop, independent of the movable wall.
+    private val trackMask = Path().apply {
+        val sx = camera.width / 1920f
+        val top = camera.height * 110f / 1080f
+        moveTo(844f * sx, top)
+        lineTo(1076f * sx, top)
+        lineTo(1648f * sx, camera.height)
+        lineTo(272f * sx, camera.height)
+        close()
+    }
+
     fun curtains(canvas: Canvas, step: Int, mirror: Boolean) {
         for (id in 14..21) plan.forEachActive(id, step) { event ->
             val resource = if (!mirror) id else when (id) {
@@ -119,7 +132,14 @@ internal class ChartEffects(private val art: HitArt, private val camera: PlayCam
                 18, 20 -> id - 1
                 else -> id
             }
-            play(canvas, resource, step - event.start, 0f)
+            if (resource == 16) { // CE radiates behind the track.
+                canvas.save()
+                canvas.clipOutPath(trackMask)
+                play(canvas, resource, step - event.start, 0f)
+                canvas.restore()
+            } else {
+                play(canvas, resource, step - event.start, 0f)
+            }
         }
     }
 
