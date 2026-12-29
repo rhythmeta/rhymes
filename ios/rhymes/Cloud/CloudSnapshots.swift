@@ -1,0 +1,86 @@
+import Shared
+import SwiftUI
+
+struct CloudSnapshots: View {
+    @Environment(AppStore.self) private var store
+    @State private var selection = "rhymes"
+    @State private var pending: CloudBackup?
+    private var cloud: CloudAccount { store.cloud }
+    private var client: String { cloud.clients.contains(selection) ? selection : "rhymes" }
+    private var entries: [CloudBackup] { cloud.lists[client] ?? [] }
+    private var installed: Set<Game> { Set(Game.entries.filter { store.state($0).catalog != nil }) }
+
+    private func ready(_ entry: CloudBackup) -> Bool? {
+        if entry.game != "rhymes" {
+            return installed.contains(entry.game == "maimaid" ? .maimai : .chunithm)
+        }
+        if installed.isEmpty { return false }
+        if installed.count == Game.entries.count { return true }
+        return cloud.games[entry.sha256].map { installed.isSuperset(of: $0) }
+    }
+
+    var body: some View {
+        if cloud.clients.count > 1 {
+            Picker("备份来源", selection: $selection) {
+                ForEach(cloud.clients, id: \.self) { Text($0).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .disabled(cloud.busy)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+        if client != "rhymes" {
+            Section {
+                NavigationLink("管理静态曲库") { Downloads() }
+            } footer: {
+                Text("引继前请先下载对应游戏的曲库。引继会合并本机数据，保留旧客户端的云端备份。")
+            }
+        } else if entries.contains(where: { ready($0) == false }) {
+            let missing = Game.entries.filter { !installed.contains($0) }
+            Section {
+                NavigationLink(missing.count == 1 ? "下载 \(missing[0].label) 曲库" : "下载曲库") { Downloads() }
+            }
+        }
+        Section(client == "rhymes" ? "云端备份" : "引继 \(client) 备份") {
+            if entries.isEmpty && (cloud.lists[client] != nil || !cloud.busy) {
+                Text(cloud.lists[client] == nil ? "请刷新备份列表。" : "暂无云备份。")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(entries, id: \.id) { entry in
+                let available = ready(entry)
+                let inspecting = available == nil && !cloud.busy && !cloud.failed.contains(entry.sha256)
+                Button { pending = entry } label: {
+                    VStack(alignment: .leading) {
+                        CloudBackupRow(backup: entry, loading: inspecting || cloud.operation == .restore(entry.id))
+                        if available == nil && cloud.failed.contains(entry.sha256) {
+                            Text("请刷新备份列表。").font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .task(id: inspecting ? entry.downloadUrl : nil) {
+                    if inspecting { await cloud.inspect(entry) }
+                }
+                .buttonStyle(.plain)
+                .disabled(available != true || (cloud.busy && cloud.operation != .restore(entry.id)))
+            }
+        }
+        .onChange(of: cloud.clients) { _, clients in
+            if !clients.contains(selection) { selection = "rhymes" }
+        }
+        .alert(client == "rhymes" ? "恢复 rhymes 备份？" : "引继 \(client)？",
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { entry in
+            Button(entry.game == "rhymes" ? "替换并恢复" : "合并",
+                   role: entry.game == "rhymes" ? .destructive : nil) {
+                Task { await cloud.restore(entry, store: store) }
+            }.disabled(ready(entry) != true || cloud.busy)
+            Button("取消", role: .cancel) {}
+        } message: { entry in
+            if entry.game == "rhymes" {
+                Text("将替换两个游戏的本地档案、成绩与收藏。建议先备份当前数据。")
+            } else {
+                Text("下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。\n\n\(entry.game) 只能引继一次。引继成功后将无法再选择其他备份。")
+            }
+        }
+    }
+}
