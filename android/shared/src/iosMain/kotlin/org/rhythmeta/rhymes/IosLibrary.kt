@@ -25,6 +25,29 @@ class IosLibrary {
     fun aliases(catalog: InstalledCatalog, song: CatalogSong) = catalog.aliasIndex.aliasesFor(song, catalog.aliases)
     fun cover(catalog: InstalledCatalog, song: CatalogSong) = catalog.covers[song.imageName]?.model?.value
 
+    fun randomPool(
+        catalog: InstalledCatalog, profile: Profile, filters: CatalogFilters, favorites: Set<String>,
+    ) = IosRandomPool(catalog.songs[profile.server].orEmpty(), filters, favorites)
+
+    suspend fun randomHistory(library: Library, profile: Profile, ids: Set<String>): List<Play> =
+        withContext(Dispatchers.Default) {
+            library.plays.filter { it.profileId == profile.id && it.songId in ids }
+        }
+
+    suspend fun reelArtwork(catalog: InstalledCatalog, profile: Profile): List<String> = withContext(Dispatchers.Default) {
+        val songs = catalog.songs[profile.server].orEmpty()
+        if (songs.isEmpty()) return@withContext emptyList()
+        val local = linkedSetOf<String>()
+        val remote = linkedSetOf<String>()
+        val first = songs.indices.random()
+        for (i in 0 until minOf(96, songs.size)) {
+            val path = cover(catalog, songs[(first + i) % songs.size]) ?: continue
+            if (path.startsWith("/")) local += path else if (remote.size < 12) remote += path
+            if (local.size == 24) break
+        }
+        local.ifEmpty { remote }.toList()
+    }
+
     suspend fun browse(
         catalog: InstalledCatalog, profile: Profile, text: String, filters: CatalogFilters,
         favorites: Set<String>, sort: String, ascending: Boolean, community: IosAliasIndex?,
@@ -54,4 +77,12 @@ class IosLibrary {
             else -> if (ascending) rows else rows.asReversed()
         }
     }
+}
+
+class IosRandomPool internal constructor(
+    songs: List<CatalogSong>, filters: CatalogFilters, favorites: Set<String>,
+) {
+    val isEmpty = songs.none { filters.matches(it, favorites) }
+    private val pool by lazy { RandomSongQuery.filter(songs, filters, favorites) }
+    fun draw(count: Int) = RandomSongQuery.draw(pool, count)
 }

@@ -10,6 +10,7 @@ struct SongRow: View {
     let game: Game
     var plays: [Play] = []
     var gridSize: CGFloat?
+    var scrollsText = false
 
     var body: some View {
         let charts = ChartPalette.shared.progressCharts(game: game, song: song)
@@ -31,7 +32,7 @@ struct SongRow: View {
                     Jacket(song: song, catalog: catalog, game: game, size: 52, radius: 12)
                         .overlay(alignment: .topLeading) { status }
                     VStack(alignment: .leading, spacing: 3) {
-                        if game == .maimai && !reduceMotion {
+                        if scrollsText && !reduceMotion {
                             MarqueeText(text: song.title, font: .system(size: 15), fontWeight: .semibold)
                                 .frame(height: 20)
                             MarqueeText(text: song.artist, font: .system(size: 12), color: .secondary)

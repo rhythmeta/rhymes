@@ -143,7 +143,7 @@ struct SongBrowser: View {
     private func link(_ song: CatalogSong, catalog: InstalledCatalog, favorite: Bool, size: CGFloat? = nil) -> some View {
         SongDetailLink(player: player, song: song, catalog: catalog) {
             SongRow(song: song, favorite: favorite, catalog: catalog, game: player.game,
-                    plays: plays[song.id] ?? [], gridSize: size)
+                    plays: plays[song.id] ?? [], gridSize: size, scrollsText: mai)
                 .padding(.horizontal, mai && size == nil ? 16 : 0)
         }
     }
