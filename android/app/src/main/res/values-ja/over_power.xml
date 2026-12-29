@@ -1,0 +1,30 @@
+<resources>
+    <string name="op_home">"全曲 OP 率 %1$s"</string>
+    <string name="op_all">"全曲"</string>
+    <string name="op_hot">"HOT・新曲"</string>
+    <string name="op_songs">"楽曲別"</string>
+    <string name="op_levels">"譜面レベル別"</string>
+    <string name="op_filter">"スコア記録"</string>
+    <string name="op_yes">"記録あり"</string>
+    <string name="op_no">"未記録"</string>
+    <string name="op_empty_scope">"この範囲に集計対象の楽曲はありません"</string>
+    <string name="op_empty_songs">"該当する楽曲はありません"</string>
+    <string name="op_empty_charts">"該当する譜面がありません"</string>
+    <string name="op_download">"先に「楽曲データ」からデータをダウンロードしてください。"</string>
+    <string name="op_song_count">"記録済みの楽曲"</string>
+    <string name="op_chart_count">"記録済みの譜面"</string>
+    <string name="op_coverage">"記録済みの譜面 %1$s / %2$s"</string>
+    <string name="op_counts">"%1$s を採用"</string>
+    <string name="op_earned">"獲得 OP"</string>
+    <string name="op_maximum">"理論 OP"</string>
+    <string name="op_rate">"OP 率"</string>
+    <string name="op_complete">"理論値達成"</string>
+    <string name="op_silver">"銀"</string>
+    <string name="op_gold">"金"</string>
+    <string name="op_platinum">"プラチナ"</string>
+    <string name="op_rainbow">"虹"</string>
+    <string name="op_gap">"100.00%% まであと %1$s OP"</string>
+    <string name="op_goal">"%1$s（%2$s）まであと %3$s OP"</string>
+    <string name="op_remaining">"残り OP"</string>
+    <string name="op_difficulty">"難易度"</string>
+</resources>

@@ -240,7 +240,7 @@ internal fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): L
     copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
         .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
 
-internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }
+internal enum class Page { HOME, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, OVERPOWER, OP_LEVEL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }
 
 @Composable
 internal fun Rhymes(
@@ -353,6 +353,14 @@ internal fun Rhymes(
     }
     val best = profile?.let { bests[it] }
     val history = remember(resolved) { resolved.plays.asReversed() }
+    val opReport = key(profile?.id, profile?.server, catalog, history) {
+        val report by produceState<OverPowerReport?>(null) {
+            if (profile?.game == Game.CHUNITHM && catalog != null) {
+                value = withContext(Dispatchers.Default) { catalog.overPowerReport(profile, history, profile.automaticVersion(catalog.versions)) }
+            }
+        }
+        report
+    }
     val activateSwitcherProfile: suspend (String) -> Boolean = { id ->
         pendingId = id
         switchScope.async {
@@ -393,6 +401,8 @@ internal fun Rhymes(
                 saveProfile = { updated -> save { it.edit(updated) } },
                 profiles = { source -> open(Page.PROFILES, source) },
                 openAliases = { open(Page.ALIASES, Page.ALIASES.name) },
+                opReport = opReport,
+                openOverPower = { open(Page.OVERPOWER, Page.OVERPOWER.name) },
                 openScores = { open(if (profile == null) Page.CREATE else Page.SCORES, Page.SCORES.name) },
                 openRecommendations = { open(if (profile == null) Page.CREATE else Page.RECOMMEND, Page.RECOMMEND.name) },
                 openDan = { open(if (profile == null) Page.CREATE else Page.DAN, Page.DAN.name) },
@@ -573,6 +583,17 @@ internal fun Rhymes(
                 if (profile == null || category == null) LaunchedEffect(route) { back() }
                 else DanDetailPage(profile, catalog, version, category, history, ::back) { source, from, chart ->
                     open(Page.SONG, from, source, chart)
+                }
+            }
+            Page.OVERPOWER, Page.OP_LEVEL -> {
+                if (profile?.game != Game.CHUNITHM) LaunchedEffect(route) { back() }
+                else key(profile.id) {
+                    val level = if (page == Page.OP_LEVEL) Uri.decode(route.substringAfterLast(':')) else null
+                    OverPowerPage(opReport, catalog, level, route.startsWith("OP_LEVEL:true:"), ::back,
+                        openLevel = { name, hot, from ->
+                            if (nav.current == route) nav.push("OP_LEVEL:$hot:${Uri.encode(name)}", from = from)
+                        },
+                        openSong = { id, from -> open(Page.SONG, from, "catalog:$id") })
                 }
             }
             Page.SCORES -> {

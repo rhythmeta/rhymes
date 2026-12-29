@@ -95,6 +95,11 @@ fun dxStars(score: Int, maximum: Int): Int = if (maximum <= 0) 0 else
 data class OverPower(val earned: Double, val maximum: Double)
 
 fun overPower(constant: Double, score: Int, combo: String?): OverPower {
+    val points = overPowerPoints(constant, score, combo)
+    return OverPower(points.earned, points.maximum)
+}
+
+internal fun overPowerPoints(constant: Double, score: Int, combo: String?): OverPowerPoints {
     val base = (constant * 10).roundToLong() * 100
     val maximum = base + 3000
     val units = when {
@@ -114,5 +119,5 @@ fun overPower(constant: Double, score: Int, combo: String?): OverPower {
         }
     }
     val bonus = when (combo) { "AJC" -> 250; "AJ" -> 200; "FC" -> 100; else -> 0 }
-    return OverPower((units + bonus).coerceAtMost(maximum) / 200.0, maximum / 200.0)
+    return OverPowerPoints((units + bonus).coerceAtMost(maximum), maximum)
 }

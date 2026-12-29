@@ -1,0 +1,30 @@
+<resources>
+    <string name="op_home">"全曲 OP 率 %1$s"</string>
+    <string name="op_all">"全曲"</string>
+    <string name="op_hot">"HOT·新曲"</string>
+    <string name="op_songs">"歌曲明細"</string>
+    <string name="op_levels">"依譜面等級"</string>
+    <string name="op_filter">"成績紀錄"</string>
+    <string name="op_yes">"已記錄"</string>
+    <string name="op_no">"未記錄"</string>
+    <string name="op_empty_scope">"此範圍沒有可統計的歌曲"</string>
+    <string name="op_empty_songs">"沒有符合條件的歌曲"</string>
+    <string name="op_empty_charts">"沒有符合條件的譜面"</string>
+    <string name="op_download">"請先到「靜態資料」下載歌曲目錄。"</string>
+    <string name="op_song_count">"已記錄歌曲"</string>
+    <string name="op_chart_count">"已記錄譜面"</string>
+    <string name="op_coverage">"已記錄譜面 %1$s / %2$s"</string>
+    <string name="op_counts">"採計 %1$s"</string>
+    <string name="op_earned">"已取得 OP"</string>
+    <string name="op_maximum">"理論 OP"</string>
+    <string name="op_rate">"OP 率"</string>
+    <string name="op_complete">"已達理論值"</string>
+    <string name="op_silver">"銀色"</string>
+    <string name="op_gold">"金色"</string>
+    <string name="op_platinum">"鉑色"</string>
+    <string name="op_rainbow">"虹色"</string>
+    <string name="op_gap">"距 100.00%% 還差 %1$s OP"</string>
+    <string name="op_goal">"距%1$s %2$s 還差 %3$s OP"</string>
+    <string name="op_remaining">"剩餘 OP"</string>
+    <string name="op_difficulty">"難度"</string>
+</resources>

@@ -1,0 +1,30 @@
+<resources>
+    <string name="op_home">"Overall OP rate %1$s"</string>
+    <string name="op_all">"All songs"</string>
+    <string name="op_hot">"HOT · New songs"</string>
+    <string name="op_songs">"Song details"</string>
+    <string name="op_levels">"By chart level"</string>
+    <string name="op_filter">"Score records"</string>
+    <string name="op_yes">"Recorded"</string>
+    <string name="op_no">"Unrecorded"</string>
+    <string name="op_empty_scope">"No eligible songs in this selection"</string>
+    <string name="op_empty_songs">"No matching songs"</string>
+    <string name="op_empty_charts">"No matching charts"</string>
+    <string name="op_download">"Download the catalog from Static data first."</string>
+    <string name="op_song_count">"Songs recorded"</string>
+    <string name="op_chart_count">"Charts recorded"</string>
+    <string name="op_coverage">"Charts recorded: %1$s / %2$s"</string>
+    <string name="op_counts">"Counting %1$s"</string>
+    <string name="op_earned">"Earned OP"</string>
+    <string name="op_maximum">"Maximum OP"</string>
+    <string name="op_rate">"OP rate"</string>
+    <string name="op_complete">"Maximum OP reached"</string>
+    <string name="op_silver">"Silver"</string>
+    <string name="op_gold">"Gold"</string>
+    <string name="op_platinum">"Platinum"</string>
+    <string name="op_rainbow">"Rainbow"</string>
+    <string name="op_gap">"%1$s OP to 100.00%%"</string>
+    <string name="op_goal">"%3$s OP to %1$s (%2$s)"</string>
+    <string name="op_remaining">"Remaining OP"</string>
+    <string name="op_difficulty">"Difficulty"</string>
+</resources>

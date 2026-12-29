@@ -58,7 +58,8 @@ internal fun HomePage(
     saveProfile: suspend (Profile) -> Unit,
     profiles: () -> Unit,
     openBest: () -> Unit, openAliases: () -> Unit, openCollections: () -> Unit, openRandom: () -> Unit, openPlate: () -> Unit, openConstants: () -> Unit,
-    openScores: () -> Unit, openRecommendations: () -> Unit, openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
+    openScores: () -> Unit, openRecommendations: () -> Unit, opReport: OverPowerReport?, openOverPower: () -> Unit,
+    openDan: () -> Unit, openCollectibles: () -> Unit, open: (String) -> Unit,
 ) {
     val game = profile?.game ?: Game.MAIMAI
     val mai = game == Game.MAIMAI
@@ -146,6 +147,7 @@ internal fun HomePage(
                     "random" -> openRandom()
                     "plate" -> openPlate()
                     "constants" -> openConstants()
+                    "overpower" -> openOverPower()
                     "dan" -> openDan()
                     "collectibles" -> openCollectibles()
                     "scores" -> openScores()
@@ -163,6 +165,7 @@ internal fun HomePage(
                         "aliases" -> Modifier.mochiNavSource(Page.ALIASES.name, 24.dp, container)
                         "scores" -> Modifier.mochiNavSource(Page.SCORES.name, 24.dp, container)
                         "recommend" -> Modifier.mochiNavSource(Page.RECOMMEND.name, 24.dp, container)
+                        "overpower" -> Modifier.mochiNavSource(Page.OVERPOWER.name, 24.dp, container)
                         "dan" -> Modifier.mochiNavSource(Page.DAN.name, 24.dp, container)
                         "collectibles" -> Modifier.mochiNavSource(Page.COLLECTIBLES.name, 24.dp, container)
                         "plate" -> Modifier.mochiNavSource(Page.PLATE.name, 24.dp, container)
@@ -186,7 +189,8 @@ internal fun HomePage(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = tool.subtitle,
+                        text = if (tool.id == "overpower" && opReport != null && opReport.all.recordedCount > 0)
+                            appString(R.string.op_home, overPowerPercent(opReport.all.points.percent)) else tool.subtitle,
                         style = type.footnote,
                         color = colors.onSurfaceVariant,
                         maxLines = 2,

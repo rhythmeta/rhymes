@@ -34,6 +34,7 @@ internal fun RootPages(
     openAliases: () -> Unit,
     openCollections: () -> Unit, openRandom: () -> Unit,
     openPlate: () -> Unit, openConstants: () -> Unit,
+    opReport: OverPowerReport?, openOverPower: () -> Unit,
     openDan: () -> Unit, openCollectibles: () -> Unit,
     openScores: () -> Unit,
     openRecommendations: () -> Unit,
@@ -62,7 +63,7 @@ internal fun RootPages(
     ) { index ->
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
-                { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openScores, openRecommendations, openDan, openCollectibles, ::pending)
+                { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openScores, openRecommendations, opReport, openOverPower, openDan, openCollectibles, ::pending)
             1 -> key(profile?.id) {
                 ScannerPage(active && tabs.selectedIndex == 1, profile, history, showSong, sgwcmaid,
                     scanData, staticData, { profiles(null) }, record)
