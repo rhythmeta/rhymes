@@ -40,6 +40,8 @@ struct Home: View {
                                 NavigationLink { DanList(player: player).id(player.id) } label: { feature }
                             case .scores:
                                 NavigationLink { HomeScores(player: player).id(player.id) } label: { feature }
+                            case .community:
+                                NavigationLink { CommunityAliasPage(player: player).id(player.id) } label: { feature }
                             case .collections:
                                 NavigationLink { SongBrowser(player: player, favorites: true).id(player) } label: { feature }
                             default:

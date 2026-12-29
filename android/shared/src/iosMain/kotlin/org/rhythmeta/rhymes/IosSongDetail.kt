@@ -3,9 +3,12 @@ package org.rhythmeta.rhymes
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
+fun CatalogSong.displayTitle(game: Game): String =
+    if (game == Game.CHUNITHM) titleWithWorldsEndMarkers() else title
+
 class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: InstalledCatalog) {
     private val game = profile.game
-    val displayTitle = if (game == Game.CHUNITHM) song.titleWithWorldsEndMarkers() else song.title
+    val displayTitle = song.displayTitle(game)
     val regions = Server.entries.filter { region ->
         catalog.songs[region]?.any { it.id == song.id && it.playable } == true
     }.map { it.name.lowercase() }

@@ -88,7 +88,7 @@ struct SongAliasSection: View {
 
                 Spacer()
 
-                NavigationLink(destination: DetailAliasBoard(song: song)) {
+                NavigationLink(destination: CommunityAliasPage(player: song.context.profile, fromDetail: true)) {
                     Text("community.alias.section.board")
                         .font(.system(size: 12, weight: .semibold))
                 }
