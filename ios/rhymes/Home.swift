@@ -24,12 +24,14 @@ struct Home: View {
                     NavigationLink { BestTableView(player: player).id(player.id) } label: { bestBanner }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
                         ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
-                            let feature = tool.card(mai: mai)
+                            let feature = tool.card
                             switch tool {
                             case .random:
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
                             case .recommendation:
                                 NavigationLink { RecommendationPage(player: player).id(player.id) } label: { feature }
+                            case .dan:
+                                NavigationLink { DanList(player: player).id(player.id) } label: { feature }
                             case .scores:
                                 NavigationLink { HomeScores(player: player).id(player.id) } label: { feature }
                             case .collections:
@@ -75,12 +77,14 @@ enum HomeTool {
     case random, recommendation, scores, constants, overPower, plate, dan, community, collections, collectibles
 
     static func tools(mai: Bool) -> [HomeTool] {
-        let shared: [HomeTool] = [.random, .recommendation, .scores, .constants]
-        return shared + (mai ? [.plate, .dan, .community, .collections, .collectibles]
-                            : [.overPower, .plate, .community, .collections, .dan])
+        var tools: [HomeTool] = [.random, .recommendation, .scores, .constants]
+        if !mai { tools.append(.overPower) }
+        tools += [.plate, .dan, .community, .collections]
+        if mai { tools.append(.collectibles) }
+        return tools
     }
 
-    func card(mai: Bool) -> FeatureCard {
+    var card: FeatureCard {
         switch self {
         case .random: FeatureCard("随机歌曲", "老虎机式随机抽曲", "dice.fill", [.purple, .pink])
         case .recommendation: FeatureCard("吃分推荐", "定数拟合分析", "sparkles", [.orange, .red])
@@ -88,9 +92,7 @@ enum HomeTool {
         case .constants: FeatureCard("定数表", "生成并分享定数表图片", "square.and.arrow.up.on.square.fill", [.pink, .orange])
         case .overPower: FeatureCard("OVER POWER", "查看全曲与新曲进度", "bolt.fill", [.orange, .yellow])
         case .plate: FeatureCard("牌子进度", "查看各版本牌子获取进度", "chart.bar.xaxis", [.green, .blue])
-        case .dan: FeatureCard("段位认定", "查看各版本段位考核曲目",
-                               mai ? "checkmark.seal.fill" : "medal.fill",
-                               mai ? [.red, .orange] : [.indigo, .purple])
+        case .dan: FeatureCard("段位认定", "查看各版本段位考核曲目", "checkmark.seal.fill", [.red, .orange])
         case .community: FeatureCard("社区别名", "浏览公示中的别名并支持/反对", "person.3.sequence.fill", [.teal, .green])
         case .collections: FeatureCard("收藏夹", "按谱面整理自定义收藏", "rectangle.stack.fill", [.orange, .green])
         case .collectibles: FeatureCard("收藏品查询", "按名称或 ID 查找称号、头像、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])

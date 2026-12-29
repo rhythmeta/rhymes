@@ -9,7 +9,7 @@ struct FeatureWall: View {
     @State private var started: Date?
 
     private static let cards = (HomeTool.tools(mai: true).filter { $0 != .random && $0 != .scores } + [.overPower])
-        .map { $0.card(mai: true) }
+        .map(\.card)
 
     private var running: Bool { active && !reduceMotion && scene == .active && !touching }
 
