@@ -105,17 +105,7 @@ private struct RatingPill: View {
     let value: Double
 
     var body: some View {
-        let palette = game == .maimai
-            ? RatingBadgeColors.shared.maimai(rating: Int32(value), dimOnLightSurface: scheme == .light)
-            : RatingBadgeColors.shared.chunithm(rating: value, darkTheme: scheme == .dark)
-        let colors = palette.colors.map { number in
-            let rgb = number.intValue
-            return Color(red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
-        }
-        Text(value, format: .number.grouping(.never).precision(.fractionLength(game == .maimai ? 0 : 2)))
-            .font(.system(size: 11, weight: .black, design: .rounded))
-            .foregroundStyle(LinearGradient(colors: colors, startPoint: palette.vertical ? .top : .topLeading,
-                                             endPoint: palette.vertical ? .bottom : .bottomTrailing))
+        RatingValue(game: game, value: value, size: 11)
             .fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
             .background(scheme == .light ? Color.white : .black, in: .capsule)
             .overlay { Capsule().strokeBorder(.primary.opacity(0.16)) }

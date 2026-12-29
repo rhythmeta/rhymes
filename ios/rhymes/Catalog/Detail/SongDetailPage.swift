@@ -10,10 +10,12 @@ struct SongDetailPage: View {
     @State private var ambient: Color?
     private var game: Game { song.context.profile.game }
 
-    init(song: DetailSong) {
+    init(song: DetailSong, preferredType: String?) {
         self.song = song
         let types = song.sheets.map { $0.type.lowercased() }
-        _selectedType = State(initialValue: types.contains("dx") ? "dx" : types.contains("std") ? "std" : types.first ?? "")
+        let requested = preferredType?.lowercased()
+        let fallback = types.contains("dx") ? "dx" : types.contains("std") ? "std" : types.first ?? ""
+        _selectedType = State(initialValue: types.first { $0 == requested } ?? fallback)
     }
 
     private var filteredSheets: [DetailSheet] {

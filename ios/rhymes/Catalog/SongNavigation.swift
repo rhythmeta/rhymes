@@ -8,6 +8,7 @@ final class SongNavigation {
         let player: Profile
         let song: CatalogSong
         let catalog: InstalledCatalog
+        var preferredType: String? = nil
     }
 
     var selection: Selection?

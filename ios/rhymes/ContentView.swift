@@ -36,7 +36,7 @@ struct ContentView: View {
                 }
                 .fullScreenCover(item: $navigation.selection, onDismiss: navigation.finishDismissal) { item in
                     NavigationStack {
-                        SongDetail(player: item.player, song: item.song, catalog: item.catalog)
+                        SongDetail(player: item.player, song: item.song, catalog: item.catalog, preferredType: item.preferredType)
                             .toolbar {
                                 ToolbarItem(placement: .topBarLeading) {
                                     Button("返回", systemImage: "chevron.left") { navigation.selection = nil }

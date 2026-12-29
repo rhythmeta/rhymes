@@ -119,12 +119,7 @@ struct DetailRecord: Identifiable {
     var rate: Double { (raw.result as? ResultValueMai)?.achievement ?? 0 }
     var score: Int32 { (raw.result as? ResultValueChuni)?.score ?? 0 }
     var numericValue: Double { raw.result is ResultValueMai ? rate : Double(score) }
-    var displayValue: String {
-        if raw.result is ResultValueMai {
-            return rate.formatted(.number.precision(.fractionLength(4))) + "%"
-        }
-        return Int(score).formatted()
-    }
+    var displayValue: String { raw.result.scoreText }
     var dxScore: Int { raw.dxScore?.intValue ?? 0 }
     var fc: String? { raw.combo }
     var fs: String? { raw.sync }
@@ -132,4 +127,14 @@ struct DetailRecord: Identifiable {
     var fullCombo: String? { raw.combo }
     var fullChain: String? { raw.sync }
     var clear: String? { raw.clear }
+}
+
+extension ResultValue {
+    var scoreText: String {
+        if let mai = self as? ResultValueMai {
+            return mai.achievement.formatted(.number.precision(.fractionLength(4))) + "%"
+        }
+        guard let chuni = self as? ResultValueChuni else { return "—" }
+        return Int(chuni.score).formatted()
+    }
 }

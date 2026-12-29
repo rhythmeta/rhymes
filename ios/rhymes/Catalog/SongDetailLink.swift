@@ -8,11 +8,12 @@ struct SongDetailLink<Label: View>: View {
     let player: Profile
     let song: CatalogSong
     let catalog: InstalledCatalog
+    var preferredType: String? = nil
     @ViewBuilder let label: () -> Label
 
     var body: some View {
         let button = Button {
-            navigation.open(.init(id: sourceID, player: player, song: song, catalog: catalog))
+            navigation.open(.init(id: sourceID, player: player, song: song, catalog: catalog, preferredType: preferredType))
         } label: {
             label()
         }

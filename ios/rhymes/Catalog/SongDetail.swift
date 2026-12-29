@@ -40,13 +40,14 @@ struct SongDetail: View {
     let player: Profile
     let song: CatalogSong
     let catalog: InstalledCatalog
+    var preferredType: String? = nil
     @State private var community = SongCommunity()
 
     var body: some View {
         let _ = store.state(player.game).covers?.saved
         let detail = DetailSong(context: IosSongDetail(profile: player, song: song, catalog: catalog),
                                 community: community, aliasesStore: store.cloud.aliases(player.game), bridge: store.bridge)
-        SongDetailPage(song: detail)
+        SongDetailPage(song: detail, preferredType: preferredType)
             .task(id: player.game) { try? await detail.aliasesStore.refresh(store.cloud) }
             .task(id: store.cloud.user?.id) { await community.load(detail, cloud: store.cloud) }
     }
