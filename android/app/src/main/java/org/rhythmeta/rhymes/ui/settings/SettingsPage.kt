@@ -31,16 +31,15 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
     MochiLargeTitleScaffold(appString(R.string.text_settings)) {
         MochiListSection(header = if (mai) appString(R.string.text_user_management) else appString(R.string.text_users)) {
             Setting("users", if (mai) appString(R.string.text_profiles_detail) else appString(R.string.text_user_profiles),
-                if (mai) appString(R.string.text_manage_multiple_user_profiles_for_different_servers) else appString(R.string.text_manage_local_profiles_avatars_and_regions), action = profiles)
+                appString(R.string.text_manage_multiple_user_profiles_for_different_servers), action = profiles)
         }
         MochiListSection(header = appString(R.string.text_data_sync)) {
             Setting("download", appString(R.string.text_game_data), appString(R.string.text_update_songs_covers_and_scan_resources), action = staticData)
             Setting("cloud", appString(R.string.text_cloud_account), appString(R.string.text_sign_in_to_rhythmeta_and_manage_backups), action = account)
         }
         MochiListSection(header = appString(R.string.text_score_sync)) {
-            val summary = if (mai) appString(R.string.text_import_scores_for_any_server_profile) else appString(R.string.text_import_scores)
-            Setting("fish", appString(R.string.text_diving_fish), summary) { importScores(ScoreSource.FISH) }
-            Setting("snowflake", appString(R.string.text_lxns), summary) { importScores(ScoreSource.LXNS) }
+            Setting("fish", appString(R.string.text_import_from_diving_fish)) { importScores(ScoreSource.FISH) }
+            Setting("snowflake", appString(R.string.text_import_from_lxns)) { importScores(ScoreSource.LXNS) }
             if (mai) {
                 when (profile?.server) {
                     Server.CN -> Setting("qr-code", appString(R.string.text_import_through_sgwcmaid), appString(R.string.text_import_scores_into_the_china_server_profile), action = sgwcmaid)

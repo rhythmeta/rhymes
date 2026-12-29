@@ -130,7 +130,6 @@
     <string name="best50_export_old_title">"旧曲"</string>
     <string name="best50_export_new_title">"新曲"</string>
     <string name="text_difficulty">"難易度"</string>
-    <string name="text_select_at_least_one_difficulty">"難易度を 1 つ以上選択してください。その難易度の譜面があり、定数が下の範囲に入る楽曲を表示します。"</string>
     <string name="best50_export_filter_category">"カテゴリ"</string>
     <string name="best50_export_filter_type">"タイプ"</string>
     <string name="best50_export_filter_rank">"ランク"</string>
@@ -160,7 +159,7 @@
     <string name="text_reset_filters">"絞り込みをリセット"</string>
     <string name="text_quick_filters">"クイックフィルター"</string>
     <string name="best50_export_filter_difficulty">"難易度"</string>
-    <string name="text_select_a_difficulty_to_filter_by_its">"難易度を選ぶと、その難易度の譜面定数で絞り込めます。"</string>
+    <string name="text_select_a_difficulty_to_filter_by_its">"難易度を1つ以上選ぶと、譜面定数の範囲で絞り込めます。"</string>
     <string name="text_version">"バージョン"</string>
     <string name="text_chart_type">"譜面タイプ"</string>
     <string name="text_uncategorized">"未分類"</string>
@@ -347,7 +346,7 @@
     <string name="text_sign_in_required">"ログインが必要です"</string>
     <string name="text_sign_in_to_submit_and_vote_on">"ログインすると別名の投稿と投票ができます。"</string>
     <string name="text_sign_in_to_rhythmeta">"Rhythmeta にログイン"</string>
-    <string name="text_no_aliases_are_being_voted_on">"投票中の候補はありません"</string>
+    <string name="text_no_aliases_are_being_voted_on">"現在公示中の別名はありません"</string>
     <string name="text_new_candidates_will_appear_here_during_their">"新しい候補は投票期間中にここへ表示されます。"</string>
     <string name="text_loading">"読み込み中…"</string>
     <string name="text_load_more">"さらに読み込む"</string>
@@ -424,7 +423,7 @@
     <string name="text_international">"海外版"</string>
     <string name="text_china">"中国"</string>
     <string name="text_scores">"スコア検索"</string>
-    <string name="text_browse_scores_and_distributions">"全スコアと分布を表示"</string>
+    <string name="text_browse_all_scores">"全スコアを表示"</string>
     <string name="text_random_song">"ランダムソング"</string>
     <string name="text_pick_a_song_with_a_slot_machine">"スロットでランダム選曲"</string>
     <string name="text_rating_targets">"レーティング候補"</string>
@@ -435,13 +434,10 @@
     <string name="text_track_all_songs_and_new_songs">"全曲と新曲の進捗を確認"</string>
     <string name="text_plate_progress">"プレートの進捗状況"</string>
     <string name="text_version_plate_progress">"バージョンプレートの進捗状況"</string>
-    <string name="text_track_plates_by_version">"バージョン別のプレート達成状況"</string>
     <string name="text_view_dan_exam_songs_for_each_version">"各バージョンの段位課題曲を確認"</string>
     <string name="text_review_public_aliases_and_vote_up_down">"公開中の別名を見て賛成/反対を投票"</string>
     <string name="text_organize_charts_into_custom_collections">"譜面ごとにコレクションを整理"</string>
-    <string name="text_organize_favorite_charts">"お気に入りの譜面を整理"</string>
     <string name="text_find_titles_icons_nameplates_and_more_by">"名前や ID で称号・アイコン・ネームプレートなどを検索"</string>
-    <string name="text_past_courses_and_songs">"歴代のコースと楽曲"</string>
     <string name="text_home">"ホーム"</string>
     <string name="text_arrange_cards">"カードを並べ替え"</string>
     <string name="text_view_best">"ベスト %1$s を表示"</string>
@@ -498,7 +494,7 @@
     <string name="text_check_your_connection_and_game_sign_in">"通信環境と対象ゲームのログイン状態を確認し、再試行してください。"</string>
     <string name="text_sync_failed">"同期に失敗しました"</string>
     <string name="text_cannot_fetch_otogame_play_history_check_your">"Otogame のプレイ履歴を取得できません。通信環境を確認するか再度ログインしてください。"</string>
-    <string name="text_import_from_otogame">"Otogame からインポート"</string>
+    <string name="text_import_from_otogame">"Otogame からスコアをインポート"</string>
     <string name="text_sync_the_last_four_pages_of_japanese">"日本版の直近 4 ページのプレイ履歴を同期します。DX Pass の Rating データがあればベストスコアも更新します。"</string>
     <string name="text_sync_the_last_four_pages_of_japanese_detail">"日本版の直近 4 ページのプレイ履歴を重複を除いて同期します。"</string>
     <string name="text_step_1_sign_in">"手順 1 · ログイン"</string>
@@ -770,12 +766,10 @@
     <string name="text_user_management">"ユーザー管理"</string>
     <string name="text_users">"ユーザー"</string>
     <string name="text_user_profiles">"ユーザープロフィール"</string>
-    <string name="text_manage_multiple_user_profiles_for_different_servers">"異なるサーバーの複数のユーザープロフィールを管理"</string>
-    <string name="text_manage_local_profiles_avatars_and_regions">"端末のプロフィール、アバター、地域を管理"</string>
+    <string name="text_manage_multiple_user_profiles_for_different_servers">"異なるサーバーの複数のユーザープロフィールを管理します。"</string>
     <string name="text_update_songs_covers_and_scan_resources">"楽曲、ジャケット、スキャン用データを管理"</string>
     <string name="text_sign_in_to_rhythmeta_and_manage_backups">"Rhythmeta ログインとバックアップ管理"</string>
     <string name="text_score_sync">"スコアの同期"</string>
-    <string name="text_import_scores_for_any_server_profile">"任意のサーバープロフィールにスコアを取り込む"</string>
     <string name="text_import_through_sgwcmaid">"SGWCMAID からインポート"</string>
     <string name="text_import_scores_into_the_china_server_profile">"中国サーバープロフィールに成績をインポート"</string>
     <string name="text_import_scores_into_the_international_server_profile">"海外サーバーのプロフィールに成績をインポート"</string>
@@ -815,7 +809,6 @@
     <string name="text_nsimilar_aliases">"\n類似の別名："</string>
     <string name="text_submission_failed_try_again_later">"投稿できません。後で再試行してください。"</string>
     <string name="text_approved_aliases">"承認済みの別名 %1$s 件"</string>
-    <string name="text_sign_in_to_submit_and_vote_on_detail">"ログインすると別名の投稿と投票ができます"</string>
     <string name="text_submitted_today">"今日の投稿：%1$s/%2$s"</string>
     <string name="text_enter_a_new_alias">"新しい別名を入力"</string>
     <string name="text_submit_alias">"別名を投稿"</string>
@@ -857,7 +850,7 @@
     <string name="text_no_charts_yet">"まだ譜面がありません"</string>
     <string name="text_expand_a_difficulty_in_song_details_and">"楽曲詳細で難易度を開き「コレクションに追加」をタップしてください。"</string>
     <string name="text_no_songs">"楽曲がありません"</string>
-    <string name="text_download_the_library_in_game_data">"ゲームデータで楽曲データをダウンロードしてください。"</string>
+    <string name="text_download_the_library_in_game_data">"現在のゲームの楽曲データを先にダウンロードしてください。"</string>
     <string name="text_enable_show_unplayable_songs_in_filters">"絞り込みで「プレイできない曲も表示」をオンにできます。"</string>
     <string name="text_try_another_title_or_filter">"別の曲名や条件でお試しください。"</string>
     <string name="text_remove_from_collection">"コレクションから外す"</string>
@@ -1090,4 +1083,8 @@
     <string name="update_unsupported_abi">このビルドには、お使いの端末のアーキテクチャに対応する APK がありません。</string>
     <string name="update_incompatible">現在のアプリと署名が異なるため上書きできません。現在のバージョンと同じ配布元から更新してください。</string>
     <string name="update_install">更新をインストール</string>
+    <string name="text_library_not_downloaded">"楽曲データ未ダウンロード"</string>
+    <string name="text_difficulty_and_constant">"難易度と譜面定数"</string>
+    <string name="text_import_from_diving_fish">"Diving Fish からスコアをインポート"</string>
+    <string name="text_import_from_lxns">"LXNS からスコアをインポート"</string>
 </resources>

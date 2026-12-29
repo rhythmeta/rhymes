@@ -121,7 +121,7 @@ internal fun SongAliasSection(
         MochiListRow(appString(R.string.text_community_aliases), subtitle = if (approved == 0) appString(R.string.text_no_approved_aliases_yet) else appString(R.string.text_approved_aliases, approved),
             chevron = true, onClick = openAliases)
         if (state.owner == null) {
-            MochiListRow(appString(R.string.text_sign_in_to_submit_and_vote_on_detail), onClick = login, chevron = true,
+            MochiListRow(appString(R.string.text_sign_in_to_submit_and_vote_on), onClick = login, chevron = true,
                 leading = { Symbol("user-round") })
         } else {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

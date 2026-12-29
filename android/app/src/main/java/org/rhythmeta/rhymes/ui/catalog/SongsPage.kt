@@ -222,7 +222,11 @@ internal fun SongBrowser(
             MochiEmptyState(appString(R.string.text_no_charts_yet), Modifier.fillMaxWidth().padding(top = 52.dp),
                 message = appString(R.string.text_expand_a_difficulty_in_song_details_and), icon = { Symbol("folder-heart", size = 38) })
         } else if (entries.isEmpty()) item {
-            MochiEmptyState(if (songs.isEmpty()) appString(R.string.text_no_songs) else appString(R.string.text_no_matching_songs),
+            MochiEmptyState(when {
+                catalog == null -> appString(R.string.text_library_not_downloaded)
+                songs.isEmpty() -> appString(R.string.text_no_songs)
+                else -> appString(R.string.text_no_matching_songs)
+            },
                 Modifier.fillMaxWidth().padding(top = 52.dp),
                 message = if (songs.isEmpty()) appString(R.string.text_download_the_library_in_game_data) else if (inFolder && query.isBlank() && filter?.playableOnly == true)
                     appString(R.string.text_enable_show_unplayable_songs_in_filters) else appString(R.string.text_try_another_title_or_filter),

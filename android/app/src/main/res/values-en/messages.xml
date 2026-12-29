@@ -130,7 +130,6 @@
     <string name="best50_export_old_title">"Old songs"</string>
     <string name="best50_export_new_title">"New"</string>
     <string name="text_difficulty">"Difficulty"</string>
-    <string name="text_select_at_least_one_difficulty">"Select at least one difficulty. Songs must have a chart at the selected difficulty with a constant in the range below."</string>
     <string name="best50_export_filter_category">"Category"</string>
     <string name="best50_export_filter_type">"Type"</string>
     <string name="best50_export_filter_rank">"Rank"</string>
@@ -160,7 +159,7 @@
     <string name="text_reset_filters">"Reset filters"</string>
     <string name="text_quick_filters">"Quick Filters"</string>
     <string name="best50_export_filter_difficulty">"Difficulty"</string>
-    <string name="text_select_a_difficulty_to_filter_by_its">"Select a difficulty to filter by its chart constant range."</string>
+    <string name="text_select_a_difficulty_to_filter_by_its">"Select at least one difficulty to filter by chart constant range."</string>
     <string name="text_version">"Version"</string>
     <string name="text_chart_type">"Chart type"</string>
     <string name="text_uncategorized">"Uncategorized"</string>
@@ -347,7 +346,7 @@
     <string name="text_sign_in_required">"Sign in required"</string>
     <string name="text_sign_in_to_submit_and_vote_on">"Sign in to submit and vote on community aliases."</string>
     <string name="text_sign_in_to_rhythmeta">"Sign in to Rhythmeta"</string>
-    <string name="text_no_aliases_are_being_voted_on">"No aliases are being voted on"</string>
+    <string name="text_no_aliases_are_being_voted_on">"No aliases currently open for voting"</string>
     <string name="text_new_candidates_will_appear_here_during_their">"New candidates will appear here during their voting period."</string>
     <string name="text_loading">"Loading…"</string>
     <string name="text_load_more">"Load more"</string>
@@ -424,7 +423,7 @@
     <string name="text_international">"International"</string>
     <string name="text_china">"China"</string>
     <string name="text_scores">"Scores"</string>
-    <string name="text_browse_scores_and_distributions">"Browse scores and distributions"</string>
+    <string name="text_browse_all_scores">"Browse all scores"</string>
     <string name="text_random_song">"Random Song"</string>
     <string name="text_pick_a_song_with_a_slot_machine">"Pick a song with a slot machine"</string>
     <string name="text_rating_targets">"Rating targets"</string>
@@ -435,13 +434,10 @@
     <string name="text_track_all_songs_and_new_songs">"Track all songs and new songs"</string>
     <string name="text_plate_progress">"Plate Progress"</string>
     <string name="text_version_plate_progress">"Version plate progress"</string>
-    <string name="text_track_plates_by_version">"Track plates by version"</string>
     <string name="text_view_dan_exam_songs_for_each_version">"View Dan exam songs for each version"</string>
     <string name="text_review_public_aliases_and_vote_up_down">"Review public aliases and vote up/down"</string>
     <string name="text_organize_charts_into_custom_collections">"Organize charts into custom collections"</string>
-    <string name="text_organize_favorite_charts">"Organize favorite charts"</string>
     <string name="text_find_titles_icons_nameplates_and_more_by">"Find titles, icons, nameplates and more by name or ID"</string>
-    <string name="text_past_courses_and_songs">"Past courses and songs"</string>
     <string name="text_home">"Home"</string>
     <string name="text_arrange_cards">"Arrange cards"</string>
     <string name="text_view_best">"View Best %1$s"</string>
@@ -498,7 +494,7 @@
     <string name="text_check_your_connection_and_game_sign_in">"Check your connection and game sign-in, then retry."</string>
     <string name="text_sync_failed">"Sync failed"</string>
     <string name="text_cannot_fetch_otogame_play_history_check_your">"Cannot fetch Otogame play history. Check your connection or sign in again."</string>
-    <string name="text_import_from_otogame">"Import from Otogame"</string>
+    <string name="text_import_from_otogame">"Import scores from Otogame"</string>
     <string name="text_sync_the_last_four_pages_of_japanese">"Sync the last four pages of Japanese play history. DX Pass Rating data also updates best scores when available."</string>
     <string name="text_sync_the_last_four_pages_of_japanese_detail">"Sync the last four pages of Japanese play history and skip duplicates."</string>
     <string name="text_step_1_sign_in">"Step 1 · Sign in"</string>
@@ -770,12 +766,10 @@
     <string name="text_user_management">"User Management"</string>
     <string name="text_users">"Users"</string>
     <string name="text_user_profiles">"User Profiles"</string>
-    <string name="text_manage_multiple_user_profiles_for_different_servers">"Manage multiple user profiles for different servers"</string>
-    <string name="text_manage_local_profiles_avatars_and_regions">"Manage local profiles, avatars and regions"</string>
+    <string name="text_manage_multiple_user_profiles_for_different_servers">"Manage multiple user profiles across servers."</string>
     <string name="text_update_songs_covers_and_scan_resources">"Update songs, covers and scan resources"</string>
     <string name="text_sign_in_to_rhythmeta_and_manage_backups">"Sign in to Rhythmeta and manage backups"</string>
     <string name="text_score_sync">"Score Sync"</string>
-    <string name="text_import_scores_for_any_server_profile">"Import scores for any server profile"</string>
     <string name="text_import_through_sgwcmaid">"Import through SGWCMAID"</string>
     <string name="text_import_scores_into_the_china_server_profile">"Import scores into the China server profile"</string>
     <string name="text_import_scores_into_the_international_server_profile">"Import scores into the international-server profile"</string>
@@ -815,7 +809,6 @@
     <string name="text_nsimilar_aliases">"\nSimilar aliases: "</string>
     <string name="text_submission_failed_try_again_later">"Submission failed. Try again later."</string>
     <string name="text_approved_aliases">"Approved aliases: %1$s"</string>
-    <string name="text_sign_in_to_submit_and_vote_on_detail">"Sign in to submit and vote on community aliases"</string>
     <string name="text_submitted_today">"Submitted today: %1$s/%2$s"</string>
     <string name="text_enter_a_new_alias">"Enter a new alias"</string>
     <string name="text_submit_alias">"Submit alias"</string>
@@ -857,7 +850,7 @@
     <string name="text_no_charts_yet">"No charts yet"</string>
     <string name="text_expand_a_difficulty_in_song_details_and">"Expand a difficulty in song details and tap “Add to collection”."</string>
     <string name="text_no_songs">"No songs"</string>
-    <string name="text_download_the_library_in_game_data">"Download the library in Game data."</string>
+    <string name="text_download_the_library_in_game_data">"Download the song library for the current game first."</string>
     <string name="text_enable_show_unplayable_songs_in_filters">"Enable “Show unplayable songs” in filters."</string>
     <string name="text_try_another_title_or_filter">"Try another title or filter."</string>
     <string name="text_remove_from_collection">"Remove from collection"</string>
@@ -1090,4 +1083,8 @@
     <string name="update_unsupported_abi">This build has no APK compatible with your device architecture.</string>
     <string name="update_incompatible">The APK signature differs from the installed app. Get the update from the same source as your current version.</string>
     <string name="update_install">Install update</string>
+    <string name="text_library_not_downloaded">"Song library not downloaded"</string>
+    <string name="text_difficulty_and_constant">"Difficulty and chart constant"</string>
+    <string name="text_import_from_diving_fish">"Import scores from Diving Fish"</string>
+    <string name="text_import_from_lxns">"Import scores from LXNS"</string>
 </resources>
