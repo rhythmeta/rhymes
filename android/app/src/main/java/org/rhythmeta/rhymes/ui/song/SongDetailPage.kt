@@ -311,6 +311,7 @@ private fun SongDetailContent(
             RecordScoreSheet(
                 profile = profile,
                 target = target,
+                clearTint = detail.accent,
                 close = { sheet.hide() },
                 record = { play -> save { it.record(play) } },
             )
@@ -408,7 +409,7 @@ private fun ChartDetails(
             if (!expanded && best != null) {
                 Column(Modifier.widthIn(max = 120.dp), horizontalAlignment = Alignment.End) {
                     Text(best.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                    StatusBadges(best, maxDx, colors)
+                    StatusBadges(best, maxDx, colors.accent)
                 }
                 Spacer(Modifier.width(8.dp))
             }

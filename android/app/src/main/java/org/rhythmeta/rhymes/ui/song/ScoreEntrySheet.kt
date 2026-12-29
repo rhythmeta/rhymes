@@ -53,7 +53,6 @@ import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDropdown
 import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.basic.MochiLoadingButton
 import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetScaffold
 import ui.feice.mochi.basic.MochiSurface
@@ -136,6 +135,7 @@ internal fun RecordScoreSheet(
     profile: Profile,
     target: ScoreEntryTarget,
     close: () -> Unit,
+    clearTint: Color = MochiTheme.colorScheme.primary,
     record: suspend (Play) -> Unit,
 ) {
     val mai = profile.game == Game.MAIMAI
@@ -390,16 +390,7 @@ internal fun RecordScoreSheet(
             )
         }
 
-        if (best != null) ScoreEntryBestCard(profile.game, best)
-
-        MochiLoadingButton(
-            onClick = submit,
-            text = appString(R.string.text_save_score),
-            loading = busy,
-            loadingText = appString(R.string.text_saving),
-            enabled = valid,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (best != null) ScoreEntryBestCard(best, target.maxDx, clearTint)
     }
 }
 
@@ -520,44 +511,17 @@ private fun ScoreOptionRow(
 }
 
 @Composable
-private fun ScoreEntryBestCard(game: Game, best: Play) {
+private fun ScoreEntryBestCard(best: Play, maxDx: Int, clearTint: Color) {
     MochiListSection(header = appString(R.string.text_current_best)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = best.result.display(),
-                    style = MochiTheme.textStyles.navTitle.copy(fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    text = best.result.rank.name,
-                    style = MochiTheme.textStyles.navTitle.copy(fontWeight = FontWeight.Bold),
-                    color = rankTint(best.result.rank.name),
-                )
-            }
-            if (game == Game.CHUNITHM) {
-                val clear = normalizeClear(best.clear)
-                val combo = normalizeChuniCombo(best.combo)
-                val chain = normalizeChuniChain(best.sync)
-                if (clear != null || combo != null || chain != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        clear?.let {
-                            ScoreBadge(it, statusTint(StatusKind.ChuniClear, it) ?: MochiTheme.colorScheme.primary)
-                        }
-                        combo?.let {
-                            ScoreBadge(it, statusTint(StatusKind.ChuniCombo, it) ?: MochiTheme.colorScheme.primary)
-                        }
-                        chain?.let {
-                            ScoreBadge(it, statusTint(StatusKind.ChuniChain, it) ?: MochiTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
+            Text(
+                text = best.result.display(),
+                style = MochiTheme.textStyles.navTitle.copy(fontWeight = FontWeight.Bold),
+            )
+            StatusBadges(best, maxDx, clearTint, rank = true, alwaysShowClear = true)
         }
     }
 }

@@ -50,13 +50,15 @@ internal fun ScoreBadge(text: String, tint: Color) {
 }
 
 @Composable
-internal fun StatusBadges(play: Play, maxDx: Int, colors: DetailColors, rank: Boolean = false) {
+internal fun StatusBadges(
+    play: Play, maxDx: Int, clearTint: Color, rank: Boolean = false, alwaysShowClear: Boolean = false,
+) {
     val stars = dxStars(play.dxScore ?: 0, maxDx)
     val combo = play.combo ?: if ((play.result as? ResultValue.Mai)?.circleAp == true) "AP" else null
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (rank) ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
         if (stars > 0) ScoreBadge("$stars★", dxStarTint(stars))
-        if (rank || combo == null && play.sync == null) play.clear?.let { ScoreBadge(it, colors.accent) }
+        if (alwaysShowClear || combo == null && play.sync == null) play.clear?.let { ScoreBadge(it, clearTint) }
         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
         play.sync?.let { ScoreBadge(it, rankTint("AA")) }
         play.playCount?.let { ScoreBadge(appString(R.string.text_play_count, it), Color(0xFF168998)) }
@@ -76,7 +78,7 @@ internal fun BestChartScore(
             if (best == null) Text(appString(R.string.best50_export_no_scores), style = styles.subhead, color = muted)
             else {
                 Text(best.result.display(), style = styles.navTitle.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp))
-                StatusBadges(best, maxDx, colors, rank = true)
+                StatusBadges(best, maxDx, colors.accent, rank = true, alwaysShowClear = true)
             }
         }
         if (game == Game.CHUNITHM && constant != null && chart.playable) {
@@ -101,7 +103,9 @@ private val date = DateTimeFormatter.ofPattern("yy/MM/dd")
 private val time = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, maxDx: Int, delete: (Play) -> Unit) {
+internal fun ScoreHistory(
+    scores: List<Play>, game: Game, colors: DetailColors, maxDx: Int, delete: (Play) -> Unit,
+) {
     val records = remember(scores) { scores.filterNot { it.bestOnly } }
     if (records.isEmpty()) return
     val mai = game == Game.MAIMAI
@@ -123,9 +127,8 @@ internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, 
     }) {
         display.drop(current * size).take(size).forEachIndexed { index, play ->
             val whenPlayed = Instant.ofEpochMilli(play.playedAt).atZone(ZoneId.systemDefault())
-            val shape = MochiRoundedRectangle(8.dp)
             val highlight = when {
-                sorted.first() == play -> Modifier.background(colors.accent.copy(alpha = 0.1f), shape)
+                sorted.first() == play -> Modifier.background(colors.accent.copy(alpha = 0.16f))
                 index % 2 == 1 -> Modifier.background(theme.onSurface.copy(alpha = 0.03f))
                 else -> Modifier
             }
@@ -136,12 +139,8 @@ internal fun ScoreHistory(scores: List<Play>, game: Game, colors: DetailColors, 
                     Text(time.format(whenPlayed), style = styles.footnote, color = theme.onSurfaceVariant)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(play.result.rank.name, style = styles.footnote.copy(fontWeight = FontWeight.Bold),
-                            color = rankTint(play.result.rank.name))
-                        Text(play.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold))
-                    }
-                    StatusBadges(play, maxDx, colors)
+                    Text(play.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold))
+                    StatusBadges(play, maxDx, colors.accent, rank = true)
                 }
                 Box(Modifier.size(32.dp).clickable { delete(play) }, contentAlignment = Alignment.Center) {
                     Symbol("trash-2", theme.error, 16, appString(R.string.text_delete_score))
