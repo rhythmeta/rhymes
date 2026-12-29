@@ -8,6 +8,9 @@
     "development": "zh-Hans",
     "supported": [
       "Base",
+      "en",
+      "ja",
+      "zh-Hant",
     ],
   },
   "packages": [
@@ -39,7 +42,6 @@
         {
           "kind": "script",
           "name": "Build Shared",
-          "log-environment-variables": true,
           "shell": "/bin/sh",
           "script": [
             "set -eu",
@@ -49,12 +51,27 @@
             "  iphoneos) target=IosArm64 ;;",
             "  *) exit 1 ;;",
             "esac",
-            "./gradlew \":shared:link${CONFIGURATION}Framework${target}\"",
+            "set -- \":shared:link${CONFIGURATION}Framework${target}\"",
+            "if [ \"$CONFIGURATION\" = Release ]; then",
+            "  set -- --no-daemon \"$@\"",
+            "fi",
+            "./gradlew \"$@\"",
           ],
         },
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "script",
+          "name": "Bundle chart preview assets",
+          "shell": "/bin/sh",
+          "script": "sh \"$SRCROOT/BundlePreview.sh\"",
+        }, {
+          "kind": "script",
+          "name": "Bundle SGWCMAID configuration",
+          "shell": "/bin/sh",
+          "script": "sh \"$SRCROOT/BundleSGWCMAID.sh\"",
+        },
       ],
       "package-product-members": [
         {
@@ -81,6 +98,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "rhymes",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "扫描机台二维码以导入 maimai 国服成绩。",
         "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "保存歌曲封面和成绩图片到相册。",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
@@ -115,6 +133,7 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_OBJC_BRIDGING_HEADER": "rhymes/Preview/Chuni/ChartBridging.h",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
