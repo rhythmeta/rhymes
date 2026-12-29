@@ -6,40 +6,40 @@ struct DetailFolderPicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppStore.self) private var store
     private var mai: Bool { sheet.context.profile.game == .maimai }
-    private var folders: [BackupCollection] { store.library.map { sheet.context.folders(data: $0) } ?? [] }
-    private var initial: Set<String> { store.library.map { sheet.context.memberships(data: $0, chart: sheet.chart) } ?? [] }
-    @State private var selected = Set<String>()
+    @State private var summaries: [IosFolderSummary]?
+    @State private var changes = Set<String>()
+    @State private var actions = FolderActions()
 
     var body: some View {
+        let profile = sheet.context.profile
+        let initial = store.library.map { sheet.context.memberships(data: $0, chart: sheet.chart) } ?? []
         NavigationStack {
             List {
-                if folders.isEmpty {
-                    ContentUnavailableView("collections_picker_empty", systemImage: "rectangle.stack",
-                                           description: mai ? nil : Text("前往主页的「收藏夹」新建一个，再回来收下这张谱面。"))
-                        .listRowBackground(Color.clear)
+                Section {
+                    Button("新建收藏夹", systemImage: "folder.badge.plus") { actions.edit() }
                 }
-                ForEach(folders, id: \.id) { collection in
-                    let isSelected = selected.contains(collection.id)
-                    let items = (store.library?.collectionItems[sheet.context.profile.game] ?? []).filter { $0.collectionId == collection.id }
-                    let containsChart = initial.contains(collection.id)
-                    Button {
-                        if isSelected { selected.remove(collection.id) } else { selected.insert(collection.id) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: isSelected ? "checkmark.square.fill" : "square")
-                                .font(.title3).foregroundStyle(isSelected ? Color.accentColor : .secondary).frame(width: 24)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(collection.name).foregroundStyle(.primary)
-                                Text("\(items.count + (isSelected ? 1 : 0) - (containsChart ? 1 : 0)) 张谱面")
-                                    .font(.caption).foregroundStyle(.secondary)
+                if let summaries {
+                    if summaries.isEmpty {
+                        ContentUnavailableView("collections_picker_empty", systemImage: "rectangle.stack",
+                                               description: Text("新建收藏夹即可加入当前谱面。"))
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section {
+                            ForEach(summaries, id: \.folder.id) { summary in
+                                row(summary, containsChart: initial.contains(summary.folder.id))
                             }
-                            Spacer(minLength: 0)
-                        }.contentShape(.rect)
+                        }
                     }
-                    .buttonStyle(.plain).accessibilityIdentifier("collection-picker-" + collection.id)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
+            .overlay { if summaries == nil { ProgressView() } }
+            .task(id: store.library) {
+                guard let data = store.library else { return }
+                let rows = try? await IosCollections.shared.summaries(data: data, profile: profile, catalog: sheet.context.catalog)
+                if !Task.isCancelled { summaries = rows ?? [] }
+            }
+            .modifier(FolderDialogs(actions: actions, game: profile.game,
+                initialChart: SharedChart(songId: sheet.context.song.id, chartType: sheet.chart.type, difficulty: sheet.chart.difficulty)))
             .navigationTitle("collections_picker_title")
             .navigationBarTitleDisplayMode(mai ? .automatic : .inline)
             .toolbar {
@@ -53,12 +53,35 @@ struct DetailFolderPicker: View {
             }
         }
         .presentationDetents(mai ? [.large] : [.medium, .large])
-        .onAppear { selected = initial }
+    }
+
+    private func row(_ summary: IosFolderSummary, containsChart: Bool) -> some View {
+        let folder = summary.folder
+        let selected = containsChart != changes.contains(folder.id)
+        let count = Int(summary.count) + (selected ? 1 : 0) - (containsChart ? 1 : 0)
+        return Button {
+            changes.formSymmetricDifference([folder.id])
+        } label: {
+            HStack(spacing: 12) {
+                FolderPreview(rows: summary.previews, catalog: sheet.context.catalog, game: sheet.context.profile.game)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(folder.name).foregroundStyle(.primary)
+                    Text("\(count) 张谱面").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                    .font(.title3).foregroundStyle(selected ? Color.accentColor : .secondary).frame(width: 24)
+            }.contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("collection-picker-" + folder.id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func save() {
-        guard let data = store.library,
-              let updated = try? sheet.context.updateFolders(data: data, chart: sheet.chart, selected: selected),
+        if changes.isEmpty { dismiss(); return }
+        guard let data = store.library else { return }
+        let selected = sheet.context.memberships(data: data, chart: sheet.chart).symmetricDifference(changes)
+        guard let updated = try? sheet.context.updateFolders(data: data, chart: sheet.chart, selected: selected),
               store.save(updated) else { return }
         dismiss()
     }

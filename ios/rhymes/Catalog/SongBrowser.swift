@@ -10,6 +10,7 @@ private struct Search: Equatable {
     let favorites: Set<String>
     let sort: String
     let ascending: Bool
+    let folderData: Shared.Library?
 }
 
 struct PreparedSongs {
@@ -43,7 +44,13 @@ struct SongBrowser: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let player: Profile
-    let collection: Bool
+    let folderID: String?
+    @State private var actions = FolderActions()
+    @State private var folderRows: [IosFolderRow]?
+    private var folder: BackupCollection? {
+        guard let folderID else { return nil }
+        return store.library?.collections[player.game]?.first { $0.id == folderID }
+    }
     let prepared: PreparedSongs?
     @AppStorage("catalog.gridColumns") private var columns = 5
     @AppStorage("catalog.grid") private var grid = false
@@ -56,14 +63,14 @@ struct SongBrowser: View {
     @State private var plays: [String: [Play]] = [:]
     @Environment(SongNavigation.self) private var navigation
 
-    init(player: Profile, favorites: Bool = false, prepared: PreparedSongs? = nil) {
+    init(player: Profile, folderID: String? = nil, prepared: PreparedSongs? = nil) {
         self.prepared = prepared
         self.player = player
-        collection = favorites
-        _filters = State(initialValue: SongFilters(game: player.game, favorites: favorites))
-        let prefix = favorites ? "collections.\(player.game.name)." : "catalog.\(player.game.name)."
-        _sort = AppStorage(wrappedValue: favorites ? "default" : "versionDate", prefix + "sort")
-        _ascending = AppStorage(wrappedValue: favorites, prefix + "ascending")
+        self.folderID = folderID
+        _filters = State(initialValue: SongFilters(game: player.game))
+        let prefix = folderID != nil ? "collections.\(player.game.name)." : "catalog.\(player.game.name)."
+        _sort = AppStorage(wrappedValue: folderID != nil ? "default" : "versionDate", prefix + "sort")
+        _ascending = AppStorage(wrappedValue: folderID != nil, prefix + "ascending")
     }
 
     private var mai: Bool { player.game == .maimai }
@@ -71,24 +78,42 @@ struct SongBrowser: View {
     var body: some View {
         let search = Search(catalog: store.state(player.game).catalog, profile: player, text: text,
                             community: text.isEmpty ? nil : store.cloud.aliases(player.game).index,
-                            filters: filters, favorites: store.favorites(player.game), sort: sort, ascending: ascending)
+                            filters: filters, favorites: store.favorites(player.game), sort: sort, ascending: ascending,
+                            folderData: folderID == nil ? nil : store.library)
         let initial = prepared?.matching(search)
         Group {
             if let catalog = search.catalog {
-                content(catalog, rows: results ?? initial)
-                    .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
-                                prompt: "搜索歌曲、艺术家、别名…")
-                    .scrollDismissesKeyboard(.interactively)
-                    .toolbar { controls }
-                    .sheet(isPresented: $filtering) {
-                        CatalogFilterSheet(filters: $filters, catalog: catalog, game: player.game)
+                Group {
+                    if let folder {
+                        FolderContents(player: player, folder: folder, catalog: catalog, rows: folderRows,
+                            plays: plays, actions: actions, grid: grid, columns: $columns) {
+                                filters = SongFilters(game: player.game)
+                                text = ""
+                            }
+                    } else if folderID == nil {
+                        content(catalog, rows: results ?? initial)
                     }
+                }
+                .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "搜索歌曲、艺术家、别名…")
+                .scrollDismissesKeyboard(.interactively)
+                .sheet(isPresented: $filtering) {
+                    CatalogFilterSheet(filters: $filters, catalog: catalog, game: player.game)
+                }
             } else {
                 MissingCatalog(game: player.game)
             }
         }
+        .toolbar {
+            if search.catalog != nil {
+                controls
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { folderMenu }
+            }
+        }
         .background(.background)
-        .navigationTitle(collection && filters.favorites ? "收藏歌曲" : "歌曲")
+        .navigationTitle(folder?.name ?? "歌曲")
+        .modifier(FolderDialogs(actions: actions, game: player.game, inFolder: true))
         .navigationBarTitleDisplayMode(.large)
         .task { store.cloud.syncAliases() }
         .task(id: store.cloud.user?.id) {
@@ -104,6 +129,13 @@ struct SongBrowser: View {
             }
             if !search.text.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled else { return }
+            if let folderID, let data = search.folderData {
+                let rows = try? await IosCollections.shared.browse(data: data, profile: player, folderId: folderID,
+                    catalog: catalog, text: search.text, filters: search.filters.shared, sort: search.sort,
+                    ascending: search.ascending, community: search.community)
+                if !Task.isCancelled { folderRows = rows ?? [] }
+                return
+            }
             let rows = try? await store.bridge.browse(catalog: catalog, profile: search.profile,
                 text: search.text, filters: search.filters.shared, favorites: search.favorites,
                 sort: search.sort, ascending: search.ascending, community: search.community)
@@ -165,7 +197,7 @@ struct SongBrowser: View {
                     Text("默认顺序").tag("default")
                     Text("时间").tag("versionDate")
                     Text("曲名").tag("title")
-                    Text("最高定数").tag("difficulty")
+                    Text(folderID == nil ? "最高定数" : "定数").tag("difficulty")
                 }
                 Divider()
                 Button { ascending.toggle() } label: {
@@ -174,6 +206,23 @@ struct SongBrowser: View {
             }.tint(.primary)
             Button("筛选", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
                 .tint(filters == SongFilters(game: player.game) ? Color.primary : .blue)
+            folderMenu
+        }
+    }
+
+    @ViewBuilder private var folderMenu: some View {
+        if let folder {
+            Menu("管理收藏夹", systemImage: "ellipsis") {
+                Button("分享链接", systemImage: "square.and.arrow.up") {
+                    actions.export(folder, store: store, game: player.game, copy: false)
+                }
+                Button("复制分享码", systemImage: "doc.on.doc") {
+                    actions.export(folder, store: store, game: player.game, copy: true)
+                }
+                Button("重命名", systemImage: "pencil") { actions.edit(folder) }
+                Divider()
+                Button("删除收藏夹", systemImage: "trash") { actions.delete(folder) }
+            }.tint(.primary).disabled(actions.busy)
         }
     }
 }

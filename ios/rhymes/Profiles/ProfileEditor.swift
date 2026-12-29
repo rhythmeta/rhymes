@@ -15,11 +15,19 @@ struct ProfileEditor: View {
     @State private var loading = false
     @State private var failure: String?
 
-    init(_ original: Profile? = nil) {
+    private let importGame: Game?
+    private let prepare: (Shared.Library) -> Shared.Library
+    private let saved: () -> Void
+
+    init(_ original: Profile? = nil, importGame: Game? = nil,
+         prepare: @escaping (Shared.Library) -> Shared.Library = { $0 }, saved: @escaping () -> Void = {}) {
+        self.importGame = importGame
+        self.prepare = prepare
+        self.saved = saved
         self.original = original
         _name = State(initialValue: original?.name ?? "")
         _title = State(initialValue: original?.title ?? "")
-        _game = State(initialValue: original?.game ?? .maimai)
+        _game = State(initialValue: original?.game ?? importGame ?? .maimai)
         _server = State(initialValue: original?.server ?? .cn)
         _version = State(initialValue: original?.gameVersion)
         _avatar = State(initialValue: original?.avatarFile)
@@ -38,7 +46,7 @@ struct ProfileEditor: View {
                     TextField("称号", text: $title)
                 }
                 Section("游戏、服务器与版本") {
-                    if original == nil {
+                    if original == nil && importGame == nil {
                         Picker("游戏", selection: $game) {
                             ForEach(Game.entries, id: \.self) { Text($0.label).tag($0) }
                         }.onChange(of: game) { version = nil }
@@ -87,7 +95,8 @@ struct ProfileEditor: View {
                               avatarFile: bytes == nil ? avatar : UUID().uuidString, sourceId: original?.sourceId,
                               createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000))
         do {
-            try store.commit(profile, original: original, image: bytes)
+            try store.commit(profile, original: original, image: bytes, prepare: prepare)
+            saved()
             dismiss()
         } catch { failure = "请检查可用存储空间后重试。" }
     }

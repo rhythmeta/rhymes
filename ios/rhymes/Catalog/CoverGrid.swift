@@ -4,7 +4,7 @@ import Shared
 struct CoverGrid<Item, Header: View, Tile: View>: View {
     let items: [Item]
     let key: KeyPath<Item, String>
-    let cover: KeyPath<Item, CatalogSong>
+    let cover: (Item) -> CatalogSong?
     let catalog: InstalledCatalog
     let game: Game
     @ViewBuilder let header: () -> Header
@@ -96,9 +96,13 @@ struct CoverGrid<Item, Header: View, Tile: View>: View {
         let start = row * 3
         let index = leading ? start - 1 : start + 3
         let fallback = leading ? min(start + 2, items.count - 1) : start
-        let song = items[items.indices.contains(index) ? index : fallback][keyPath: cover]
-        return Jacket(song: song, catalog: catalog, game: game, size: layout.baseSize, radius: 0)
-            .id(song.id)
+        let item = items[items.indices.contains(index) ? index : fallback]
+        return Group {
+            if let song = cover(item) {
+                Jacket(song: song, catalog: catalog, game: game, size: layout.baseSize, radius: 0)
+            } else { Color.clear }
+        }
+            .id(item[keyPath: key])
             .coverSlot(layout, row: row, slot: leading ? 0 : 4)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

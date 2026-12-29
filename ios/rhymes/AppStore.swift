@@ -128,7 +128,8 @@ extension VersionIndex {
         try? FileManager.default.removeItem(at: Self.directory.appending(path: name))
     }
 
-    func commit(_ profile: Profile, original: Profile?, image: Data?) throws {
+    func commit(_ profile: Profile, original: Profile?, image: Data?,
+                prepare: (Shared.Library) -> Shared.Library = { $0 }) throws {
         guard let library, original.map({ library.profiles.contains($0) }) ?? true else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -136,7 +137,7 @@ extension VersionIndex {
             try image.write(to: Self.directory.appending(path: name), options: .atomic)
         }
         let next = original == nil ? library.add(profile: profile) : library.edit(profile: profile)
-        do { try persist(next) } catch {
+        do { try persist(prepare(next)) } catch {
             if image != nil { removeAvatar(profile.avatarFile) }
             throw error
         }

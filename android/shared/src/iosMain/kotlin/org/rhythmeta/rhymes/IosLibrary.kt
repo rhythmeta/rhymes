@@ -77,26 +77,30 @@ class IosLibrary {
             filters.matches(it, favorites) &&
                 (query.normalized.isEmpty() || CatalogSearch.matches(it, aliases(catalog, it) + community?.aliases(catalog, it).orEmpty(), query))
         }
-        when (sort) {
-            "versionDate" -> {
-                val (known, unknown) = rows.partition { it.versionOrder != null }
-                val byDate = compareBy<CatalogSong>({ it.versionOrder }, { it.releaseDate.orEmpty() })
-                val chuni = profile.game == Game.CHUNITHM
-                val order = if (chuni) byDate.thenBy { it.title } else byDate
-                val sorted = known.sortedWith(if (ascending) order else order.reversed())
-                if (chuni && ascending) unknown + sorted else sorted + unknown
-            }
-            "title" -> if (ascending) rows.sortedBy { it.title.lowercase() }
-                       else rows.sortedByDescending { it.title.lowercase() }
-            "difficulty" -> {
-                val ranked = rows.map { song -> song to song.charts.mapNotNull { it.constant }.maxOrNull() }
-                val sorted = if (ascending) ranked.sortedBy { it.second ?: Double.POSITIVE_INFINITY }
-                             else ranked.sortedByDescending { it.second }
-                sorted.map { it.first }
-            }
-            else -> if (ascending) rows else rows.asReversed()
-        }
+        rows.catalogOrder(profile.game, sort, ascending, { it }, { it.title },
+            { song -> song.charts.mapNotNull { it.constant }.maxOrNull() })
     }
+}
+
+internal fun <T> List<T>.catalogOrder(
+    game: Game, sort: String, ascending: Boolean, song: (T) -> CatalogSong?, title: (T) -> String, constant: (T) -> Double?,
+): List<T> = when (sort) {
+    "versionDate" -> {
+        val (known, unknown) = partition { song(it)?.versionOrder != null }
+        val byDate = compareBy<T>({ song(it)?.versionOrder }, { song(it)?.releaseDate.orEmpty() })
+        val chuni = game == Game.CHUNITHM
+        val order = if (chuni) byDate.thenBy { title(it) } else byDate
+        val sorted = known.sortedWith(if (ascending) order else order.reversed())
+        if (chuni && ascending) unknown + sorted else sorted + unknown
+    }
+    "title" -> if (ascending) sortedBy { title(it).lowercase() } else sortedByDescending { title(it).lowercase() }
+    "difficulty" -> {
+        val ranked = map { it to constant(it) }
+        val sorted = if (ascending) ranked.sortedBy { it.second ?: Double.POSITIVE_INFINITY }
+                     else ranked.sortedByDescending { it.second }
+        sorted.map { it.first }
+    }
+    else -> if (ascending) this else asReversed()
 }
 
 class IosRandomPool internal constructor(

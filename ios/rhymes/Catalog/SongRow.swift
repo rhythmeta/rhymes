@@ -10,10 +10,12 @@ struct SongRow: View {
     var plays: [Play] = []
     var gridSize: CGFloat?
     var scrollsText = false
+    var selectedChart: CatalogChart?
 
     var body: some View {
         let charts = ChartPalette.shared.progressCharts(game: game, song: song)
-        let accent = ChartInk.chart(charts.first?.level() ?? "", game: game, scheme: scheme)
+        let title = selectedChart == nil ? song.title : song.displayTitle(game: game)
+        let accent = ChartInk.chart((selectedChart ?? charts.first)?.level() ?? "", game: game, scheme: scheme)
         if let gridSize {
             Jacket(song: song, catalog: catalog, game: game, size: gridSize, radius: 0)
                 .overlay(alignment: .bottomTrailing) {
@@ -23,7 +25,7 @@ struct SongRow: View {
                 }
                 .overlay(alignment: .topLeading) { status.padding(4) }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(song.title + "，" + song.artist)
+                .accessibilityLabel(title + "，" + song.artist + (selectedChart.map { "，" + $0.level() } ?? ""))
         } else {
             HStack(spacing: 0) {
                 accent.bar.frame(width: 4, height: 36)
@@ -32,12 +34,12 @@ struct SongRow: View {
                         .overlay(alignment: .topLeading) { status }
                     VStack(alignment: .leading, spacing: 3) {
                         if scrollsText && !reduceMotion {
-                            MarqueeText(text: song.title, font: .system(size: 15), fontWeight: .semibold)
+                            MarqueeText(text: title, font: .system(size: 15), fontWeight: .semibold)
                                 .frame(height: 20)
                             MarqueeText(text: song.artist, font: .system(size: 12), color: .secondary)
                                 .frame(height: 16)
                         } else {
-                            Text(song.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                            Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                             Text(song.artist).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)

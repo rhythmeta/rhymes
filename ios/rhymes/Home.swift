@@ -43,7 +43,7 @@ struct Home: View {
                             case .community:
                                 NavigationLink { CommunityAliasPage(player: player).id(player.id) } label: { feature }
                             case .collections:
-                                NavigationLink { SongBrowser(player: player, favorites: true).id(player) } label: { feature }
+                                NavigationLink { CollectionsPage() } label: { feature }
                             default:
                                 Button { unavailable = feature.title } label: { feature }
                             }
