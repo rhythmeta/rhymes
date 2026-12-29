@@ -22,6 +22,9 @@ import org.rhythmeta.rhymes.preview.mai.*
 
 private const val CHUNI_ASSETS = "https://chusandump.rhythmeta.org"
 
+fun Profile.chuniPreviewTitle(): String =
+    title.trim().replace('\r', ' ').replace('\n', ' ').ifBlank { "NEW COMER" }
+
 sealed class PreviewData(val duration: Float, val track: String?, val lead: Float) {
     class Mai(val maidata: String, val chart: Chart, val timeline: TimingTimeline, val asset: ChartAssetIndex.File?) : PreviewData(
         maxOf(timeline.msFromBeat(chart.measures * 4.0) + 500, chart.endTimeMs + 1500).toFloat(),

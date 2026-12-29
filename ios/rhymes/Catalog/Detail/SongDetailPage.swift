@@ -6,6 +6,7 @@ struct SongDetailPage: View {
     @Environment(AppStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedType: String
+    @State private var previewing = false
     @State private var toast = DetailToast()
     @State private var ambient: Color?
     private var game: Game { song.context.profile.game }
@@ -74,7 +75,23 @@ struct SongDetailPage: View {
         .background((ambient ?? Color(.systemBackground)).ignoresSafeArea())
         .navigationTitle(navigationTitle(for: sheets))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $previewing) {
+            if let sheet = sheets.first {
+                let source = PreviewSource(detail: song, type: sheet.type, store: store)
+                if game == .maimai {
+                    MaiChartPreviewView(source: source)
+                } else {
+                    ChuniChartPreviewView(source: source)
+                }
+            }
+        }
         .toolbar {
+            if !sheets.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("chart.preview.title", systemImage: "play") { previewing = true }
+                        .labelStyle(.iconOnly).tint(.primary)
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("song.detail.action.favorite", systemImage: store.favorites(game).contains(song.id) ? "heart.fill" : "heart") {
                     store.toggle(song.raw, game: game)
