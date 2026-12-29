@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
@@ -16,6 +16,7 @@ import androidx.annotation.ColorInt
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import org.rhythmeta.rhymes.*
 
 private const val SORA_ASSET = "fonts/Sora.ttf"
 

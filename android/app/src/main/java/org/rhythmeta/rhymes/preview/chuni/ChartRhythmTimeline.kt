@@ -1,7 +1,7 @@
 package org.rhythmeta.rhymes.preview.chuni
 
 import org.rhythmeta.rhymes.R
-import org.rhythmeta.rhymes.appString
+import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.preview.chuni.*
 
 import androidx.compose.foundation.Canvas

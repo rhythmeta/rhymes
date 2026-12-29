@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import android.content.ClipData
 import android.content.ContentValues
@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.rhythmeta.rhymes.*
 
 internal object WebpImageExport {
     private const val WEBP_MIME_TYPE = "image/webp"

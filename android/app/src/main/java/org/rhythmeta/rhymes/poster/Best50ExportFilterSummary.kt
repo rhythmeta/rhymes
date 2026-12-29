@@ -1,7 +1,8 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import java.text.BreakIterator
 import java.util.Locale
+import org.rhythmeta.rhymes.*
 
 internal data class Best50ExportFilterSummaryLabels(
     val filterTitle: String,

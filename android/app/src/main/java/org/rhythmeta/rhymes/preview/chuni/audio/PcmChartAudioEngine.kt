@@ -35,7 +35,7 @@ import org.rhythmeta.rhymes.preview.chuni.ChartSound
  * The UI thread only publishes commands (play/pause/seek/settings) and reads [chartPositionMs];
  * it never touches voices or buffers.
  */
-class PcmChartAudioEngine(context: Context) : org.rhythmeta.rhymes.PreviewEngine {
+class PcmChartAudioEngine(context: Context) : org.rhythmeta.rhymes.ui.chart.PreviewEngine {
     private val appContext = context.applicationContext
     private val framesPerBuffer = FRAMES_PER_BUFFER
 

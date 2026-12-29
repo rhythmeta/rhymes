@@ -1,6 +1,8 @@
 package org.rhythmeta.rhymes
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -18,14 +20,19 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.runtime.*
 import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
-import androidx.compose.runtime.*
+import org.rhythmeta.rhymes.core.font.AppFontRepository
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.ui.components.AvatarFiles
+import org.rhythmeta.rhymes.ui.components.displayName
+import org.rhythmeta.rhymes.ui.components.format
+import org.rhythmeta.rhymes.ui.profile.automaticVersion
+import org.rhythmeta.rhymes.ui.theme.ThemePreferences
 
 internal data class WidgetImage(val bitmap: Bitmap, val description: String)
 

@@ -1,16 +1,4 @@
-package org.rhythmeta.rhymes
-
-import org.rhythmeta.rhymes.BestPosterGrid.OUTPUT_WIDTH
-import org.rhythmeta.rhymes.BestPosterGrid.CANVAS_WIDTH
-import org.rhythmeta.rhymes.BestPosterGrid.OUTPUT_SCALE
-import org.rhythmeta.rhymes.BestPosterGrid.PADDING
-import org.rhythmeta.rhymes.BestPosterGrid.CARD_WIDTH
-import org.rhythmeta.rhymes.BestPosterGrid.CARD_HEIGHT
-import org.rhythmeta.rhymes.BestPosterGrid.FOOTER_HEIGHT
-import org.rhythmeta.rhymes.BestPosterGrid.CREDIT
-import org.rhythmeta.rhymes.BestPosterGrid.cardLeft
-import org.rhythmeta.rhymes.BestPosterGrid.cardTop
-import org.rhythmeta.rhymes.BestPosterGrid.sectionHeight
+package org.rhythmeta.rhymes.poster
 
 import android.content.Context
 import android.content.res.AssetManager
@@ -35,6 +23,21 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.BestPosterGrid.CANVAS_WIDTH
+import org.rhythmeta.rhymes.BestPosterGrid.CARD_HEIGHT
+import org.rhythmeta.rhymes.BestPosterGrid.CARD_WIDTH
+import org.rhythmeta.rhymes.BestPosterGrid.CREDIT
+import org.rhythmeta.rhymes.BestPosterGrid.FOOTER_HEIGHT
+import org.rhythmeta.rhymes.BestPosterGrid.OUTPUT_SCALE
+import org.rhythmeta.rhymes.BestPosterGrid.OUTPUT_WIDTH
+import org.rhythmeta.rhymes.BestPosterGrid.PADDING
+import org.rhythmeta.rhymes.BestPosterGrid.cardLeft
+import org.rhythmeta.rhymes.BestPosterGrid.cardTop
+import org.rhythmeta.rhymes.BestPosterGrid.sectionHeight
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.core.localization.gameLabel
 
 /** CHUNITHM uses its own font metrics, badge colours and section averages. */
 internal object BestTableImageExporter {

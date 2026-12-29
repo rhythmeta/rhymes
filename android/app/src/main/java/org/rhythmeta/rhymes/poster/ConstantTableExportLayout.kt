@@ -1,4 +1,6 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
+
+import org.rhythmeta.rhymes.*
 
 internal object ConstantTableExportLayout {
     const val WIDTH = 1460

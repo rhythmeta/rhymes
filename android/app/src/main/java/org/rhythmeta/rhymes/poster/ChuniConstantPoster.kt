@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import android.content.Context
 import android.content.res.AssetManager
@@ -20,6 +20,15 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.core.localization.gameLabel
+import org.rhythmeta.rhymes.ui.catalog.FAVORITES_ONLY_LABEL
+import org.rhythmeta.rhymes.ui.catalog.HIDE_DELETED_LABEL
+import org.rhythmeta.rhymes.ui.catalog.SHOW_UNPLAYABLE_LABEL
+import org.rhythmeta.rhymes.ui.catalog.worldsEnd
+import org.rhythmeta.rhymes.ui.components.displayName
 
 internal object ChuniConstantPoster {
     fun render(

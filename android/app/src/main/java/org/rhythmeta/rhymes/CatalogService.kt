@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import kotlinx.coroutines.*
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.ui.components.games
+import org.rhythmeta.rhymes.ui.settings.speed
 
 class CatalogService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())

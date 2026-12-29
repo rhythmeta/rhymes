@@ -1,8 +1,11 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.core.localization.appString
 
 internal suspend fun exportConstants(
     context: Context, profile: Profile, catalog: InstalledCatalog, sections: List<ConstantSection>,

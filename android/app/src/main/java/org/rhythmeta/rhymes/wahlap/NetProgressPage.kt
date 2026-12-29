@@ -1,7 +1,7 @@
 package org.rhythmeta.rhymes.wahlap
 
 import org.rhythmeta.rhymes.R
-import org.rhythmeta.rhymes.appString
+import org.rhythmeta.rhymes.core.localization.appString
 import java.io.OutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.StateFlow

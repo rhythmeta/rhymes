@@ -1,7 +1,7 @@
 package org.rhythmeta.rhymes.preview.mai
 
 import org.rhythmeta.rhymes.R
-import org.rhythmeta.rhymes.appString
+import org.rhythmeta.rhymes.core.localization.appString
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height

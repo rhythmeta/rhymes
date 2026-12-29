@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes
+package org.rhythmeta.rhymes.poster
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -10,6 +10,14 @@ import java.io.File
 import java.time.LocalDate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.*
+import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.ui.components.AvatarFiles
+import org.rhythmeta.rhymes.ui.components.MorphSymbol
+import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.components.displayName
+import org.rhythmeta.rhymes.ui.profile.versionLabel
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.theme.MochiTheme
 

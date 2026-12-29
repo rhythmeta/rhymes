@@ -1,7 +1,7 @@
 package org.rhythmeta.rhymes.wahlap
 
 import org.rhythmeta.rhymes.R
-import org.rhythmeta.rhymes.appString
+import org.rhythmeta.rhymes.core.localization.appString
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
