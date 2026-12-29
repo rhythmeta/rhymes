@@ -37,6 +37,14 @@ class IosLibrary {
         best?.poster(profile, catalog)
     }
 
+    @Throws(Exception::class)
+    suspend fun recommendations(
+        catalog: InstalledCatalog, profile: Profile, library: Library, automatic: String,
+        oldSlots: Int, newSlots: Int,
+    ): Recommendations = withContext(Dispatchers.Default) {
+        catalog.recommendations(profile, library.plays, automatic, oldSlots, newSlots)
+    }
+
     fun randomPool(
         catalog: InstalledCatalog, profile: Profile, filters: CatalogFilters, favorites: Set<String>,
     ) = IosRandomPool(catalog.songs[profile.server].orEmpty(), filters, favorites)

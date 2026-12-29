@@ -28,6 +28,8 @@ struct Home: View {
                             switch tool {
                             case .random:
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
+                            case .recommendation:
+                                NavigationLink { RecommendationPage(player: player).id(player.id) } label: { feature }
                             case .scores:
                                 NavigationLink { HomeScores(player: player) } label: { feature }
                             case .collections:
