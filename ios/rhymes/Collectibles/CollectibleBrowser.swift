@@ -1,0 +1,120 @@
+import Shared
+import SwiftUI
+
+extension Collectible {
+    var displayName: String {
+        kind != "title" && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名" : name
+    }
+}
+
+struct CollectibleBrowser: View {
+    @Environment(AppStore.self) private var store
+    let player: Profile
+    @AppStorage("collectibles.kind") private var kind = "title"
+    @AppStorage("collectibles.query") private var text = ""
+    @AppStorage("collectibles.rarity") private var rarity = ""
+    @AppStorage("collectibles.byName") private var byName = false
+    @AppStorage("collectibles.ascending") private var ascending = false
+    @State private var results: [Collectible]?
+    private static let categories = [("title", "称号"), ("icon", "头像"), ("plate", "姓名框"),
+                                     ("frame", "背景"), ("chara", "旅行伙伴"), ("partner", "搭档")]
+    private static let tiers = [("", "全部"), ("Normal", "普通"), ("Bronze", "铜"),
+                                ("Silver", "银"), ("Gold", "金"), ("Rainbow", "彩虹")]
+    static func tier(_ rarity: String?) -> String {
+        tiers.first { $0.0 == rarity }?.1 ?? "普通"
+    }
+
+    var body: some View {
+        let data = store.state(.maimai)
+        Group {
+            if let catalog = data.catalog, IosCollectibles.shared.hasItems(catalog: catalog) {
+                browser(catalog).id(ObjectIdentifier(catalog))
+            } else if data.status?.busy == true {
+                ProgressView("正在读取曲库")
+            } else {
+                ContentUnavailableView {
+                    Label("请先下载或更新 maimai 曲库", systemImage: "square.stack")
+                } actions: {
+                    NavigationLink("静态数据") { Downloads() }.buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .navigationTitle("收藏品查询")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu("排序", systemImage: "arrow.up.arrow.down") {
+                    Picker("排序方式", selection: $byName) {
+                        Text("ID").tag(false)
+                        Text("名称").tag(true)
+                    }
+                    Divider()
+                    Button(ascending ? "升序" : "降序", systemImage: ascending ? "arrow.up" : "arrow.down") {
+                        ascending.toggle()
+                    }
+                }.tint(.primary)
+                Menu("收藏品分类", systemImage: "square.3.layers.3d") {
+                    Picker("收藏品分类", selection: $kind) {
+                        ForEach(Self.categories, id: \.0) { Text($0.1).tag($0.0) }
+                    }
+                }.tint(.primary)
+            }
+        }
+        .onChange(of: kind) { rarity = "" }
+    }
+
+    private func browser(_ catalog: InstalledCatalog) -> some View {
+        let query = CollectibleQuery(kind: kind, text: text, rarity: rarity.isEmpty ? nil : rarity,
+                                     byName: byName, ascending: ascending)
+        let category = Self.categories.first { $0.0 == kind }?.1 ?? ""
+        let wide = ["title", "plate", "frame"].contains(kind)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if kind == "title" {
+                        Picker("稀有度", selection: $rarity) {
+                            ForEach(Self.tiers, id: \.0) { Text($0.1).tag($0.0) }
+                        }.pickerStyle(.segmented)
+                    }
+                    if let results {
+                        Text("\(category) · 共 \(results.count) 件").font(.footnote).foregroundStyle(.secondary)
+                        if results.isEmpty {
+                            ContentUnavailableView("没有匹配的收藏品", systemImage: "magnifyingglass")
+                        } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 300 : 98), spacing: 10)], spacing: 10) {
+                                ForEach(results, id: \.key) { item in
+                                    NavigationLink {
+                                        CollectibleDetail(player: player, catalog: catalog, item: item)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            if item.kind == "title" {
+                                                TitleRibbon(item: item)
+                                            } else {
+                                                CollectibleArtwork(item: item)
+                                                Text(item.displayName).font(.subheadline).lineLimit(1)
+                                            }
+                                            Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
+                                        }
+                                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
+                }.padding(16).id("top")
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .background(Color(.systemGroupedBackground))
+            .onChange(of: query) { proxy.scrollTo("top", anchor: .top) }
+            .task(id: query) {
+                guard let matches = try? await IosCollectibles.shared.search(catalog: catalog, query: query),
+                      !Task.isCancelled else { return }
+                results = matches
+            }
+        }
+        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索名称、说明、获取条件或 ID")
+    }
+}

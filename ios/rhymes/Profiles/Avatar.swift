@@ -24,9 +24,7 @@ struct Avatar: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if let preset {
-                AsyncImage(url: preset) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: { placeholder }
+                CollectibleImage(url: preset, fill: true) { placeholder }.id(preset)
             } else {
                 placeholder
             }
