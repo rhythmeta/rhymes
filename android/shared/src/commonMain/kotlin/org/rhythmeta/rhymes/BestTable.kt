@@ -31,7 +31,7 @@ data class BestSettings(
     internal fun accepts(play: Play, category: String?, maximum: Int): Boolean {
         fun Set<String>.allows(value: String?) = isEmpty() || (value ?: "无") in this
         if (filters.difficulties.isNotEmpty() && (play.difficulty !in filters.difficulties ||
-                play.result is ResultValue.Mai && play.constant !in filters.minLevel..filters.maxLevel)) return false
+                play.constant !in filters.minLevel..filters.maxLevel)) return false
         return filters.categories.allows(category) && filters.types.allows(play.chartType) &&
             ranks.allows(play.result.rank.name) && clear.allows(play.clear) &&
             combo.allows(play.combo) && sync.allows(play.sync) &&

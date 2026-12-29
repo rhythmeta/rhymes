@@ -119,9 +119,7 @@ internal object Best50ExportFilterSummary {
 
     private fun groups(settings: BestSettings): List<Group> = listOf(
         Group("difficulty", values(settings.filters.difficulties.map(::posterDifficulty).toSet(), DifficultyOrder, ::difficulty)),
-        Group("level", if (settings.filters.difficulties.isNotEmpty() && (settings.filters.minLevel > 1 || settings.filters.maxLevel < 15)) {
-            listOf(Value(String.format(Locale.ROOT, "%.1f – %.1f", settings.filters.minLevel, settings.filters.maxLevel)))
-        } else emptyList()),
+        Group("level", listOfNotNull(settings.filters.posterLevelRange(Game.MAIMAI)?.let { Value(it) })),
         Group("genre", values(settings.filters.categories) { Value(it) }),
         Group("type", values(settings.filters.types, listOf("DX", "STD")) { value ->
             Value(when (value.lowercase(Locale.ROOT)) {
@@ -287,4 +285,10 @@ internal object Best50ExportFilterSummary {
     private val RankOrder = listOf(
         "SSS+", "SSS", "SS+", "SS", "S+", "S", "AAA", "AA", "A", "BBB", "BB", "B", "C", "D",
     )
+}
+
+internal fun CatalogFilters.posterLevelRange(game: Game): String? {
+    val defaults = CatalogFilters.defaults(game)
+    if (difficulties.isEmpty() || (minLevel == defaults.minLevel && maxLevel == defaults.maxLevel)) return null
+    return String.format(Locale.ROOT, "%.1f – %.1f", minLevel, maxLevel)
 }

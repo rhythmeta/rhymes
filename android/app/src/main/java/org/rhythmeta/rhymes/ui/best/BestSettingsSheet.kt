@@ -78,14 +78,14 @@ internal fun BestSettingsSheet(
             CapacitySlider(appString(R.string.best50_export_old_title), draft.old) { draft = draft.copy(old = it) }
             CapacitySlider(appString(R.string.best50_export_new_title), draft.recent) { draft = draft.copy(recent = it) }
         }
-        MochiListSection(header = appString(R.string.text_difficulty), footer = if (mai)
-            appString(R.string.text_select_at_least_one_difficulty) else null) {
+        MochiListSection(header = appString(R.string.text_difficulty), footer =
+            appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
             val names = mapOf("BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT",
                 "MAS" to "MASTER", "Re:M" to "Re:MASTER", "ULT" to "ULTIMA")
             val levels = listOf("BAS", "ADV", "EXP", "MAS", if (mai) "Re:M" else "ULT")
             FilterChoices(levels, filter.difficulties, levels.associateWith { chartColor(game, it, colors.isDark) },
                 label = { names.getValue(it) }) { draft = draft.copy(filters = filter.copy(difficulties = it)) }
-            if (mai) LevelRange(filter, defaults.filters.maxLevel) { draft = draft.copy(filters = it) }
+            LevelRange(filter, defaults.filters.maxLevel) { draft = draft.copy(filters = it) }
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) MochiListSection(header = appString(R.string.best50_export_filter_category)) {
             FilterChoices(catalog.filterCategories, filter.categories) { draft = draft.copy(filters = filter.copy(categories = it)) }

@@ -93,7 +93,7 @@ private suspend fun renderPoster(
         ))
         Game.CHUNITHM -> BestTableImageExporter.renderToCache(
             context, poster.old, poster.recent, poster.rating, settings.old, settings.recent,
-            settings.filters.difficulties.map(::posterDifficulty), version, server,
+            settings.filters, version, server,
             profile.name, avatar?.path, dark, LocalDate.now(),
         )
     }

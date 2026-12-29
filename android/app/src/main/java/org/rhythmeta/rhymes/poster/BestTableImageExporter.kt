@@ -48,7 +48,7 @@ internal object BestTableImageExporter {
         rating: Double,
         bestCount: Int,
         newCount: Int,
-        filterDifficulties: List<String>,
+        filters: CatalogFilters,
         version: String,
         serverLabel: String,
         userName: String?,
@@ -62,7 +62,7 @@ internal object BestTableImageExporter {
             rating = rating,
             bestCount = bestCount,
             newCount = newCount,
-            filterDifficulties = filterDifficulties,
+            filters = filters,
             version = version,
             serverLabel = serverLabel,
             userName = userName.orEmpty(),
@@ -81,7 +81,7 @@ internal object BestTableImageExporter {
         private val rating: Double,
         private val bestCount: Int,
         private val newCount: Int,
-        private val filterDifficulties: List<String>,
+        private val filters: CatalogFilters,
         private val version: String,
         private val serverLabel: String,
         private val userName: String,
@@ -95,7 +95,7 @@ internal object BestTableImageExporter {
         private val newSection = PosterSection(appString(R.string.best50_export_new_title), "N$newCount", "NEW RATING", newEntries, newCount, NEW_ACCENT)
         private val oldSection = PosterSection(appString(R.string.best50_export_old_title), "B$bestCount", "OLD RATING", bestEntries, bestCount, OLD_ACCENT)
         private val sections = listOf(newSection, oldSection).filter { it.entries.isNotEmpty() }
-        private val hasFilter = filterDifficulties.isNotEmpty()
+        private val hasFilter = filters.difficulties.isNotEmpty()
         // Even without a filter the header ends at the filter hairline, keeping the same 12 px
         // below the distribution legend that the 165 rule leaves above it.
         private val headerBlockBottom = if (hasFilter) HEADER_HEIGHT else FILTER_TOP
@@ -354,7 +354,7 @@ internal object BestTableImageExporter {
             val rowTwo = 276f
             var cursor = 58f
             cursor += drawText(canvas, appString(R.string.best50_export_filter_difficulty), cursor, rowTwo, 9.5f, palette.secondary, weight = 500) + 8f
-            filterDifficulties
+            filters.difficulties.map(::posterDifficulty)
                 .sortedBy { difficultyOrder(it.lowercase(Locale.ROOT)) }
                 .forEachIndexed { index, difficulty ->
                     val key = difficulty.lowercase(Locale.ROOT)
@@ -365,6 +365,11 @@ internal object BestTableImageExporter {
                         drawText(canvas, key.uppercase(Locale.ROOT), cursor, rowTwo, 11f, difficultyColor(key), weight = 500)
                     }
                 }
+            filters.posterLevelRange(Game.CHUNITHM)?.let { range ->
+                cursor += 20f
+                cursor += drawText(canvas, appString(R.string.best50_export_filter_level), cursor, rowTwo, 9.5f, palette.secondary, weight = 500) + 8f
+                drawText(canvas, range, cursor, rowTwo, 11f, palette.primary, weight = 500)
+            }
         }
 
         // --- Sections ------------------------------------------------------------------------
