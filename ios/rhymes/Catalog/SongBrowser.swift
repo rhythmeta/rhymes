@@ -1,0 +1,208 @@
+import SwiftUI
+import Shared
+
+private struct Search: Equatable {
+    let catalog: InstalledCatalog?
+    let profile: Profile
+    let text: String
+    let community: IosAliasIndex?
+    let filters: SongFilters
+    let favorites: Set<String>
+    let sort: String
+    let ascending: Bool
+}
+
+struct PreparedSongs {
+    struct Key: Equatable {
+        let catalog: InstalledCatalog?
+        let server: Server
+        let sort: String
+        let ascending: Bool
+
+        init(catalog: InstalledCatalog?, player: Profile) {
+            self.catalog = catalog
+            server = player.server
+            let prefix = "catalog.\(player.game.name)."
+            sort = UserDefaults.standard.string(forKey: prefix + "sort") ?? "versionDate"
+            ascending = UserDefaults.standard.object(forKey: prefix + "ascending") as? Bool ?? false
+        }
+    }
+
+    let key: Key
+    let rows: [CatalogSong]
+
+    fileprivate func matching(_ search: Search) -> [CatalogSong]? {
+        guard key.catalog === search.catalog, key.server == search.profile.server,
+              key.sort == search.sort, key.ascending == search.ascending,
+              search.text.isEmpty, search.filters == SongFilters(game: search.profile.game) else { return nil }
+        return rows
+    }
+}
+
+struct SongBrowser: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let player: Profile
+    let collection: Bool
+    let prepared: PreparedSongs?
+    @AppStorage("catalog.grid") private var grid = false
+    @AppStorage private var sort: String
+    @AppStorage private var ascending: Bool
+    @State private var text = ""
+    @State private var filters: SongFilters
+    @State private var results: [CatalogSong]?
+    @State private var filtering = false
+    @State private var plays: [String: [Play]] = [:]
+    @Environment(SongNavigation.self) private var navigation
+
+    init(player: Profile, favorites: Bool = false, prepared: PreparedSongs? = nil) {
+        self.prepared = prepared
+        self.player = player
+        collection = favorites
+        _filters = State(initialValue: SongFilters(game: player.game, favorites: favorites))
+        let prefix = favorites ? "collections.\(player.game.name)." : "catalog.\(player.game.name)."
+        _sort = AppStorage(wrappedValue: favorites ? "default" : "versionDate", prefix + "sort")
+        _ascending = AppStorage(wrappedValue: favorites, prefix + "ascending")
+    }
+
+    private var mai: Bool { player.game == .maimai }
+
+    var body: some View {
+        let search = Search(catalog: store.state(player.game).catalog, profile: player, text: text,
+                            community: text.isEmpty ? nil : store.cloud.aliases(player.game).index,
+                            filters: filters, favorites: store.favorites(player.game), sort: sort, ascending: ascending)
+        let initial = prepared?.matching(search)
+        Group {
+            if let catalog = search.catalog {
+                content(catalog, favorites: search.favorites, rows: results ?? initial)
+                    .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
+                                prompt: "搜索歌曲、艺术家、别名…")
+                    .scrollDismissesKeyboard(.interactively)
+                    .toolbar { controls }
+                    .sheet(isPresented: $filtering) {
+                        CatalogFilterSheet(filters: $filters, catalog: catalog, game: player.game)
+                    }
+            } else {
+                MissingCatalog(game: player.game)
+            }
+        }
+        .background(.background)
+        .navigationTitle(collection && filters.favorites ? "收藏歌曲" : "歌曲")
+        .navigationBarTitleDisplayMode(.large)
+        .task { store.cloud.syncAliases() }
+        .task(id: store.cloud.user?.id) {
+            guard store.cloud.user != nil else { return }
+            _ = try? await store.cloud.aliases(player.game).refreshPersonal(store.cloud)
+        }
+        // Keep the tapped row in place even if it is unfavorited while viewing details.
+        .task(id: navigation.presenting ? nil : search) {
+            guard !navigation.presenting, let catalog = search.catalog else { return }
+            if let initial {
+                results = initial
+                return
+            }
+            if !search.text.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            let rows = try? await store.bridge.browse(catalog: catalog, profile: search.profile,
+                text: search.text, filters: search.filters.shared, favorites: search.favorites,
+                sort: search.sort, ascending: search.ascending, community: search.community)
+            if !Task.isCancelled { results = rows ?? [] }
+        }
+        .task(id: store.library) {
+            let history = store.library?.plays.filter { $0.profileId == player.id && $0.songId != nil } ?? []
+            plays = Dictionary(grouping: history) { $0.songId ?? "" }
+        }
+    }
+
+    @ViewBuilder private func content(_ catalog: InstalledCatalog, favorites: Set<String>, rows: [CatalogSong]?) -> some View {
+        if let results = rows {
+            if results.isEmpty {
+                ContentUnavailableView {
+                    Label("没有符合条件的歌曲", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("清除筛选") { filters = SongFilters(game: player.game); text = "" }
+                }
+            } else if grid {
+                CoverGrid(songs: results, catalog: catalog, game: player.game) { song, size in
+                    link(song, catalog: catalog, favorite: favorites.contains(song.id), size: size)
+                }.id(filters)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: mai ? 8 : 10) {
+                        ForEach(results, id: \.id) { song in
+                            link(song, catalog: catalog, favorite: favorites.contains(song.id))
+                        }
+                    }.padding(.horizontal, mai ? 0 : 16).padding(.vertical, mai ? 12 : 8)
+                }
+            }
+        } else {
+            DelayedFeedback(active: true) { if $0 { ProgressView() } }
+        }
+    }
+
+    private func link(_ song: CatalogSong, catalog: InstalledCatalog, favorite: Bool, size: CGFloat? = nil) -> some View {
+        SongDetailLink(player: player, song: song, catalog: catalog) {
+            SongRow(song: song, favorite: favorite, catalog: catalog, game: player.game,
+                    plays: plays[song.id] ?? [], gridSize: size)
+                .padding(.horizontal, mai && size == nil ? 16 : 0)
+        }
+    }
+
+    @ToolbarContentBuilder private var controls: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { grid.toggle() }
+            } label: {
+                Label(grid ? "列表" : "网格", systemImage: grid ? "list.bullet" : "square.grid.2x2")
+                    .contentTransition(.symbolEffect(.replace))
+            }.tint(.primary)
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu("排序", systemImage: "arrow.up.arrow.down") {
+                Picker("排序方式", selection: $sort) {
+                    Text("默认顺序").tag("default")
+                    Text("时间").tag("versionDate")
+                    Text("曲名").tag("title")
+                    Text("最高定数").tag("difficulty")
+                }
+                Divider()
+                Button { ascending.toggle() } label: {
+                    Label(ascending ? "升序" : "降序", systemImage: ascending ? "arrow.up" : "arrow.down")
+                }
+            }.tint(.primary)
+            Button("筛选", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
+                .tint(filters == SongFilters(game: player.game) ? Color.primary : .blue)
+        }
+    }
+}
+
+struct MissingCatalog: View {
+    @Environment(AppStore.self) private var store
+    let game: Game
+
+    var body: some View {
+        let status = store.state(game).status
+        if status == nil || status?.stage == .restoring {
+            DelayedFeedback(active: true) { if $0 { ProgressView("正在读取曲库") } }
+        } else {
+            ContentUnavailableView {
+                Label(game == .maimai ? "暂无歌曲" : game.label, systemImage: "music.note.list")
+            } description: {
+                if status?.busy == true {
+                    Text("曲库正在准备中")
+                    ProgressView(value: status?.progress?.doubleValue)
+                } else {
+                    Text(status?.error ?? (game == .maimai ? "进入设置页面下载数据" : "请先下载当前游戏的曲库。"))
+                }
+            } actions: {
+                if game == .chunithm && status?.busy == false {
+                    Button("下载歌曲资源", systemImage: "arrow.down.circle") {
+                        store.updates.update(game: game, reinstall: false)
+                    }.buttonStyle(.borderedProminent)
+                } else {
+                    NavigationLink("静态数据") { Downloads() }.buttonStyle(.borderedProminent)
+                }
+            }
+        }
+    }
+}
