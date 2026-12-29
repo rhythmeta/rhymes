@@ -6,10 +6,11 @@ struct LevelRangeSlider: View {
     @Binding var lower: Double
     @Binding var upper: Double
     let range: ClosedRange<Double>
+    var spacing: CGFloat = 4
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: spacing) {
             row("最低", value: lower) { level in
                 if level > upper { upper = level }
                 lower = level

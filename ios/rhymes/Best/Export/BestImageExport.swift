@@ -7,6 +7,10 @@ enum BestImageExport {
     @concurrent static func file(for document: B50ExportDocument) async throws -> URL {
         let data = try await B50ExportCanvas.render(document)
         try Task.checkCancellation()
+        return try write(data, prefix: "rhymes-best")
+    }
+
+    nonisolated static func write(_ data: Data, prefix: String) throws -> URL {
         let folder = URL.temporaryDirectory.appending(path: "best-posters", directoryHint: .isDirectory)
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -16,7 +20,7 @@ enum BestImageExport {
             if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                date < cutoff { try? files.removeItem(at: file) }
         }
-        let url = folder.appending(path: "rhymes-best-\(UUID()).webp")
+        let url = folder.appending(path: "\(prefix)-\(UUID()).webp")
         try data.write(to: url, options: .atomic)
         return url
     }

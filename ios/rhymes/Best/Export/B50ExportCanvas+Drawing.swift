@@ -2,7 +2,14 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-nonisolated extension B50ExportCanvas {
+nonisolated protocol PosterDrawing {
+    var context: CGContext { get }
+    var typography: B50ExportTypography { get set }
+}
+
+nonisolated extension B50ExportCanvas: PosterDrawing {}
+
+nonisolated extension PosterDrawing {
     mutating func measure(_ value: String, size: CGFloat, weight: Int = 400, tracking: CGFloat = 0) -> CGFloat {
         typography.measure(value, size: size, weight: weight, tracking: tracking)
     }

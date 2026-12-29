@@ -30,6 +30,8 @@ struct Home: View {
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
                             case .recommendation:
                                 NavigationLink { RecommendationPage(player: player).id(player.id) } label: { feature }
+                            case .constants:
+                                NavigationLink { ConstantsPage(player: player).id(player.id) } label: { feature }
                             case .collectibles:
                                 NavigationLink { CollectibleBrowser(player: player).id(player.id) } label: { feature }
                             case .dan:

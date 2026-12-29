@@ -28,6 +28,7 @@ struct CatalogFilterSheet: View {
     @Binding var filters: SongFilters
     let catalog: InstalledCatalog
     let game: Game
+    var includeChartFilters = true
     var queryTypes: [String]? = nil
     var scoreChoices: Binding<[String: Set<String>]>? = nil
     private var mai: Bool { game == .maimai }
@@ -42,22 +43,24 @@ struct CatalogFilterSheet: View {
                 Toggle("隐藏删除曲", isOn: $filters.hideDeleted)
                 Toggle("显示不可玩歌曲", isOn: $filters.unavailable)
             }
-            Section {
-                FilterChoices(options: ["basic", "advanced", "expert", "master"] +
-                              (mai ? ["remaster"] : ["ultima", "world's end"]), selection: $filters.difficulties,
-                              displayValue: { $0 == "remaster" ? "Re:Master" : $0.uppercased() },
-                              tint: ChartInk.filter)
-                VStack(spacing: 0) {
-                    LabeledContent("定数区间") {
-                        Text("\(filters.lower, specifier: "%.1f") – \(filters.upper, specifier: "%.1f")")
-                            .monospacedDigit().foregroundStyle(rangeEnabled ? Color.accentColor : .secondary)
+            if includeChartFilters {
+                Section {
+                    FilterChoices(options: ["basic", "advanced", "expert", "master"] +
+                                  (mai ? ["remaster"] : ["ultima", "world's end"]), selection: $filters.difficulties,
+                                  displayValue: { $0 == "remaster" ? "Re:Master" : $0.uppercased() },
+                                  tint: ChartInk.filter)
+                    VStack(spacing: 0) {
+                        LabeledContent("定数区间") {
+                            Text("\(filters.lower, specifier: "%.1f") – \(filters.upper, specifier: "%.1f")")
+                                .monospacedDigit().foregroundStyle(rangeEnabled ? Color.accentColor : .secondary)
+                        }
+                        LevelRangeSlider(lower: $filters.lower, upper: $filters.upper,
+                                         range: defaults.lower...defaults.upper)
+                            .disabled(!rangeEnabled)
                     }
-                    LevelRangeSlider(lower: $filters.lower, upper: $filters.upper,
-                                     range: defaults.lower...defaults.upper)
-                        .disabled(!rangeEnabled)
+                } header: { Text("难度与定数") } footer: {
+                    Text(LevelRangeSlider.guidance)
                 }
-            } header: { Text("难度与定数") } footer: {
-                Text(LevelRangeSlider.guidance)
             }
             Section("分类") {
                 FilterChoices(options: catalog.filterCategories, selection: $filters.categories)
@@ -66,7 +69,7 @@ struct CatalogFilterSheet: View {
                 FilterChoices(options: mai ? catalog.filterVersions : Array(catalog.filterVersions.reversed()),
                               selection: $filters.versions, displayValue: { catalog.versions.badge(game: game, version: $0) })
             }
-            if queryTypes.map({ $0.count > 1 }) ?? mai {
+            if includeChartFilters, queryTypes.map({ $0.count > 1 }) ?? mai {
                 Section(mai ? "类型" : "谱面类型") {
                     FilterChoices(options: queryTypes ?? ["dx", "std", "utage"], selection: $filters.types,
                                   displayValue: { $0.uppercased() }, tint: ChartInk.filter)
