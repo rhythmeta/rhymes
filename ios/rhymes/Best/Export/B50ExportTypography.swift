@@ -11,7 +11,7 @@ nonisolated struct B50ExportTypography {
     /// PostScript name of the bundled variable face; `Sora-Bold` is not bundled.
     private static let soraName = "Sora-Regular"
     /// OpenType `wght` axis tag.
-    private static let weightAxis = NSNumber(value: 0x77676874)
+    private static let weightAxis = 0x77676874
     /// Colour only ever affects drawing, so measurement can use any opaque ink.
     private static let measuringInk = CGColor(gray: 0, alpha: 1)
 
@@ -29,7 +29,7 @@ nonisolated struct B50ExportTypography {
         _ = Self.register
         let descriptor = CTFontDescriptorCreateWithAttributes([
             kCTFontNameAttribute: Self.soraName,
-            kCTFontVariationAttribute: [Self.weightAxis: NSNumber(value: weight)],
+            kCTFontVariationAttribute: [NSNumber(value: Self.weightAxis): NSNumber(value: weight)],
         ] as CFDictionary)
         let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
         fonts[key] = font
