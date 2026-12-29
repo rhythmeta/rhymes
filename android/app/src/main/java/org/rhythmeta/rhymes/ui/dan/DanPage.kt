@@ -296,7 +296,7 @@ private fun DanTrackRow(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (choices == null) {
                     if (score != null) ScoreBadge(score.display(), colors.onSurface)
-                    else Text(if (song == null) (if (mai) appString(R.string.text_missing) else appString(R.string.text_unavailable)) else appString(R.string.best50_export_no_scores),
+                    else Text(if (song == null) appString(R.string.text_missing) else appString(R.string.best50_export_no_scores),
                         style = type.footnote.copy(fontSize = 10.sp), color = colors.onSurfaceVariant)
                 }
                 if (action != null) Symbol("chevron-right", colors.onSurfaceVariant, size = 16)
