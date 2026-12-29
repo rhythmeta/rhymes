@@ -8,7 +8,7 @@ struct RecommendationRow: View {
 
     var body: some View {
         let rank = entry.target.name
-        ScoreSummaryRow(game: game, catalog: catalog, song: entry.song, title: entry.song.title,
+        ScoreSummaryRow(game: game, catalog: catalog, song: entry.song, title: entry.song.displayTitle(game: game),
                         level: entry.chart.level(), current: entry.current, rating: entry.targetRating,
                         constant: entry.constant, gain: entry.gain) {
             FilterFlowLayout(spacing: 4) {

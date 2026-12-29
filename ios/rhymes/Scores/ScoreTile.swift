@@ -36,7 +36,7 @@ struct ScoreTile: View {
                     .mask(RoundedRectangle(cornerRadius: radius).strokeBorder(lineWidth: 2))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([entry.song.title, play.difficulty, play.result.scoreText, rank,
+            .accessibilityLabel([entry.song.displayTitle(game: game), play.difficulty, play.result.scoreText, rank,
                                  play.clear, play.combo, play.sync].compactMap { $0 }.joined(separator: "，"))
     }
 }

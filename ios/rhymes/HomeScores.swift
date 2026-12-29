@@ -152,7 +152,7 @@ struct HomeScores: View {
                         }
                         ForEach(entries, id: \.key) { entry in
                             SongDetailLink(player: player, song: entry.song, catalog: catalog, preferredType: entry.chart.type) {
-                                BestRow(play: entry.play, song: entry.song, title: entry.song.title,
+                                BestRow(play: entry.play, song: entry.song, title: entry.song.displayTitle(game: game),
                                         maxDxScore: entry.maxDx, game: game, catalog: catalog)
                             }
                         }

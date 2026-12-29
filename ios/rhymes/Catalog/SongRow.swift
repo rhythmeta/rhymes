@@ -14,7 +14,7 @@ struct SongRow: View {
 
     var body: some View {
         let charts = ChartPalette.shared.progressCharts(game: game, song: song)
-        let title = selectedChart == nil ? song.title : song.displayTitle(game: game)
+        let title = song.displayTitle(game: game)
         let accent = ChartInk.chart((selectedChart ?? charts.first)?.level() ?? "", game: game, scheme: scheme)
         if let gridSize {
             Jacket(song: song, catalog: catalog, game: game, size: gridSize, radius: 0)

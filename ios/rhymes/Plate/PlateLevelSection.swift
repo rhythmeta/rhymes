@@ -31,6 +31,7 @@ struct PlateLevelSection: View {
     }
 
     private func tile(_ entry: PlateChart) -> some View {
+        let title = entry.song.displayTitle(game: player.game)
         let marker = goal.marker(play: entry.best)
         let radius: CGFloat = mai ? 10 : 9
         let shape = RoundedRectangle(cornerRadius: radius)
@@ -39,7 +40,7 @@ struct PlateLevelSection: View {
         return Color(.secondarySystemGroupedBackground).aspectRatio(1, contentMode: .fit)
             .overlay {
                 if entry.song.imageName == nil {
-                    Text(entry.song.title).font(.caption2).lineLimit(2).padding(4)
+                    Text(title).font(.caption2).lineLimit(2).padding(4)
                 } else {
                     GeometryReader { proxy in
                         Jacket(song: entry.song, catalog: catalog, game: player.game, size: proxy.size.width, radius: radius)
@@ -78,7 +79,7 @@ struct PlateLevelSection: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(outline, lineWidth: marker != nil ? 2 : mai ? 1 : 0) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([entry.song.title, PlateSelection.label(entry.difficulty), marker ?? "未完成"].joined(separator: "，"))
+            .accessibilityLabel([title, PlateSelection.label(entry.difficulty), marker ?? "未完成"].joined(separator: "，"))
     }
 
     private func markerColor(_ marker: String) -> Color {
