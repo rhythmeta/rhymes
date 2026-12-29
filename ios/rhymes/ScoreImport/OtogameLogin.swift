@@ -15,7 +15,7 @@ struct OtogameLogin: View {
                         ProgressView()
                         Text("正在验证登录状态")
                     } else {
-                        Text(session.issue?.rawValue ?? "登录后打开游戏曲库，点击「完成」验证。")
+                        Text(session.issue?.rawValue ?? "登录后点击「完成」验证。")
                             .foregroundStyle(session.issue == nil ? Color.secondary : .red)
                     }
                     Spacer()
@@ -28,6 +28,7 @@ struct OtogameLogin: View {
         }
         .navigationTitle("Otogame 登录")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("完成") {

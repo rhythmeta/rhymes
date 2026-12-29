@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 enum OtogameIssue: String, Error {
-    case login = "请先登录 Otogame 并打开对应游戏的曲库。"
+    case login = "请先登录 Otogame。"
     case expired = "Otogame 登录状态已过期，请重新登录。"
     case invalid = "无法读取游玩记录，请检查游戏绑定和网络连接。"
 }
@@ -17,6 +17,9 @@ enum OtogameIssue: String, Error {
     func open(_ game: Game) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: Self.gameSession, injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.allowsBackForwardNavigationGestures = true
         web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -77,20 +80,70 @@ enum OtogameIssue: String, Error {
         let slug = game == .maimai ? "maimai" : "chunithm"
         let path = page.map { "playlog?page=\($0)" } ?? "rating"
         let value = try await browser.callAsyncJavaScript(Self.request,
-            arguments: ["path": "/api/game/\(slug)/\(path)", "page": page ?? 0], in: nil, contentWorld: .defaultClient)
+            arguments: ["path": "/api/game/\(slug)/\(path)", "page": page ?? 0], in: nil, contentWorld: .page)
         guard let result = value as? [String: Any] else { throw OtogameIssue.invalid }
         if result["expired"] as? Bool == true { throw connected ? OtogameIssue.expired : OtogameIssue.login }
         guard let json = result["json"] as? String, let total = result["total"] as? Int else { throw OtogameIssue.invalid }
         return (json, min(4, max(1, total)), result["empty"] as? Bool == true)
     }
 
+    // Reuse only same-origin game authorization inside the temporary page.
+    // Keep it in a closure, never in Swift, persistent storage or a public property.
+    private static let gameSession = #"""
+    (() => {
+        if (location.origin !== 'https://u.otogame.net') return;
+        const send = window.fetch.bind(window);
+        let authorization;
+        function remember(url, header) {
+            if (!header || !/^Bearer \S+$/i.test(header) || header.length > 16384) return;
+            const target = new URL(url, document.baseURI);
+            if (target.origin === location.origin && /^\/api\/game\/(maimai|chunithm)\//.test(target.pathname)) {
+                authorization = header;
+            }
+        }
+
+        window.fetch = function(input, init) {
+            try {
+                const request = input instanceof Request ? input : null;
+                const headers = new Headers(init?.headers ?? request?.headers);
+                remember(request?.url ?? input, headers.get('Authorization'));
+            } catch {}
+            return send(input, init);
+        };
+        const urls = new WeakMap();
+        const xhr = XMLHttpRequest.prototype;
+        const open = xhr.open, setHeader = xhr.setRequestHeader;
+        xhr.open = function(method, url) {
+            const result = open.apply(this, arguments);
+            urls.set(this, url);
+            return result;
+        };
+        xhr.setRequestHeader = function(name, value) {
+            const result = setHeader.apply(this, arguments);
+            if (/^authorization$/i.test(name)) {
+                try { remember(urls.get(this), value); } catch {}
+            }
+            return result;
+        };
+
+        window.rhymesGameRequest = path => {
+            if (!/^\/api\/game\/(maimai|chunithm)\/(playlog\?page=[1-4]|rating)$/.test(path)) return;
+            const headers = {Accept:'application/json'};
+            if (authorization) {
+                headers.Authorization = authorization;
+            } else {
+                const token = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN');
+                if (token) headers.Authorization = /^Bearer /i.test(token) ? token : 'Bearer ' + token;
+            }
+            return send(location.origin + path, {headers, mode:'same-origin', redirect:'error',
+                cache:'no-store', signal:AbortSignal.timeout(30000)});
+        };
+    })();
+    """#
+
     private static let request = #"""
     if (location.origin !== 'https://u.otogame.net') return {expired:true};
-    const headers = {Accept:'application/json'};
-    const token = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN');
-    if (token) headers.Authorization = /^Bearer /i.test(token) ? token : 'Bearer ' + token;
-    const response = await fetch(path, {headers, mode:'same-origin', redirect:'error',
-        cache:'no-store', signal:AbortSignal.timeout(30000)});
+    const response = await window.rhymesGameRequest(path);
     if ([401,403].includes(response.status)) return {expired:true};
     if (!response.ok) return null;
     const {code, data} = await response.json();
