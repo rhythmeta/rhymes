@@ -79,7 +79,7 @@ struct SongRow: View {
     }
 
     private func progress(_ chart: CatalogChart) -> Double {
-        plays.lazy.filter { $0.difficulty == chart.level() && $0.chartType == chart.scoreType(game: game) }
+        plays.lazy.filter { !$0.historyOnly && $0.difficulty == chart.level() && $0.chartType == chart.scoreType(game: game) }
             .map { play -> Double in
                 if let mai = play.result as? ResultValueMai { return mai.achievement }
                 guard let chuni = play.result as? ResultValueChuni else { return 0 }
