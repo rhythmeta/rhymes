@@ -1,12 +1,16 @@
 import SwiftUI
 import Shared
 
-struct CoverGrid<Tile: View>: View {
-    let songs: [CatalogSong]
+struct CoverGrid<Item, Header: View, Tile: View>: View {
+    let items: [Item]
+    let key: KeyPath<Item, String>
+    let cover: KeyPath<Item, CatalogSong>
     let catalog: InstalledCatalog
     let game: Game
-    @ViewBuilder let tile: (CatalogSong, CGFloat) -> Tile
-    @AppStorage("catalog.gridColumns") private var savedColumns = 5
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let tile: (Item, CGFloat, Int) -> Tile
+    @State private var headerHeight = 0.0
+    @Binding var savedColumns: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var gestureZoom: Double?
     @State private var lastMagnification: Double?
@@ -18,34 +22,38 @@ struct CoverGrid<Tile: View>: View {
     @State private var scroll = ScrollPosition()
 
     private var geometry: CatalogGridGeometry {
-        CatalogGridGeometry(width: width, count: songs.count, zoom: gestureZoom ?? (savedColumns == 3 ? 1 : 0))
+        CatalogGridGeometry(width: width, count: items.count, zoom: gestureZoom ?? (savedColumns == 3 ? 1 : 0))
     }
 
     var body: some View {
         let layout = geometry
-        let rows = layout.visibleRows(top: lastMagnification == nil ? offset : targetOffset(layout), height: viewport)
+        let rows = layout.visibleRows(top: lastMagnification == nil ? offset - headerHeight : targetOffset(layout) - headerHeight, height: viewport)
         ScrollView {
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                let first = min(songs.count, rows.lowerBound * layout.columns)
-                let end = min(songs.count, rows.upperBound * layout.columns)
-                ForEach(first..<end, id: \.self) { index in
-                    let row = index / layout.columns
-                    let slot = index % layout.columns + (5 - layout.columns) / 2
-                    tile(songs[index], layout.baseSize)
-                        .id(songs[index].id)
-                        .allowsHitTesting(lastMagnification == nil)
-                        .coverSlot(layout, row: row, slot: slot)
-                }
-                if layout.columns == 3 {
-                    ForEach(rows, id: \.self) { row in
-                        preview(row: row, leading: true, layout: layout)
-                        preview(row: row, leading: false, layout: layout)
+            VStack(spacing: 0) {
+                header()
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { headerHeight = $0 }
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                    let first = min(items.count, rows.lowerBound * layout.columns)
+                    let end = min(items.count, rows.upperBound * layout.columns)
+                    ForEach(first..<end, id: \.self) { index in
+                        let row = index / layout.columns
+                        let slot = index % layout.columns + (5 - layout.columns) / 2
+                        tile(items[index], layout.baseSize, layout.columns)
+                            .id(items[index][keyPath: key])
+                            .allowsHitTesting(lastMagnification == nil)
+                            .coverSlot(layout, row: row, slot: slot)
+                    }
+                    if layout.columns == 3 {
+                        ForEach(rows, id: \.self) { row in
+                            preview(row: row, leading: true, layout: layout)
+                            preview(row: row, leading: false, layout: layout)
+                        }
                     }
                 }
+                .frame(height: layout.height, alignment: .topLeading)
+                .clipped()
             }
-            .frame(height: layout.height, alignment: .topLeading)
-            .clipped()
         }
         .contentMargins(.vertical, 0, for: .scrollContent)
         .scrollPosition($scroll)
@@ -60,11 +68,11 @@ struct CoverGrid<Tile: View>: View {
         .simultaneousGesture(MagnifyGesture().onChanged { value in
             let current = geometry
             if lastMagnification == nil {
-                guard !songs.isEmpty else { return }
-                let focus = offset + value.startAnchor.y * viewport
+                guard !items.isEmpty else { return }
+                let focus = offset - headerHeight + value.startAnchor.y * viewport
                 let row = min(current.rowCount - 1, max(0, Int(((focus - current.size / 2) / current.pitch).rounded())))
-                anchorIndex = offset < 1 ? nil : min(songs.count - 1, row * current.columns + current.columns / 2)
-                anchorY = current.center(row: row, slot: 2).y - offset
+                anchorIndex = offset < 1 ? nil : min(items.count - 1, row * current.columns + current.columns / 2)
+                anchorY = headerHeight + current.center(row: row, slot: 2).y - offset
             }
             let pitch = current.pitch * value.magnification / (lastMagnification ?? 1)
             lastMagnification = value.magnification
@@ -87,8 +95,8 @@ struct CoverGrid<Tile: View>: View {
     private func preview(row: Int, leading: Bool, layout: CatalogGridGeometry) -> some View {
         let start = row * 3
         let index = leading ? start - 1 : start + 3
-        let fallback = leading ? min(start + 2, songs.count - 1) : start
-        let song = songs[songs.indices.contains(index) ? index : fallback]
+        let fallback = leading ? min(start + 2, items.count - 1) : start
+        let song = items[items.indices.contains(index) ? index : fallback][keyPath: cover]
         return Jacket(song: song, catalog: catalog, game: game, size: layout.baseSize, radius: 0)
             .id(song.id)
             .coverSlot(layout, row: row, slot: leading ? 0 : 4)
@@ -99,7 +107,7 @@ struct CoverGrid<Tile: View>: View {
     private func targetOffset(_ layout: CatalogGridGeometry) -> Double {
         guard let anchorIndex else { return 0 }
         let center = layout.center(row: anchorIndex / layout.columns, slot: 2)
-        return max(0, min(layout.height - viewport, center.y - anchorY))
+        return max(0, min(headerHeight + layout.height - viewport, headerHeight + center.y - anchorY))
     }
 }
 

@@ -45,6 +45,7 @@ struct SongBrowser: View {
     let player: Profile
     let collection: Bool
     let prepared: PreparedSongs?
+    @AppStorage("catalog.gridColumns") private var columns = 5
     @AppStorage("catalog.grid") private var grid = false
     @AppStorage private var sort: String
     @AppStorage private var ascending: Bool
@@ -123,9 +124,10 @@ struct SongBrowser: View {
                     Button("清除筛选") { filters = SongFilters(game: player.game); text = "" }
                 }
             } else if grid {
-                CoverGrid(songs: results, catalog: catalog, game: player.game) { song, size in
+                CoverGrid(items: results, key: \.id, cover: \.self, catalog: catalog, game: player.game,
+                          header: { EmptyView() }, tile: { song, size, _ in
                     link(song, catalog: catalog, favorite: favorites.contains(song.id), size: size)
-                }.id(filters)
+                }, savedColumns: $columns).id(filters)
             } else {
                 ScrollView {
                     LazyVStack(spacing: mai ? 8 : 10) {

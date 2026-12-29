@@ -138,7 +138,8 @@ struct BestTableView: View {
                 Text("暂无可计入 \(title) 的成绩").foregroundStyle(.secondary)
             }
             ForEach(entries, id: \.play.chart) { entry in
-                let row = BestRow(entry: entry, game: game, catalog: catalog)
+                let row = BestRow(play: entry.play, song: entry.song, title: entry.title,
+                                  maxDxScore: entry.maxDxScore, game: game, catalog: catalog)
                 if let catalog, let song = entry.song {
                     let type = song.charts.first {
                         $0.level() == entry.play.difficulty && $0.scoreType(game: game) == entry.play.chartType
