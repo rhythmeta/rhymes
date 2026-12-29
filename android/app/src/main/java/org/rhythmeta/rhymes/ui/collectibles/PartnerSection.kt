@@ -152,16 +152,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
     }
     val last = voices.lastIndex / VOICES_PER_PAGE
     MochiListSection(header = appString(R.string.text_partner_voice_lines, voices.size)) {
-        if (last > 0) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(appString(R.string.text_previous_page), modifier = Modifier.clickable(page > 0) { page = (page - 1).coerceAtLeast(0) }.padding(12.dp),
-                    color = if (page > 0) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant)
-                Text("${page + 1} / ${last + 1}", style = MochiTheme.textStyles.subhead)
-                Text(appString(R.string.text_next_page), modifier = Modifier.clickable(page < last) { page = (page + 1).coerceAtMost(last) }.padding(12.dp),
-                    color = if (page < last) MochiTheme.colorScheme.primary else MochiTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        VoicePagination(page, last) { page = it }
         voices.drop(page * VOICES_PER_PAGE).take(VOICES_PER_PAGE).forEach { voice ->
             val active = voice == current
             val subtitle = voice.text.takeIf { it.isNotBlank() }?.let { original ->
@@ -174,6 +165,23 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
                 else MorphSymbol(if (active) "square" else "play", label = if (active) appString(R.string.text_stop) else appString(R.string.text_play))
             })
         }
+        VoicePagination(page, last) { page = it }
+    }
+}
+
+@Composable
+private fun VoicePagination(page: Int, last: Int, select: (Int) -> Unit) {
+    if (last <= 0) return
+    val colors = MochiTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(appString(R.string.text_previous_page),
+            modifier = Modifier.clickable(page > 0) { select(page - 1) }.padding(12.dp),
+            color = if (page > 0) colors.primary else colors.onSurfaceVariant)
+        Text("${page + 1} / ${last + 1}", style = MochiTheme.textStyles.subhead)
+        Text(appString(R.string.text_next_page),
+            modifier = Modifier.clickable(page < last) { select(page + 1) }.padding(12.dp),
+            color = if (page < last) colors.primary else colors.onSurfaceVariant)
     }
 }
 
