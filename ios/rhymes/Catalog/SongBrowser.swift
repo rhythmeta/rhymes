@@ -75,7 +75,7 @@ struct SongBrowser: View {
         let initial = prepared?.matching(search)
         Group {
             if let catalog = search.catalog {
-                content(catalog, favorites: search.favorites, rows: results ?? initial)
+                content(catalog, rows: results ?? initial)
                     .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
                                 prompt: "搜索歌曲、艺术家、别名…")
                     .scrollDismissesKeyboard(.interactively)
@@ -115,7 +115,7 @@ struct SongBrowser: View {
         }
     }
 
-    @ViewBuilder private func content(_ catalog: InstalledCatalog, favorites: Set<String>, rows: [CatalogSong]?) -> some View {
+    @ViewBuilder private func content(_ catalog: InstalledCatalog, rows: [CatalogSong]?) -> some View {
         if let results = rows {
             if results.isEmpty {
                 ContentUnavailableView {
@@ -126,13 +126,13 @@ struct SongBrowser: View {
             } else if grid {
                 CoverGrid(items: results, key: \.id, cover: \.self, catalog: catalog, game: player.game,
                           header: { EmptyView() }, tile: { song, size, _ in
-                    link(song, catalog: catalog, favorite: favorites.contains(song.id), size: size)
+                    link(song, catalog: catalog, size: size)
                 }, savedColumns: $columns).id(filters)
             } else {
                 ScrollView {
                     LazyVStack(spacing: mai ? 8 : 10) {
                         ForEach(results, id: \.id) { song in
-                            link(song, catalog: catalog, favorite: favorites.contains(song.id))
+                            link(song, catalog: catalog)
                         }
                     }.padding(.horizontal, mai ? 0 : 16).padding(.vertical, mai ? 12 : 8)
                 }
@@ -142,9 +142,9 @@ struct SongBrowser: View {
         }
     }
 
-    private func link(_ song: CatalogSong, catalog: InstalledCatalog, favorite: Bool, size: CGFloat? = nil) -> some View {
+    private func link(_ song: CatalogSong, catalog: InstalledCatalog, size: CGFloat? = nil) -> some View {
         SongDetailLink(player: player, song: song, catalog: catalog) {
-            SongRow(song: song, favorite: favorite, catalog: catalog, game: player.game,
+            SongRow(song: song, catalog: catalog, game: player.game,
                     plays: plays[song.id] ?? [], gridSize: size, scrollsText: mai)
                 .padding(.horizontal, mai && size == nil ? 16 : 0)
         }

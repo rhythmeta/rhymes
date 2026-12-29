@@ -5,7 +5,6 @@ struct SongRow: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let song: CatalogSong
-    let favorite: Bool
     let catalog: InstalledCatalog
     let game: Game
     var plays: [Play] = []
@@ -59,11 +58,9 @@ struct SongRow: View {
     }
 
     @ViewBuilder private var status: some View {
-        if !song.playable || favorite {
-            HStack(spacing: 3) {
-                if !song.playable { Image(systemName: "nosign").accessibilityLabel("当前服务器不可玩") }
-                if favorite { Image(systemName: "heart.fill").foregroundStyle(.pink).accessibilityLabel("已收藏") }
-            }.font(.caption2.bold()).padding(3).background(.regularMaterial, in: .capsule)
+        if !song.playable {
+            Image(systemName: "nosign").accessibilityLabel("当前服务器不可玩")
+                .font(.caption2.bold()).padding(3).background(.regularMaterial, in: .capsule)
         }
     }
 

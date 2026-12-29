@@ -55,8 +55,7 @@ struct RandomSongs: View {
     }
 
     private func content(_ catalog: InstalledCatalog?) -> some View {
-        let favorites: Set<String> = filters.favorites || !results.isEmpty ? store.favorites(game) : []
-        let query = Query(catalog: catalog, filters: filters, favorites: filters.favorites ? favorites : [])
+        let query = Query(catalog: catalog, filters: filters, favorites: filters.favorites ? store.favorites(game) : [])
         let history = History(library: results.isEmpty ? nil : store.library, ids: Set(results.map(\.id)))
         return ScrollView {
             VStack(spacing: 24) {
@@ -93,7 +92,7 @@ struct RandomSongs: View {
                         ForEach(results.indices, id: \.self) { index in
                             let song = results[index]
                             SongDetailLink(player: player, song: song, catalog: catalog) {
-                                SongRow(song: song, favorite: favorites.contains(song.id), catalog: catalog,
+                                SongRow(song: song, catalog: catalog,
                                         game: game, plays: plays[song.id] ?? [], scrollsText: true)
                             }
                             .transition(reduceMotion ? .identity : .asymmetric(
