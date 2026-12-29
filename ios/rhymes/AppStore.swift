@@ -51,6 +51,10 @@ extension VersionIndex {
     private(set) var archive: IosArchive?
     var library: Shared.Library? { archive?.library }
     let cloud = CloudAccount()
+    let fishImport = ScoreImportSession(.fish)
+    let lxnsImport = ScoreImportSession(.lxns)
+    let astroImport = ScoreImportSession(.astro)
+    let otogameImport = ScoreImportSession(.otogame)
     var error: String?
 
     init() {

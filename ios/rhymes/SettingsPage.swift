@@ -2,6 +2,7 @@ import SwiftUI
 import Shared
 
 struct SettingsPage: View {
+    @Environment(AppStore.self) private var store
     @AppStorage("appearance") private var appearance = "system"
     @State private var replay = false
     @State private var pending: String?
@@ -80,25 +81,28 @@ struct SettingsPage: View {
 
     private var imports: some View {
         Section {
-            pendingRow("从 Diving Fish 导入成绩", "fish.fill", .blue)
-            pendingRow("从 LXNS 导入成绩", "snowflake", .cyan)
+            NavigationLink { ScoreImportPage(session: store.fishImport) } label: {
+                SettingsRowLabel(title: "从 Diving Fish 导入成绩", icon: "fish.fill", color: .blue)
+            }
+            NavigationLink { ScoreImportPage(session: store.lxnsImport) } label: {
+                SettingsRowLabel(title: "从 LXNS 导入成绩", icon: "snowflake", color: .cyan)
+            }
             if mai {
-                pendingRow("从 AstroDX 导入成绩", "externaldrive.fill", .teal)
+                NavigationLink { ScoreImportPage(session: store.astroImport) } label: {
+                    SettingsRowLabel(title: "从 AstroDX 导入成绩", icon: "externaldrive.fill", color: .teal)
+                }
                 if player.server == .cn { pendingRow("通过 SGWCMAID 导入", "qrcode", .green) }
                 if player.server == .intl { pendingRow("通过 SDGA 导入", "globe.asia.australia.fill", .indigo) }
             }
             if player.server == .jp {
-                pendingRow("从 Otogame 导入成绩",
-                           "clock.arrow.trianglehead.counterclockwise.rotate.90", .orange)
+                NavigationLink { ScoreImportPage(session: store.otogameImport) } label: {
+                    SettingsRowLabel(title: "从 Otogame 导入成绩", icon: store.otogameImport.source.symbol, color: .orange)
+                }
             }
-            if mai {
-                Toggle("同步成绩", isOn: .constant(false)).disabled(true)
-            } else {
+            if !mai {
                 pendingRow("存档导入", "archivebox.fill", .teal)
             }
-        } header: { Text("成绩同步") } footer: {
-            Text("成绩导入和同步尚未接入 rhymes。")
-        }
+        } header: { Text("成绩同步") }
     }
 
     private func pendingRow(_ title: String, _ symbol: String, _ color: Color) -> some View {

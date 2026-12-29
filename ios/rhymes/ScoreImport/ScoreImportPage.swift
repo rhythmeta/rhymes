@@ -1,0 +1,189 @@
+import SafariServices
+import Shared
+import SwiftUI
+
+struct AuthorizationPage: Identifiable, UIViewControllerRepresentable {
+    let id = UUID()
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+struct ScoreImportPage: View {
+    @Environment(AppStore.self) private var store
+    @Bindable var session: ScoreImportSession
+    @FocusState private var editingCode: Bool
+    @State private var confirm = false
+    @State private var loginGame: Game?
+
+    var body: some View {
+        Group {
+            if let data = store.library, let player = data.active {
+                HomeProfileSwitcher(player: player, profiles: data.profiles, rating: rating, selectProfile: store.select) { card in
+                    ScrollViewReader { proxy in
+                        List {
+                            Section {
+                                HStack(spacing: 16) {
+                                    Image(systemName: session.source.symbol)
+                                        .font(.system(size: 32, weight: .semibold))
+                                        .foregroundStyle(.tint)
+                                        .frame(width: 48, height: 48).accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(headerTitle).font(.headline)
+                                        Text(description(player.game))
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }.padding(.vertical, 10)
+                            }
+                            Section {
+                                card.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                            } header: { Text("你正在操作：").textCase(nil) }
+                            if let notice = session.notice {
+                                Section { ImportResultCard(notice: notice) }
+                            }
+                            let state = store.state(player.game)
+                            if session.busy {
+                                progress
+                            } else if session.source == .astro && player.game != .maimai {
+                                Text("请切换至 maimai DX 档案。").foregroundStyle(.secondary)
+                            } else if session.source == .otogame && player.server != .jp {
+                                Text("请切换至日服档案。").foregroundStyle(.secondary)
+                            } else if let catalog = state.catalog, catalog.songs[player.server]?.isEmpty == false {
+                                controls(player, catalog)
+                            } else if state.status == nil || state.status?.stage == .restoring {
+                                HStack { ProgressView(); Text("正在读取曲库").foregroundStyle(.secondary) }
+                            } else {
+                                Section {
+                                    NavigationLink { Downloads() } label: {
+                                        SettingsRowLabel(title: "下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
+                                    }
+                                } footer: { Text("导入前需要下载当前档案对应的曲库。") }
+                            }
+                        }
+                        .listStyle(.insetGrouped)
+                        .scrollDismissesKeyboard(.interactively)
+                        .task(id: editingCode) {
+                            guard editingCode else { return }
+                            try? await Task.sleep(for: .milliseconds(300))
+                            if !Task.isCancelled { withAnimation { proxy.scrollTo("lxns-code", anchor: .bottom) } }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("从 \(session.name) 导入")
+        .navigationBarTitleDisplayMode(.large)
+        .onAppear { session.clearNotice(); session.refresh() }
+        .onDisappear { session.clearNotice() }
+        .navigationDestination(item: $loginGame) { game in
+            if let otogame = session.otogame { OtogameLogin(session: otogame, game: game) }
+        }
+        .sheet(item: $session.browser) { $0 }
+        .alert("解除 \(session.name) 授权？", isPresented: $confirm) {
+            Button("取消", role: .cancel) {}
+            Button("解除授权", role: .destructive) {
+                if let player = store.library?.active { session.disconnect(player) }
+            }
+        } message: { Text("本机所有档案都需要重新授权，已导入的成绩不会被删除。") }
+    }
+
+    private var headerTitle: String {
+        switch session.source {
+        case .fish: "水鱼查分器"
+        case .lxns: "落雪咖啡屋"
+        case .astro: "AstroDX 存档导入"
+        case .otogame: "Otogame 游玩记录"
+        }
+    }
+
+    private func description(_ game: Game) -> String {
+        switch session.source {
+        case .astro: "选择 AstroDX cache 文件，导入最佳成绩。"
+        case .otogame: game == .maimai
+            ? "同步日服最近四页游玩记录。有 DX Pass 数据时也会更新最佳成绩。"
+            : "同步日服最近四页游玩记录，自动跳过重复记录。"
+        default: "导入 \(game.label) 成绩，保留已有记录。"
+        }
+    }
+
+    private func rating(_ player: Profile) -> Double? {
+        let state = store.state(player.game)
+        return store.library?.best(profile: player, catalog: state.catalog,
+            automaticVersion: state.versions.current(player.game, player.server))?.rating
+    }
+
+    private var progress: some View {
+        Section {
+            HStack(spacing: 12) {
+                ProgressView().frame(width: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.phase.rawValue).font(.headline)
+                    if let target = session.target, target.id != store.library?.active?.id {
+                        Text("本次任务仍属于 \(target.name) · \(target.game.label) · \(target.server.label)")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if session.canCancel { Button("取消") { session.cancel() }.buttonStyle(.borderless) }
+            }.padding(.vertical, 6)
+            if let (page, total) = session.pageProgress, session.phase == .fetching {
+                ProgressView(value: Double(page), total: Double(total)) {
+                    Text("已获取 \(page) / \(total) 页").font(.footnote)
+                }
+            }
+            if !session.deviceCode.isEmpty {
+                LabeledContent("设备验证码") {
+                    Text(session.deviceCode).font(.body.monospaced().bold()).foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                }
+            }
+            if let url = session.deviceURL {
+                ImportActionRow(title: "返回授权页面", symbol: "safari.fill", tint: .indigo, opensBrowser: true) {
+                    session.browser = AuthorizationPage(url: url)
+                }
+            }
+        } footer: {
+            if session.deviceURL != nil { Text("在水鱼查分器确认授权后，成绩会自动导入。") }
+        }
+    }
+
+    @ViewBuilder private func controls(_ player: Profile, _ catalog: InstalledCatalog) -> some View {
+        if session.source == .astro {
+            AstroImportControls(session: session, player: player, catalog: catalog)
+        } else if let otogame = session.otogame {
+            OtogameControls(session: session, otogame: otogame, player: player, catalog: catalog, loginGame: $loginGame)
+        } else if session.connected {
+            Section {
+                HStack(spacing: 12) {
+                    ImportIcon(symbol: "checkmark.shield.fill", tint: .green)
+                    LabeledContent("授权状态") { Text("已连接").foregroundStyle(.green) }
+                }
+                ImportActionRow(title: "快速导入", symbol: "arrow.triangle.2.circlepath", tint: session.fish ? .blue : .cyan) {
+                    session.start(player, catalog: catalog, code: nil, store: store)
+                }
+            } header: { Text("已绑定 \(session.name)").textCase(nil) } footer: {
+                Text("本机所有档案共用此授权，成绩只会导入所选档案。")
+            }
+            Section("账号管理") {
+                Button("解除授权", role: .destructive) { confirm = true }
+            }
+        } else if session.fish {
+            Section {
+                ImportActionRow(title: "连接并导入", symbol: "person.badge.key", tint: .blue, opensBrowser: true) {
+                    session.start(player, catalog: catalog, code: nil, store: store)
+                }
+            } header: { Text("OAuth 授权").textCase(nil) } footer: {
+                Text("在水鱼查分器网页中完成授权，rhymes 不会保存你的密码。本机所有档案共用此授权。")
+            }
+        } else {
+            LXNSAuthorization(editing: $editingCode, authorize: { session.authorize(player) }) { code in
+                session.start(player, catalog: catalog, code: code, store: store)
+            }
+        }
+    }
+}
