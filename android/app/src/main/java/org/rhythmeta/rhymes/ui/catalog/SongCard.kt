@@ -31,37 +31,26 @@ import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private val levels = listOf("BAS", "ADV", "EXP", "MAS", "Re:M", "ULT", "WE")
-private val maiLight = listOf(0xFF36BF63, 0xFFFCA13B, 0xFFF7536A, 0xFFA34EE4, 0xFFE3BDFC)
-private val maiDark = listOf(0xFF2A974E, 0xFFC8802D, 0xFFC54153, 0xFF813DB4, 0xFFBF8CFC)
-private val chuni = listOf(0xFF65B94A, 0xFFE6BD31, 0xFFE34A47, 0xFF9A50C9, 0xFF5D5D66, 0xFFE32655, 0xFF4AA8C2)
-internal val worldsEnd = listOf(0, 1, 2, 3, 4, 6).map { Color(chuni[it]) }
+internal val worldsEnd = ChartPalette.worldsEnd.map { Color(it) }
 
-internal fun SongRow.progressCharts(game: Game): List<CatalogChart> {
-    val charts = song?.charts ?: return listOfNotNull(play?.let { CatalogChart(it.chartType, it.difficulty, it.constant) })
-    val standard = charts.filter { it.type.lowercase() in listOf("std", "standard") }
-    val preferred = when (game) {
-        Game.MAIMAI -> charts.filter { it.type.equals("dx", true) }.ifEmpty { standard }
-        Game.CHUNITHM -> standard + charts.filter { it.type.equals("we", true) }
-    }
-    return preferred.ifEmpty { charts }.distinctBy { it.level() }.sortedByDescending { levels.indexOf(it.level()) }
-}
+internal fun SongRow.progressCharts(game: Game): List<CatalogChart> =
+    song?.let { ChartPalette.progressCharts(game, it) }
+        ?: listOfNotNull(play?.let { CatalogChart(it.chartType, it.difficulty, it.constant) })
 
-internal fun chartColor(game: Game, level: String, dark: Boolean): Color {
-    val palette = if (game == Game.CHUNITHM) chuni else if (dark) maiDark else maiLight
-    return Color(palette.getOrNull(levels.indexOf(level)) ?: if (dark) 0xFFBB38B9 else 0xFFEC48E9)
-}
+internal fun chartColor(game: Game, level: String, dark: Boolean): Color =
+    Color(ChartPalette.color(game, level, dark))
 
 internal fun chartBrush(level: String, color: Color, dot: Boolean, alpha: Float = 1f): Brush = when (level) {
     "WE" -> if (dot) Brush.sweepGradient(worldsEnd) else Brush.verticalGradient(
         if (alpha == 1f) worldsEnd else worldsEnd.map { it.copy(alpha = alpha) }
     )
     "ULT" -> {
-        val black = Color(0xFF09090C).copy(alpha = alpha)
-        val red = color.copy(alpha = alpha)
-        Brush.linearGradient(0f to black, 0.2f to black, 0.43f to red, 0.55f to red,
-            0.64f to black, 0.83f to black, 1f to red, start = Offset(0f, 64f),
-            end = Offset(64f, 0f), tileMode = TileMode.Repeated)
+        val period = ChartPalette.ultimaPeriod
+        val stops = ChartPalette.ultimaStops.zip(ChartPalette.ultimaColors) { stop, argb ->
+            stop to Color(argb).copy(alpha = alpha)
+        }
+        Brush.linearGradient(*stops.toTypedArray(), start = Offset(0f, period),
+            end = Offset(period, 0f), tileMode = TileMode.Repeated)
     }
     else -> SolidColor(color.copy(alpha = alpha))
 }

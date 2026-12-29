@@ -36,12 +36,7 @@ private val difficultyGradients = mapOf(
     "ultima" to chartBrush("ULT", chartColor(Game.CHUNITHM, "ULT", dark = false), dot = false),
     "world's end" to Brush.horizontalGradient(worldsEnd),
 )
-private val chartColors = mapOf(
-    "basic" to Color(0xFF238449), "advanced" to Color(0xFFAF6400),
-    "expert" to Color(0xFFCB3552), "master" to Color(0xFF813FC1),
-    "remaster" to Color(0xFF9B55B3), "dx" to Color(0xFFC05900),
-    "std" to Color(0xFF236FC0), "utage" to Color(0xFFBC357F),
-)
+private val chartColors = ChartPalette.filterColors.mapValues { Color(it.value) }
 
 @Composable
 internal fun CatalogFilterSheet(
