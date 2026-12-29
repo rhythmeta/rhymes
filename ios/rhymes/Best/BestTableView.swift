@@ -4,12 +4,16 @@ import SwiftUI
 struct BestTableView: View {
     let player: Profile
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var scheme
     @State private var options: BestOptions
     @State private var showingRecent = true
     @State private var showingSettings = false
     @State private var loadedRequest: Request?
     @State private var result: BestPoster?
     @State private var error: String?
+    @State private var exportAction: BestImageExport?
+    @State private var share: BestShare?
+    @State private var toast = DetailToast()
     private var game: Game { player.game }
 
     init(player: Profile) {
@@ -54,13 +58,58 @@ struct BestTableView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Best 表设置", systemImage: "slider.horizontal.3") { showingSettings = true }
                     .labelStyle(.iconOnly).tint(options == BestOptions(game: game) ? Color.primary : .orange)
+                    .disabled(exportAction != nil)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if exportAction != nil {
+                    ProgressView().controlSize(.small).accessibilityLabel("正在导出图片")
+                } else {
+                    Menu("导出图片", systemImage: "square.and.arrow.up") {
+                        Button("保存到相册", systemImage: "arrow.down.to.line") { exportAction = .save }
+                        Button("分享", systemImage: "square.and.arrow.up") { exportAction = .share }
+                    }
+                    .tint(.primary)
+                    .disabled(result == nil || loadedRequest != request)
+                }
             }
         }
         .sheet(isPresented: $showingSettings) {
             BestSettingsSheet(player: player, data: data, options: $options)
         }
+        .sheet(item: $share) { item in item }
+        .modifier(DetailToastModifier(toast: toast))
         .onChange(of: options) { options.persist(for: player) }
         .task(id: request) { await load(request, versions: data.versions) }
+        .task(id: exportAction) {
+            guard let exportAction else { return }
+            defer { self.exportAction = nil }
+            guard let result, loadedRequest == request else { return }
+            let version = request.options.version ?? player.gameVersion ?? data.versions.current(game, player.server)
+            let document = B50ExportDocument(player: player, table: result, options: request.options,
+                version: data.versions.badge(game: game, version: version), dark: scheme == .dark)
+            await export(document, action: exportAction)
+        }
+    }
+
+    private func export(_ document: B50ExportDocument, action: BestImageExport) async {
+        do {
+            let url = try await BestImageExport.file(for: document)
+            guard !Task.isCancelled else { try? FileManager.default.removeItem(at: url); return }
+            switch action {
+            case .share:
+                share = BestShare(url: url)
+            case .save:
+                defer { try? FileManager.default.removeItem(at: url) }
+                do {
+                    try await BestImageExport.saveToAlbum(url)
+                    toast.show("图片已保存到相册")
+                } catch {
+                    if !Task.isCancelled { toast.show("保存失败") }
+                }
+            }
+        } catch {
+            if !Task.isCancelled { toast.show("导出图片失败") }
+        }
     }
 
     private func load(_ request: Request, versions: VersionIndex) async {

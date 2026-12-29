@@ -10,6 +10,15 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/ainame/Swift-WebP",
+      "version": {
+        "up-to-next-major-version": "0.7.0",
+      },
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "rhymes", "target-membership": [ "rhymes" ] },
     {
@@ -47,6 +56,13 @@
         "frameworks",
         "resources",
       ],
+      "package-product-members": [
+        {
+          "package": "Swift-WebP",
+          "product-name": "WebP",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
@@ -65,7 +81,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "rhymes",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
-        "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "保存歌曲封面到相册。",
+        "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "保存歌曲封面和成绩图片到相册。",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]": "YES",
