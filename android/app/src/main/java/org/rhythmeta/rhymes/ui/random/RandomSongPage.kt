@@ -80,7 +80,7 @@ internal fun RandomSongPage(
         }
     }
     val scores = remember(history) {
-        history.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
+        history.filterNot { it.historyOnly }.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
     }
     val sheet = rememberMochiSheetState()
     val colors = MochiTheme.colorScheme

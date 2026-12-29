@@ -55,7 +55,7 @@ internal fun CollectibleDetailPage(
         }
     }
     val scores = remember(history, refs) {
-        if (refs.isEmpty()) emptyMap() else history.groupBy { it.chart }
+        if (refs.isEmpty()) emptyMap() else history.filterNot { it.historyOnly }.groupBy { it.chart }
             .mapValues { (_, plays) -> plays.maxBy { it.result.pointsValue }.result }
     }
     fun copy(value: String) {

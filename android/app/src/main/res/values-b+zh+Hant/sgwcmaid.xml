@@ -1,0 +1,13 @@
+<resources>
+    <string name="sgwcmaid_input_footer">"符合譜面的成績將被機台紀錄覆蓋。"</string>
+    <string name="sgwcmaid_error_sessionbusy">"帳號仍在其他地方登入，請等待約 15 分鐘後重試。"</string>
+    <string name="sgwcmaid_error_keychipmissing">"未設定 SGWCMAID 匯入所需的 keychip。"</string>
+    <string name="sgwcmaid_error_network">"無法連線至 SGWCMAID 服務。"</string>
+    <string name="sgwcmaid_error_timeout">"SGWCMAID 要求逾時。"</string>
+    <string name="sgwcmaid_error_credentials">"SGWCMAID 服務未傳回有效憑證。"</string>
+    <string name="sgwcmaid_error_service">"SGWCMAID 服務暫時無法使用，請稍後再試。"</string>
+    <string name="sgwcmaid_error_login">"無法登入舞萌伺服器。"</string>
+    <string name="sgwcmaid_action_import">"匯入樂曲"</string>
+    <string name="sgwcmaid_bind">"匯入成功後，玩家將綁定到目前的檔案。"</string>
+    <string name="sgwcmaid_rebind">"匯入其他玩家的成績會取代目前檔案的綁定。"</string>
+</resources>

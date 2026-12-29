@@ -1,0 +1,13 @@
+<resources>
+    <string name="sgwcmaid_input_footer">"Matched charts are replaced with the cabinet's copy."</string>
+    <string name="sgwcmaid_error_sessionbusy">"The account is still logged in elsewhere. Wait about 15 minutes and try again."</string>
+    <string name="sgwcmaid_error_keychipmissing">"No keychip is configured for SGWCMAID import."</string>
+    <string name="sgwcmaid_error_network">"Could not reach the SGWCMAID service."</string>
+    <string name="sgwcmaid_error_timeout">"The SGWCMAID request timed out."</string>
+    <string name="sgwcmaid_error_credentials">"The SGWCMAID service did not return valid credentials."</string>
+    <string name="sgwcmaid_error_service">"The SGWCMAID service is temporarily unavailable. Try again later."</string>
+    <string name="sgwcmaid_error_login">"Could not log in to the maimai server."</string>
+    <string name="sgwcmaid_action_import">"Import music"</string>
+    <string name="sgwcmaid_bind">"A successful import links this player to the current profile."</string>
+    <string name="sgwcmaid_rebind">"Importing another player’s scores replaces the current link."</string>
+</resources>

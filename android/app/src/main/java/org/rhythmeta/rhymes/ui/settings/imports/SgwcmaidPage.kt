@@ -1,6 +1,10 @@
 package org.rhythmeta.rhymes.ui.settings.imports
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import ui.feice.mochi.theme.MochiTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,13 +74,21 @@ internal fun SgwcmaidPage(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (saving) appString(R.string.text_cannot_save_scores_check_the_target_profile) else when ((e as? DirectImportException)?.code) {
-                    "sgwcmaid_not_configured", "chime_keychip_missing" -> appString(R.string.text_missing_sgwcmaid_configuration)
+                val code = (e as? DirectImportException)?.code.orEmpty()
+                val message = if (saving) appString(R.string.text_cannot_save_scores_check_the_target_profile) else when (code) {
+                    "chime_keychip_missing" -> appString(R.string.sgwcmaid_error_keychipmissing)
+                    "chime_empty_credentials" -> appString(R.string.sgwcmaid_error_credentials)
+                    "sgwcmaid_not_configured" -> appString(R.string.text_missing_sgwcmaid_configuration)
                     "chime_code_invalid_or_expired", "invalid_sgwcmaid" -> appString(R.string.text_invalid_or_expired_code_scan_again)
                     "chime_code_already_used" -> appString(R.string.text_code_already_used_scan_again)
                     "sgwcmaid_binding_invalid" -> appString(R.string.text_linked_player_not_found_unlink_and_scan)
-                    "game_account_already_logged_in", "game_login_100" -> appString(R.string.text_still_signed_in_at_the_cabinet_end_detail)
-                    else -> appString(R.string.text_check_your_connection_and_cabinet_region_retry)
+                    "game_account_already_logged_in", "game_login_100" -> appString(R.string.sgwcmaid_error_sessionbusy)
+                    else -> appString(when {
+                        e is java.net.SocketTimeoutException || code == "chime_timeout" -> R.string.sgwcmaid_error_timeout
+                        e is java.io.IOException || code == "chime_network" -> R.string.sgwcmaid_error_network
+                        code.startsWith("game_login_") -> R.string.sgwcmaid_error_login
+                        else -> R.string.sgwcmaid_error_service
+                    })
                 }
                 notice = ImportNotice(appString(R.string.text_import_failed), message)
             } finally {
@@ -123,12 +135,21 @@ internal fun SgwcmaidPage(
             }
         }
         val token = remember(code) { SgwcmaidDeepLink.extractCode(code) }
-        MochiListSection(header = appString(R.string.text_sgwcmaid_code_detail), footer = if (code.isNotBlank() && token == null) appString(R.string.text_enter_the_full_sgwcmaid_code_or_cabinet) else null) {
+        val hint = when {
+            code.isNotBlank() && token == null -> R.string.text_enter_the_full_sgwcmaid_code_or_cabinet
+            binding != null -> R.string.sgwcmaid_rebind
+            else -> R.string.sgwcmaid_bind
+        }
+        MochiListSection(header = appString(R.string.text_sgwcmaid_code_detail),
+            footer = appString(R.string.sgwcmaid_input_footer) + "\n" + appString(hint)) {
             Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                MochiTextField(code, { changeCode(it.take(8192)) }, Modifier.fillMaxWidth(), placeholder = appString(R.string.text_paste_code_or_qr_link))
+                MochiTextField(code, { changeCode(it.take(8192)) }, Modifier.fillMaxWidth(),
+                    placeholder = appString(R.string.text_paste_code_or_qr_link), singleLine = false, maxLines = 6,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    textStyle = MochiTheme.textStyles.body.copy(fontFamily = FontFamily.Monospace))
             }
         }
-        ImportButton(appString(R.string.text_import_scores), "download", enabled = token != null) { token?.let { start(it) } }
+        ImportButton(appString(R.string.sgwcmaid_action_import), "download", enabled = token != null) { token?.let { start(it) } }
     }
     MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = appString(R.string.text_unlink_player),
         message = appString(R.string.text_only_this_profile_will_be_unlinked_imported),

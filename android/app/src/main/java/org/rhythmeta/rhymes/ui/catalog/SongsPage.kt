@@ -82,7 +82,7 @@ internal fun SongBrowser(
     val catalog = LocalCatalogs.current[profile?.game]
     val inFolder = remove != null
     val bestScores = remember(history) {
-        history.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
+        history.filterNot { it.historyOnly }.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
     }
     var query by rememberSaveable { mutableStateOf("") }
     val searchFocus = remember { FocusRequester() }

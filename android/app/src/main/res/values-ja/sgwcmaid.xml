@@ -1,0 +1,13 @@
+<resources>
+    <string name="sgwcmaid_input_footer">"一致した譜面のスコアは筐体の記録で置き換えられます。"</string>
+    <string name="sgwcmaid_error_sessionbusy">"アカウントは他の場所でログインしたままです。約 15 分待ってから再度お試しください。"</string>
+    <string name="sgwcmaid_error_keychipmissing">"SGWCMAID インポート用のキーチップが設定されていません。"</string>
+    <string name="sgwcmaid_error_network">"SGWCMAID サービスに接続できませんでした。"</string>
+    <string name="sgwcmaid_error_timeout">"SGWCMAID のリクエストがタイムアウトしました。"</string>
+    <string name="sgwcmaid_error_credentials">"SGWCMAID サービスから有効な認証情報が返されませんでした。"</string>
+    <string name="sgwcmaid_error_service">"SGWCMAID サービスは一時的に利用できません。時間をおいて再度お試しください。"</string>
+    <string name="sgwcmaid_error_login">"舞萌サーバーにログインできませんでした。"</string>
+    <string name="sgwcmaid_action_import">"楽曲をインポート"</string>
+    <string name="sgwcmaid_bind">"インポートに成功すると、現在のプロフィールとプレイヤーが連携されます。"</string>
+    <string name="sgwcmaid_rebind">"別のプレイヤーのスコアをインポートすると、現在の連携が置き換わります。"</string>
+</resources>
