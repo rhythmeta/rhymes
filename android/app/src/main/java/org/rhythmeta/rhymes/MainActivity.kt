@@ -629,7 +629,8 @@ internal fun Rhymes(
                     fun showItem(item: Collectible, from: String?) {
                         if (nav.current == route) {
                             keyboard?.hide()
-                            nav.push("COLLECTIBLE:${item.key}", from = from)
+                            val artwork = from?.takeIf { it.startsWith("collectible:") && item.imageUrl != null }
+                            nav.push("COLLECTIBLE:${item.key}:${Uri.encode(artwork.orEmpty())}", from = from)
                         }
                     }
                     val items = catalog?.collectibles.orEmpty()
@@ -640,9 +641,14 @@ internal fun Rhymes(
                         val ref = remember(route) { CollectibleSong(args[1].toIntOrNull(), Uri.decode(args[2])) }
                         UnlistedSongPage(ref, items, ::back, ::showItem)
                     } else {
-                        val item = remember(route, catalog) { items.find { it.key == route.substringAfter(':') } }
+                        val args = remember(route) { route.split(':', limit = 3) }
+                        val item = remember(route, catalog) { items.find { it.key == args[1] } }
+                        val source = remember(route) { args.getOrNull(2)?.let { Uri.decode(it) }?.ifEmpty { null } }
+                        // A related collectible can itself be the parent on the return flight.
+                        val parent = remember(route) { nav.backStack.dropLast(1).lastOrNull() }
                         if (catalog == null || item == null) LaunchedEffect(route) { back() }
                         else CollectibleDetailPage(item, catalog, profile, history, save, ::back, ::showItem,
+                            artworkSource = source.takeIf { nav.current == route || nav.current == parent },
                             showSong = { source, from, chart -> open(Page.SONG, from, source, chart) },
                             unlisted = { ref ->
                                 if (nav.current == route) nav.push("UNLISTED:${ref.id ?: ""}:${Uri.encode(ref.title)}")

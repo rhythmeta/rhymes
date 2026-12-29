@@ -2,12 +2,15 @@ package org.rhythmeta.rhymes.ui.collectibles
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.imageLoader
+import coil.request.ImageRequest
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -81,18 +84,36 @@ internal object CollectibleImages {
     }
 }
 
+// Keep only file references. Coil owns the bitmaps for both ends of the transition.
+private val recentArtwork = LruCache<String, File>(128)
+
 @Composable
 internal fun CollectibleImage(url: String, label: String, modifier: Modifier, onError: () -> Unit) {
     val context = LocalContext.current.applicationContext
     key(url) {
         val latestError by rememberUpdatedState(onError)
-        val local by produceState<File?>(null, url) {
+        val local by produceState<File?>(recentArtwork.get(url), url) {
+            if (value != null) return@produceState
             try {
-                value = requireNotNull(CollectibleImages.resolve(context, url))
+                val file = requireNotNull(CollectibleImages.resolve(context, url))
+                recentArtwork.put(url, file)
+                value = file
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { latestError() }
         }
-        AsyncImage(local, label, modifier, contentScale = ContentScale.Fit,
-            onError = { if (local != null) latestError() })
+        val file = local
+        if (file == null) {
+            Spacer(modifier)
+        } else {
+            val request = remember(context, file) {
+                val size = if (file.parentFile?.name == "frame") 1080 else 768
+                ImageRequest.Builder(context).data(file).size(size).build()
+            }
+            AsyncImage(request, label, modifier, contentScale = ContentScale.Fit,
+                onError = {
+                    recentArtwork.remove(url)
+                    latestError()
+                })
+        }
     }
 }

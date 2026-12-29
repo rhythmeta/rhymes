@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,6 +24,7 @@ import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.ui.catalog.SongCard
 import org.rhythmeta.rhymes.ui.catalog.asRow
 import org.rhythmeta.rhymes.ui.components.AvatarFiles
+import org.rhythmeta.rhymes.ui.components.activeArtworkSource
 import org.rhythmeta.rhymes.ui.components.TitleRibbon
 import org.rhythmeta.rhymes.ui.components.displayName
 import org.rhythmeta.rhymes.ui.song.jacketMenuItems
@@ -36,7 +38,7 @@ import ui.feice.mochi.theme.MochiTheme
 internal fun CollectibleDetailPage(
     entry: Collectible, catalog: InstalledCatalog, profile: Profile, history: List<Play>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, showItem: (Collectible, String?) -> Unit,
-    showSong: (String, String, String?) -> Unit, unlisted: (CollectibleSong) -> Unit,
+    artworkSource: String?, showSong: (String, String, String?) -> Unit, unlisted: (CollectibleSong) -> Unit,
 ) {
     val context = LocalContext.current
     val toast = rememberMochiToastState()
@@ -64,7 +66,10 @@ internal fun CollectibleDetailPage(
     val title = entry.kind == "title"
     val selected = if (title) profile.title == entry.name else profile.avatarFile?.startsWith("icon-${entry.id}-") == true
     val field = if (title) appString(R.string.text_titles) else appString(R.string.text_icons)
-    MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
+    val list = rememberLazyListState()
+    val activeArtwork = activeArtworkSource(artworkSource, list, rememberMochiNavSettled())
+    MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_details), listState = list,
+        navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
         item {
             MochiListSection {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -75,7 +80,7 @@ internal fun CollectibleDetailPage(
                         MochiContextMenu(
                             items = jacketMenuItems(entry.imageUrl, entry.displayName) { toast.show(it) },
                             enabled = entry.imageUrl != null, shape = RoundedCornerShape(12.dp), cornerRadius = 12.dp,
-                        ) { CollectibleArtwork(entry, large = true) }
+                        ) { CollectibleArtwork(entry, activeArtwork, large = true) }
                         Text(entry.displayName, modifier = nameModifier, style = MochiTheme.textStyles.navTitle)
                     }
                     Text("ID ${entry.id}", modifier = Modifier.clickable { copy(entry.id.toString()) },
@@ -113,12 +118,15 @@ internal fun CollectibleDetailPage(
             val related = associated[kind].orEmpty()
             if (related.isNotEmpty()) item {
                 MochiListSection(header = label) {
+                    val surface = MochiDefaults.groupedContainer()
                     related.forEach { other ->
+                        val from = other.imageUrl?.let { "collectible:related:${entry.key}:${other.key}" }
                         MochiListRow(other.displayName, subtitle = "ID ${other.id}", chevron = true,
+                            modifier = if (from == null) Modifier else Modifier.mochiNavSource(from, 16.dp, surface),
                             leadingStyle = MochiListLeadingStyle.Tile,
                             leadingSize = if (kind == "partner") 72.dp else 56.dp,
-                            leading = { CollectibleArtwork(other) },
-                            onClick = { showItem(other, null) })
+                            leading = { CollectibleArtwork(other, from) },
+                            onClick = { showItem(other, from) })
                     }
                 }
             }

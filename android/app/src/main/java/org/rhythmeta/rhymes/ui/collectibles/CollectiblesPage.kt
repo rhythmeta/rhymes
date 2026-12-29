@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,7 +132,7 @@ internal fun CollectibleCard(
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if (item.kind == "title") TitleRibbon(item.displayName, item.rare)
             else {
-                CollectibleArtwork(item)
+                CollectibleArtwork(item, from)
                 Text(item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MochiTheme.textStyles.subhead)
             }
             Text("ID ${item.id}", style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
@@ -140,7 +141,7 @@ internal fun CollectibleCard(
 }
 
 @Composable
-internal fun CollectibleArtwork(item: Collectible, large: Boolean = false) {
+internal fun CollectibleArtwork(item: Collectible, source: String?, large: Boolean = false) {
     val ratio = when (item.kind) {
         "plate" -> 720f / 116f
         "frame" -> 1080f / 452f
@@ -148,8 +149,11 @@ internal fun CollectibleArtwork(item: Collectible, large: Boolean = false) {
     }
     val size = if (large && ratio == 1f) Modifier.size(210.dp) else Modifier.fillMaxWidth().aspectRatio(ratio)
     val url = item.imageUrl
-    Box(size, contentAlignment = Alignment.Center) {
-        var missing by remember(url) { mutableStateOf(url == null) }
+    var missing by remember(url) { mutableStateOf(url == null) }
+    val artwork = if (missing || source == null) size else size.mochiNavSharedElement(
+        "collectible-art:$source", contentScale = ContentScale.Fit,
+    )
+    Box(artwork, contentAlignment = Alignment.Center) {
         if (url != null) CollectibleImage(url, item.displayName, Modifier.fillMaxSize()) { missing = true }
         if (missing) Text(appString(R.string.text_image_unavailable), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
     }
