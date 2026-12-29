@@ -35,7 +35,7 @@ struct PlayerCard: View {
     }
 
     private var contents: some View {
-        CardContents(profile: profile, rating: rating, accessory: switchAction == nil ? accessory : .switchProfile,
+        CardContents(profile: profile, rating: rating, accessory: accessory,
                      expansion: expansion, shadowOpacity: shadowOpacity, reservesButton: switchAction != nil)
     }
 }
@@ -65,7 +65,7 @@ private struct CardContents: View {
                         .foregroundStyle(profile.server.color)
                         .background(profile.server.color.opacity(0.14), in: .capsule)
                 }
-                if !profile.title.isEmpty || accessory != .none {
+                if !profile.title.isEmpty || accessory == .disclosure {
                     Text(profile.title.isEmpty ? "点击编辑" : profile.title)
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.top, 4)
                         .opacity(profile.title.isEmpty ? expansion : 1)

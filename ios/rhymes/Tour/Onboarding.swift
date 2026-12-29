@@ -39,7 +39,7 @@ struct Onboarding: View {
                         .clipShape(.rect(cornerRadius: 27)).shadow(color: .indigo.opacity(0.2), radius: 22, y: 12)
                 } content: { EmptyView() }.tag(0)
                 HomeProfileSwitcher(player: Self.players[demo], profiles: Self.players,
-                                    rating: { $0.game == .maimai ? 14852 : 15.62 }, demo: true,
+                                    rating: { $0.game == .maimai ? 14852 : 15.62 },
                                     selectProfile: { demo = $0.game == .maimai ? 0 : 1 }) { card in
                     page("切档案，换游戏", "每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。") {
                         card

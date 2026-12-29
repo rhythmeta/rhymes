@@ -17,7 +17,7 @@ struct Home: View {
 
     var body: some View {
         HomeProfileSwitcher(player: player, profiles: store.library?.profiles ?? [],
-                            rating: rating, selectProfile: store.select) { card in
+                            rating: rating, allowsEditing: true, selectProfile: store.select) { card in
             ScrollView {
                 VStack(spacing: 16) {
                     card

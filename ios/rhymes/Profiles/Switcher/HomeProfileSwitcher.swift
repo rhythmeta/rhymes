@@ -5,7 +5,7 @@ struct HomeProfileSwitcher<Content: View>: View {
     let player: Profile
     let profiles: [Profile]
     let rating: (Profile) -> Double?
-    var demo = false
+    var allowsEditing = false
     let selectProfile: (Profile) -> Void
     @ViewBuilder let content: (AnyView) -> Content
 
@@ -21,8 +21,10 @@ struct HomeProfileSwitcher<Content: View>: View {
     @GestureState private var isHolding = false
 
     var body: some View {
-        let card = PlayerCard(profile: player, rating: rating(player), action: edit,
-                              switchAction: canSwitch ? { open() } : nil)
+        let playerCard = PlayerCard(profile: player, rating: rating(player), action: cardAction,
+                                    accessory: allowsEditing ? .disclosure : .none,
+                                    switchAction: canSwitch ? { open() } : nil)
+        let card = playerCard
             .simultaneousGesture(switcherGesture, isEnabled: canSwitch)
             .anchorPreference(key: HomeProfileCardAnchor.self, value: .bounds) { Optional($0) }
         return content(AnyView(card))
@@ -82,9 +84,14 @@ struct HomeProfileSwitcher<Content: View>: View {
             }
     }
 
-    private func edit() {
+    private var cardAction: (() -> Void)? {
+        guard allowsEditing || canSwitch else { return nil }
+        return { tapCard() }
+    }
+
+    private func tapCard() {
         guard source == nil else { return }
-        if demo { open() } else { editing = true }
+        if allowsEditing { editing = true } else { open() }
     }
 
     private func open(playsHaptic: Bool = false) {
