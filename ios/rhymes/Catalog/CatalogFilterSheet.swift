@@ -1,7 +1,7 @@
 import SwiftUI
 import Shared
 
-struct SongFilters: Hashable {
+struct SongFilters: Hashable, Codable {
     var unavailable = false
     var favorites = false
     var hideDeleted = false
@@ -28,13 +28,15 @@ struct CatalogFilterSheet: View {
     @Binding var filters: SongFilters
     let catalog: InstalledCatalog
     let game: Game
+    var queryTypes: [String]? = nil
+    var scoreChoices: Binding<[String: Set<String>]>? = nil
     private var mai: Bool { game == .maimai }
     private var defaults: SongFilters { SongFilters(game: game) }
     private var rangeEnabled: Bool { filters.difficulties.contains { $0 != "world's end" } }
 
     var body: some View {
-        FilterFormSheet(title: "筛选", canReset: filters != defaults,
-                        reset: { filters = defaults }) {
+        FilterFormSheet(title: "筛选", canReset: filters != defaults || scoreChoices?.wrappedValue.isEmpty == false,
+                        reset: { filters = defaults; scoreChoices?.wrappedValue = [:] }) {
             Section("快速筛选") {
                 Toggle("仅显示喜爱歌曲", isOn: $filters.favorites)
                 Toggle("隐藏删除曲", isOn: $filters.hideDeleted)
@@ -64,11 +66,14 @@ struct CatalogFilterSheet: View {
                 FilterChoices(options: mai ? catalog.filterVersions : Array(catalog.filterVersions.reversed()),
                               selection: $filters.versions, displayValue: { catalog.versions.badge(game: game, version: $0) })
             }
-            if mai {
-                Section("类型") {
-                    FilterChoices(options: ["dx", "std", "utage"], selection: $filters.types,
+            if queryTypes.map({ $0.count > 1 }) ?? mai {
+                Section(mai ? "类型" : "谱面类型") {
+                    FilterChoices(options: queryTypes ?? ["dx", "std", "utage"], selection: $filters.types,
                                   displayValue: { $0.uppercased() }, tint: ChartInk.filter)
                 }
+            }
+            if let scoreChoices {
+                ScoreFilterSections(game: game, choices: scoreChoices)
             }
         }
     }

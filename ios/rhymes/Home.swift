@@ -31,7 +31,7 @@ struct Home: View {
                             case .recommendation:
                                 NavigationLink { RecommendationPage(player: player).id(player.id) } label: { feature }
                             case .scores:
-                                NavigationLink { HomeScores(player: player) } label: { feature }
+                                NavigationLink { HomeScores(player: player).id(player.id) } label: { feature }
                             case .collections:
                                 NavigationLink { SongBrowser(player: player, favorites: true).id(player) } label: { feature }
                             default:

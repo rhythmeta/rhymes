@@ -51,7 +51,7 @@ class IosAliasCache(directory: String, private val game: Game) {
 
 // Immutable so an in-flight catalog search keeps its own account's snapshot.
 class IosAliasIndex(snapshot: IosAliasSnapshot?, personal: Map<String, List<String>>) {
-    private val names = snapshot?.names.orEmpty().toMutableMap().apply {
+    internal val names = snapshot?.names.orEmpty().toMutableMap().apply {
         personal.forEach { (id, own) -> this[id] = (this[id].orEmpty() + own).distinctBy(String::lowercase) }
     }
 
