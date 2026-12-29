@@ -112,7 +112,8 @@ object BackupCodec {
         }.also { checkBackup(it.isNotEmpty() && it.sumOf { part -> part.profiles.size } == backup.profileCount, SharedMessage.ProfileCountDiffersFromTheCloudRecord()) }
     }
 
-    fun encode(library: Library, avatars: Map<String, ByteArray>, transferred: Set<String> = emptySet()): ByteArray {
+    fun encode(library: Library, avatars: Map<String, ByteArray>, transferred: Set<String> = emptySet(),
+               bindings: Map<String, ByteArray> = emptyMap()): ByteArray {
         require(library.active != null)
         fun part(game: Game): ByteArray {
             val profiles = library.profiles.filter { it.game == game }
@@ -124,8 +125,8 @@ object BackupCodec {
             val records = entries.filterNot { it.bestOnly }.map {
                 BackupPlayRecord(it.recordId ?: Uuid.random().toString(), it.export(wireIds.getValue(it.profileId), game))
             }
-            val best = entries.groupBy { it.profileId to it.chart }.values.map { list ->
-                val play = requireNotNull(list.chartSummary())
+            val best = entries.groupBy { it.profileId to it.chart }.values.mapNotNull { list ->
+                val play = list.chartSummary() ?: return@mapNotNull null
                 play.export(wireIds.getValue(play.profileId), game)
             }
             val snapshot = BackupSnapshot(MAGIC, 1, game.backupName, Clock.System.now().toEpochMilliseconds(), "1.0",
@@ -134,11 +135,13 @@ object BackupCodec {
                         title = it.title, plate = if (game == Game.MAIMAI) it.title else "", gameVersion = it.gameVersion.orEmpty(),
                         active = it == active, createdAt = it.createdAt, avatar = avatars[it.id] ?: byteArrayOf(),
                         avatarUrl = if (game == Game.MAIMAI) MaiPresetAvatar.fromFile(it.avatarFile)?.let(MaiPresetAvatar::url).orEmpty() else "",
+                        sgwcmaidBinding = bindings[it.id] ?: byteArrayOf(),
                         b35Count = game.oldSlots, b15Count = game.newSlots)
                 }, scores = best, playRecords = records, collections = library.collections[game].orEmpty(),
                 collectionItems = library.collectionItems[game].orEmpty(),
                 favoriteSongIds = library.favorites[game].orEmpty().toList(),
-                settings = listOf(
+                settings = listOfNotNull(
+                    if (game == Game.MAIMAI) BackupSetting(BINDINGS_KEY, "bool", boolValue = true) else null,
                     BackupSetting("rhymes.active", "bool", boolValue = library.active?.game == game),
                     // Repeat the complete set even when one game has no remaining profiles.
                     BackupSetting(TRANSFER_KEY, "strings", stringValues = Game.entries.map { it.backupName }.filter { it in transferred }),
@@ -178,5 +181,5 @@ private fun Play.export(owner: String, game: Game): BackupScore {
     }
     return BackupScore(owner, key, mai?.achievement ?: 0.0, result.rank.name, dxScore ?: 0, fc,
         fs, playedAt, (result as? ResultValue.Chuni)?.score ?: 0, clear.orEmpty().lowercase(), id,
-        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType)
+        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType, historyOnly)
 }

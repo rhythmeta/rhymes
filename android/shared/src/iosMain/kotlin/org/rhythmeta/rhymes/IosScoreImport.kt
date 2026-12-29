@@ -44,6 +44,22 @@ class IosScoreImport(source: ScoreSource, secrets: RhythmetaSecretStore) {
 
 object IosScoreBatches {
     @Throws(Exception::class)
+    suspend fun sgwcmaid(json: String, profile: Profile, catalog: InstalledCatalog, version: String,
+                        quick: Boolean): MaiCabinetBatch = withContext(Dispatchers.Default) {
+        require(profile.game == Game.MAIMAI && profile.server == Server.CN)
+        val rows = Json.parseToJsonElement(json).jsonArray.filterIsInstance<JsonObject>().flatMap {
+            (it["userMusicDetailList"] as? JsonArray).orEmpty()
+        }
+        MaiCabinetBatch(profile, rows.size, decodeMaiScores(rows, profile, catalog, version), quick)
+    }
+
+    @Throws(Exception::class)
+    suspend fun mergeCabinet(batch: MaiCabinetBatch, data: Library): IosScoreMerge = withContext(Dispatchers.Default) {
+        val (next, summary) = batch.merge(data)
+        IosScoreMerge(next, summary)
+    }
+
+    @Throws(Exception::class)
     suspend fun merge(batch: ScoreBatch, data: Library): IosScoreMerge = withContext(Dispatchers.Default) {
         val (next, summary) = batch.merge(data)
         IosScoreMerge(next, summary)

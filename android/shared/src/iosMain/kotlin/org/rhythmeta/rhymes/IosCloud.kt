@@ -36,18 +36,19 @@ class IosArchive(val library: Library, private val transfers: Set<String> = empt
     }
 }
 
-class IosImport(val archive: IosArchive, val staged: List<String>, val encoded: String) {
+class IosImport(val archive: IosArchive, val staged: List<String>, val encoded: String, val bindings: BindingChanges) {
     val plays = archive.library.plays.count { !it.bestOnly }
 }
 
-class IosCloud private constructor(private val api: RhythmetaClient, directory: String) {
+class IosCloud private constructor(private val api: RhythmetaClient, private val bindings: CabinetBindings, directory: String) {
     private val root = directory.toPath()
     private val fs = FileSystem.SYSTEM
     val user get() = api.session.value?.user
 
     companion object {
         @Throws(Exception::class)
-        fun open(secrets: RhythmetaSecretStore, directory: String) = IosCloud(RhythmetaClient(secrets), directory)
+        fun open(secrets: RhythmetaSecretStore, directory: String, cipher: CabinetCipher) =
+            IosCloud(RhythmetaClient(secrets), CabinetBindings(secrets, cipher), directory)
         fun isLocalAvatar(name: String): Boolean {
             val icon = MaiPresetAvatar.fromFile(name)
             val uuid = if (icon == null) name else name.removePrefix("icon-$icon-").removeSuffix(".png")
@@ -98,7 +99,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, directory: 
             val name = profile.avatarFile?.takeIf(::isLocalAvatar) ?: return@mapNotNull null
             profile.id to fs.read(root / name) { readByteArray() }
         }.toMap()
-        api.backup(BackupCodec.encode(data, images, transferred), data.profiles.size, device)
+        api.backup(BackupCodec.encode(data, images, transferred, bindings.export(data, owner)), data.profiles.size, device)
     }
 
     @Throws(Exception::class)
@@ -137,7 +138,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, directory: 
             }
             checkBackup(user?.id == owner && data.active != null, "请刷新备份列表。")
             val result = baseline.merged(data, owner, completed)
-            IosImport(result, staged, result.encoded())
+            IosImport(result, staged, result.encoded(), bindings.prepare(parts, baseline.library, data, owner, replace))
         } catch (e: Exception) {
             staged.forEach { runCatching { fs.delete(root / it) }.getOrNull() }
             throw e

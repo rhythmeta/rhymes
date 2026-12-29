@@ -34,7 +34,7 @@ internal fun Library.maimaiBest(
     val contexts = LinkedHashMap<String, ChartContext>()
     val groups = HashMap<String, MutableList<Play>>()
     for (play in plays) {
-        if (play.profileId != profile.id || play.result !is ResultValue.Mai) continue
+        if (play.historyOnly || play.profileId != profile.id || play.result !is ResultValue.Mai) continue
         val resolved = resolveMaiChart(play, songsById, chartsByKey, chartsBySong) ?: continue
         val (song, chart) = resolved
         val key = chart.key(song.id, Game.MAIMAI)

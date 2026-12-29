@@ -95,15 +95,24 @@ fun Library.mergeBackup(
             if (score.title.isNotEmpty()) score.isNew else song?.version != null && catalog?.versions?.badge(game, song.version) == latest[score.profileId],
             result, score.achievedAt, songId.takeUnless { manual }, score.dxScore.takeIf { it > 0 },
             combo, sync, score.clear.uppercase().ifBlank { null }, score.playCount.takeIf { it > 0 },
-            recordId, key, bestOnly = recordId == null)
+            recordId, key, bestOnly = recordId == null,
+            historyOnly = mai && owner.server == Server.CN && recordId != null && score.historyOnly)
     }
+    // maimaid stored the current best separately from the play log. Its cabinet
+    // snapshot can be lower than a past play, even before the first rhymes backup.
+    val legacyBest = if (game == Game.MAIMAI && snapshot.settings.none { it.key == "rhymes.active" }) {
+        snapshot.scores.filter { owners[it.profileId]?.server == Server.CN }
+            .mapTo(hashSetOf()) { it.profileId to it.chartKey }
+    } else emptySet()
     val all = plays.toMutableList()
     val seen = plays.mapNotNullTo(hashSetOf()) { p -> p.recordId?.let { p.profileId to it } }
     for ((index, record) in snapshot.playRecords.withIndex()) {
         val entry = play(record.result, record.id, index)
-        if (seen.add(entry.profileId to record.id)) all += entry
+        if (!seen.add(entry.profileId to record.id)) continue
+        all += if ((record.result.profileId to record.result.chartKey) in legacyBest)
+            entry.copy(historyOnly = true) else entry
     }
-    val groups = all.groupBy { it.profileId to it.chart }
+    val groups = all.filterNot { it.historyOnly }.groupBy { it.profileId to it.chart }
     val best = groups.mapValues { (_, rows) -> rows.maxWith(bestScoreOrder) }.toMutableMap()
     for ((index, score) in snapshot.scores.withIndex()) {
         val entry = play(score, null, index)

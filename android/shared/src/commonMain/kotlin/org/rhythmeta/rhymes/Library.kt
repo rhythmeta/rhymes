@@ -57,6 +57,8 @@ data class Play(
     val recordId: String? = null,
     val chartKey: String? = null,
     val bestOnly: Boolean = false,
+    // A cabinet replacement superseded this play, but it still belongs in the timeline.
+    val historyOnly: Boolean = false,
 ) {
     init {
         // The x0o0x_ track in maimai has a single ideographic space as both title and ID.
@@ -75,6 +77,7 @@ internal val bestScoreOrder = compareBy<Play>({ it.result.pointsValue }, { it.pl
 
 // Lamps and DX scores are independent personal bests, even when earned on different plays.
 fun List<Play>.chartSummary(): Play? {
+    if (any { it.historyOnly }) return filterNot { it.historyOnly }.chartSummary()
     val best = maxWithOrNull(bestScoreOrder) ?: return null
     fun strongest(order: List<String>, value: (Play) -> String?) =
         order.firstOrNull { lamp -> any { value(it) == lamp } } ?: value(best)

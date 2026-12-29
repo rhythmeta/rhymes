@@ -22,7 +22,14 @@ class MaiCabinetBatch internal constructor(
         }
         val summary = ImportSummary(fetched, updates.size, fetched - scores.size)
         if (updates.isEmpty()) return library to summary
-        val kept = library.plays.filterNot { it.profileId == player.id && it.bestOnly && it.chart in updates }
+        val kept = library.plays.mapNotNull {
+            when {
+                it.profileId != player.id || it.chart !in updates -> it
+                it.bestOnly -> null
+                player.server == Server.CN -> it.copy(historyOnly = true)
+                else -> it
+            }
+        }
         return library.copy(plays = kept + updates.values) to summary
     }
 }

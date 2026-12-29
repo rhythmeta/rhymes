@@ -13,7 +13,7 @@ internal fun decodeMaiScores(
     val songs = catalog.songs.getValue(profile.server)
     val charts = songs.flatMap { song -> song.charts.map { song to it } }
         .groupBy { (song, chart) -> chart.providerId ?: song.id.toIntOrNull() }
-    val now = System.currentTimeMillis()
+    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
     return rows.mapNotNull { element ->
         val row = element as? JsonObject ?: return@mapNotNull null
         fun int(field: String) = (row[field] as? JsonPrimitive)?.intOrNull

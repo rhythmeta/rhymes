@@ -40,6 +40,7 @@ data class BackupProfile(
     @ProtoNumber(15) val b35RecLimit: Int = 0,
     @ProtoNumber(16) val b15RecLimit: Int = 0,
     @ProtoNumber(17) val title: String = "",
+    @ProtoNumber(18) val sgwcmaidBinding: ByteArray = byteArrayOf(),
     @ProtoNumber(19) val gameVersion: String = "",
 ) {
     override fun equals(other: Any?): Boolean {
@@ -60,6 +61,7 @@ data class BackupProfile(
         if (id != other.id) return false
         if (name != other.name) return false
         if (server != other.server) return false
+        if (!sgwcmaidBinding.contentEquals(other.sgwcmaidBinding)) return false
         if (!avatar.contentEquals(other.avatar)) return false
         if (avatarUrl != other.avatarUrl) return false
         if (dfUsername != other.dfUsername) return false
@@ -83,6 +85,7 @@ data class BackupProfile(
         result = 31 * result + id.hashCode()
         result = 31 * result + name.hashCode()
         result = 31 * result + server.hashCode()
+        result = 31 * result + sgwcmaidBinding.contentHashCode()
         result = 31 * result + avatar.contentHashCode()
         result = 31 * result + avatarUrl.hashCode()
         result = 31 * result + dfUsername.hashCode()
@@ -114,6 +117,7 @@ data class BackupScore(
     @ProtoNumber(23) val circleAp: Boolean = false,
     @ProtoNumber(24) val difficulty: String = "",
     @ProtoNumber(25) val chartType: String = "",
+    @ProtoNumber(26) val historyOnly: Boolean = false,
 )
 
 @Serializable
