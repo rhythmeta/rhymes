@@ -33,10 +33,9 @@ struct SongDetailPage: View {
 
 
     private func chartMainVersion(for type: String) -> String? {
-        guard game == .maimai else { return song.version }
         let charts = song.sheets.filter { $0.type.lowercased() == type && $0.chart.version != nil }
         let primary = charts.filter { $0.difficulty.lowercased() != "remaster" }
-        let order = song.context.catalog.versions.options(game: .maimai)
+        let order = song.context.catalog.versions.options(game: game)
         return (primary.isEmpty ? charts : primary).compactMap { $0.chart.version }
             .max { (order.firstIndex(of: $0) ?? -1) < (order.firstIndex(of: $1) ?? -1) } ?? song.version
     }
@@ -55,7 +54,7 @@ struct SongDetailPage: View {
             VStack(spacing: 0) {
                 SongDetailHero(song: song, onCopy: copy)
                 VStack(spacing: 20) {
-                    SongMetadataSection(song: song, version: version, onCopy: copy)
+                    SongMetadataSection(song: song, version: version)
                     SongAliasSection(song: song)
                     SongLinksSection(song: song)
                     if game == .maimai && !sheets.isEmpty { chartTypeSection }
