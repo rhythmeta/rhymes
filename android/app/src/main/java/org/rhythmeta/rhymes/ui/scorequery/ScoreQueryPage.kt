@@ -96,14 +96,12 @@ internal fun ScoreQueryPage(
     }
     val searching = text.isNotBlank()
     val found by produceState<List<QueryScore>?>(null, index, browsing, text) {
-        value = null
         if (searching) {
             delay(50)
             value = withContext(Dispatchers.Default) { index?.search(browsing.orEmpty(), text) }
-        }
+        } else value = null
     }
-    val entries = if (searching) found else browsing
-    val summary = !mai || !searching
+    val entries = if (searching) found ?: browsing else browsing
     val browseGrid = rememberLazyListState()
     val browseList = rememberLazyListState()
     val searchGrid = rememberLazyListState()
@@ -126,7 +124,7 @@ internal fun ScoreQueryPage(
     val colors = MochiTheme.colorScheme
     MochiLazyLargeTitleScaffold(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = back) },
         listState = state, contentSpacing = if (grid) gridGap(columns) else 8.dp,
-        modifier = if (grid && !entries.isNullOrEmpty()) zoom.gestures(if (summary) 2 else 1, entries.size, zoomPrefs) else Modifier,
+        modifier = if (grid && !entries.isNullOrEmpty()) zoom.gestures(2, entries.size, zoomPrefs) else Modifier,
         actions = {
             ThreeActionGroup { itemWidth ->
                 MochiBarGroupItem(width = itemWidth, onClick = {
@@ -158,7 +156,7 @@ internal fun ScoreQueryPage(
             item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
             return@MochiLazyLargeTitleScaffold
         }
-        if (summary) item("summary") {
+        item("summary") {
             ScoreSummary(game, entries, dimensions[tab], labels, tab) {
                 tab = it
                 store.edit().putInt("tab", tab).apply()
