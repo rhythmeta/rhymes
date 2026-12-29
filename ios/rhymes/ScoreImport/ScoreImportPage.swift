@@ -19,11 +19,19 @@ struct ScoreImportPage: View {
     @FocusState private var editingCode: Bool
     @State private var confirm = false
     @State private var loginGame: Game?
+    @State private var cabinetCode = ""
+    @State private var creatingProfile = false
+
+    init(session: ScoreImportSession, initialCode: String = "") {
+        self.session = session
+        _cabinetCode = State(initialValue: initialCode)
+    }
 
     var body: some View {
         Group {
             if let data = store.library, let player = data.active {
-                HomeProfileSwitcher(player: player, profiles: data.profiles, rating: rating, selectProfile: store.select) { card in
+                let profiles = data.profiles.filter { eligible($0) }
+                HomeProfileSwitcher(player: player, profiles: profiles, rating: rating, selectProfile: store.select) { card in
                     ScrollViewReader { proxy in
                         List {
                             Section {
@@ -42,27 +50,36 @@ struct ScoreImportPage: View {
                             }
                             Section {
                                 card.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                            } header: { Text("你正在操作：").textCase(nil) }
+                            } header: { Text(session.source == .sgwcmaid ? cabinetText("target") : "你正在操作：").textCase(nil) }
                             if let notice = session.notice {
-                                Section { ImportResultCard(notice: notice) }
+                                Section { ImportResultCard(notice: notice, cabinet: session.source == .sgwcmaid) }
                             }
                             let state = store.state(player.game)
                             if session.busy {
                                 progress
                             } else if session.source == .astro && player.game != .maimai {
                                 Text("请切换至 maimai DX 档案。").foregroundStyle(.secondary)
+                            } else if session.source == .sgwcmaid && !eligible(player) {
+                                Section(cabinetText("choose")) {
+                                    ForEach(profiles, id: \.id) { profile in
+                                        Button(profile.name) { store.select(profile) }
+                                    }
+                                    if profiles.isEmpty {
+                                        Button(cabinetText("create")) { creatingProfile = true }
+                                    }
+                                }
                             } else if session.source == .otogame && player.server != .jp {
                                 Text("请切换至日服档案。").foregroundStyle(.secondary)
                             } else if let catalog = state.catalog, catalog.songs[player.server]?.isEmpty == false {
                                 controls(player, catalog)
                             } else if state.status == nil || state.status?.stage == .restoring {
-                                HStack { ProgressView(); Text("正在读取曲库").foregroundStyle(.secondary) }
+                                HStack { ProgressView(); Text(session.source == .sgwcmaid ? cabinetText("loading") : "正在读取曲库").foregroundStyle(.secondary) }
                             } else {
                                 Section {
                                     NavigationLink { Downloads() } label: {
-                                        SettingsRowLabel(title: "下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
+                                        SettingsRowLabel(title: session.source == .sgwcmaid ? cabinetText("download") : "下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
                                     }
-                                } footer: { Text("导入前需要下载当前档案对应的曲库。") }
+                                } footer: { Text(session.source == .sgwcmaid ? cabinetText("needCatalog") : "导入前需要下载当前档案对应的曲库。") }
                             }
                         }
                         .listStyle(.insetGrouped)
@@ -76,26 +93,39 @@ struct ScoreImportPage: View {
                 }
             }
         }
-        .navigationTitle("从 \(session.name) 导入")
+        .navigationTitle(session.source == .sgwcmaid ? cabinetText("title") : "从 \(session.name) 导入")
         .navigationBarTitleDisplayMode(.large)
         .onAppear { session.clearNotice(); session.refresh() }
-        .onDisappear { session.clearNotice() }
+        .onDisappear {
+            if session.source == .sgwcmaid { session.cancel() }
+            session.clearNotice()
+        }
+        .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: .maimai) }
         .navigationDestination(item: $loginGame) { game in
             if let otogame = session.otogame { OtogameLogin(session: otogame, game: game) }
         }
         .sheet(item: $session.browser) { $0 }
         .alert("解除 \(session.name) 授权？", isPresented: $confirm) {
-            Button("取消", role: .cancel) {}
+            Button(session.source == .sgwcmaid ? cabinetText("cancel") : "取消", role: .cancel) {}
             Button("解除授权", role: .destructive) {
                 if let player = store.library?.active { session.disconnect(player) }
             }
         } message: { Text("本机所有档案都需要重新授权，已导入的成绩不会被删除。") }
     }
 
+    private func eligible(_ profile: Profile) -> Bool {
+        switch session.source {
+        case .otogame: profile.server == .jp
+        case .sgwcmaid: profile.game == .maimai && profile.server == .cn
+        default: true
+        }
+    }
+
     private var headerTitle: String {
         switch session.source {
         case .fish: "水鱼查分器"
         case .lxns: "落雪咖啡屋"
+        case .sgwcmaid: cabinetText("summary.title")
         case .astro: "AstroDX 存档导入"
         case .otogame: "Otogame 游玩记录"
         }
@@ -103,6 +133,7 @@ struct ScoreImportPage: View {
 
     private func description(_ game: Game) -> String {
         switch session.source {
+        case .sgwcmaid: cabinetText("summary.description")
         case .astro: "选择 AstroDX cache 文件，导入最佳成绩。"
         case .otogame: game == .maimai
             ? "同步日服最近四页游玩记录。有 DX Pass 数据时也会更新最佳成绩。"
@@ -117,19 +148,28 @@ struct ScoreImportPage: View {
             automaticVersion: state.versions.current(player.game, player.server))?.rating
     }
 
+    private var progressTitle: String {
+        guard session.source == .sgwcmaid else { return session.phase.rawValue }
+        switch session.phase {
+        case .saving: return cabinetText("saving")
+        case .parsing: return cabinetText("parsing")
+        default: return cabinetText("fetching")
+        }
+    }
+
     private var progress: some View {
         Section {
             HStack(spacing: 12) {
                 ProgressView().frame(width: 32)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.phase.rawValue).font(.headline)
+                    Text(progressTitle).font(.headline)
                     if let target = session.target, target.id != store.library?.active?.id {
                         Text("本次任务仍属于 \(target.name) · \(target.game.label) · \(target.server.label)")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
-                if session.canCancel { Button("取消") { session.cancel() }.buttonStyle(.borderless) }
+                if session.canCancel { Button(session.source == .sgwcmaid ? cabinetText("cancel") : "取消") { session.cancel() }.buttonStyle(.borderless) }
             }.padding(.vertical, 6)
             if let (page, total) = session.pageProgress, session.phase == .fetching {
                 ProgressView(value: Double(page), total: Double(total)) {
@@ -153,7 +193,9 @@ struct ScoreImportPage: View {
     }
 
     @ViewBuilder private func controls(_ player: Profile, _ catalog: InstalledCatalog) -> some View {
-        if session.source == .astro {
+        if session.source == .sgwcmaid {
+            SgwcmaidControls(session: session, player: player, catalog: catalog, code: $cabinetCode).id(player.id)
+        } else if session.source == .astro {
             AstroImportControls(session: session, player: player, catalog: catalog)
         } else if let otogame = session.otogame {
             OtogameControls(session: session, otogame: otogame, player: player, catalog: catalog, loginGame: $loginGame)

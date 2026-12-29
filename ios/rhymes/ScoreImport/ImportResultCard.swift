@@ -8,27 +8,28 @@ enum ImportNotice {
 
 struct ImportResultCard: View {
     let notice: ImportNotice
+    let cabinet: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch notice {
             case .failure(let message):
-                header("操作失败", message, icon: "exclamationmark.circle", color: .red)
+                header(cabinet ? cabinetText("failed") : "操作失败", message, icon: "exclamationmark.circle", color: .red)
             case .result(let summary, let profile, let source, let ratings):
                 header(title(summary, source, ratings), "\(profile.name) · \(profile.game.label) · \(profile.server.label)",
                        icon: summary.updated > 0 || ratings > 0 ? "checkmark.circle" : "info.circle", color: .accentColor)
                 HStack {
-                    metric(source == .astro ? "读取" : "获取", summary.fetched)
+                    metric(source == .astro ? "读取" : (cabinet ? cabinetText("fetch") : "获取"), summary.fetched)
                     if source == .astro { metric("匹配", summary.fetched - summary.skipped) }
-                    metric("更新", summary.updated, highlight: summary.updated > 0)
+                    metric((cabinet ? cabinetText("update") : "更新"), summary.updated, highlight: summary.updated > 0)
                     if source == .otogame { metric("重复", summary.fetched - summary.skipped - summary.updated) }
-                    metric(source == .otogame ? "未匹配" : "跳过", summary.skipped)
+                    metric(source == .otogame ? "未匹配" : (cabinet ? cabinetText("skip") : "跳过"), summary.skipped)
                 }
                 if ratings > 0 {
                     Text("DX Pass 另更新了 \(ratings) 张谱面的最佳成绩。").font(.footnote).foregroundStyle(.secondary)
                 }
                 if summary.skipped > 0 {
-                    Text("部分成绩无效或未匹配到谱面，请检查曲库是否为最新版本。")
+                    Text((cabinet ? cabinetText("partial") : "部分成绩无效或未匹配到谱面，请检查曲库是否为最新版本。"))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -36,6 +37,11 @@ struct ImportResultCard: View {
     }
 
     private func title(_ summary: ImportSummary, _ source: ScoreImportSession.Provider, _ ratings: Int32) -> String {
+        if cabinet {
+            if summary.updated > 0 { return cabinetText("complete") }
+            if summary.fetched == 0 { return cabinetText("empty") }
+            return cabinetText(summary.skipped == summary.fetched ? "unmatched" : "unchanged")
+        }
         if source == .otogame {
             if summary.updated > 0 { return "游玩记录已导入" }
             if ratings > 0 { return "最佳成绩已更新" }
@@ -52,7 +58,7 @@ struct ImportResultCard: View {
             Image(systemName: icon).font(.title2).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
-                Text(message).font(.footnote).foregroundStyle(.secondary)
+                Text(message).textSelection(.enabled).font(.footnote).foregroundStyle(.secondary)
             }
         }.accessibilityElement(children: .combine)
     }

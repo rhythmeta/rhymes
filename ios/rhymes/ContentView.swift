@@ -23,8 +23,7 @@ struct ContentView: View {
                     }
                     Tab("扫描", systemImage: "viewfinder") {
                         NavigationStack {
-                            ContentUnavailableView("扫描暂未开放", systemImage: "viewfinder")
-                                .navigationTitle("扫描")
+                            CabinetScanPage()
                         }
                     }
                     Tab("歌曲", systemImage: "magnifyingglass") {

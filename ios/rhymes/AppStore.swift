@@ -54,6 +54,7 @@ extension VersionIndex {
     let fishImport = ScoreImportSession(.fish)
     let lxnsImport = ScoreImportSession(.lxns)
     let astroImport = ScoreImportSession(.astro)
+    let sgwcmaidImport = ScoreImportSession(.sgwcmaid)
     let otogameImport = ScoreImportSession(.otogame)
     var error: String?
 
@@ -167,10 +168,12 @@ extension VersionIndex {
             guard archive === baseline else {
                 throw CloudFailure("本机档案已变更，请重试引继或恢复。")
             }
+            try result.bindings.applyChanges()
             try result.encoded.write(to: file, atomically: true, encoding: .utf8)
             archive = result.archive
         } catch {
             result.staged.forEach { removeAvatar($0) }
+            try result.bindings.rollback()
             throw error
         }
         if replace {

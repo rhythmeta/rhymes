@@ -3,10 +3,11 @@ import SwiftUI
 
 @Observable final class ScoreImportSession {
     enum Provider: String {
-        case fish = "Diving Fish", lxns = "LXNS", astro = "AstroDX", otogame = "Otogame"
+        case fish = "Diving Fish", lxns = "LXNS", astro = "AstroDX", otogame = "Otogame", sgwcmaid = "SGWCMAID"
 
         var symbol: String {
             switch self {
+            case .sgwcmaid: "qrcode"
             case .fish: "fish.fill"
             case .lxns: "snowflake"
             case .astro: "externaldrive.fill"
@@ -97,6 +98,18 @@ import SwiftUI
         let versions = catalog.versions
         let version = profile.gameVersion ?? versions.current(profile.game, profile.server)
         let badge = versions.badge(game: profile.game, version: version)
+        if source == .sgwcmaid {
+            guard profile.game == .maimai, profile.server == .cn else { return }
+            perform(profile, phase: .fetching, cancellable: true) { [self] in
+                let json = try await SgwcmaidService.fetch(profile, code: code)
+                try Task.checkCancellation()
+                phase = .parsing
+                let batch = try await IosScoreBatches.shared.sgwcmaid(json: json, profile: profile, catalog: catalog,
+                                                                    version: badge, quick: code == nil)
+                try await save(profile, store: store) { try await IosScoreBatches.shared.mergeCabinet(batch: batch, data: $0) }
+            }
+            return
+        }
         let initial: Phase = source == .astro ? .parsing : (connected || otogame != nil ? .fetching : .authorizing)
         perform(profile, phase: initial, cancellable: true) { [self] in
             if let otogame {
@@ -180,11 +193,14 @@ import SwiftUI
 
     private func message(_ error: Error) -> String {
         let cause = (error as NSError).kotlinException
-        if phase == .saving { return "无法保存成绩，请检查目标档案和存储空间。" }
+        if phase == .saving { return source == .sgwcmaid ? cabinetText("saveFailure") : "无法保存成绩，请检查目标档案和存储空间。" }
         if source == .astro {
             if error as? AstroDxCacheError == .tooLarge { return "存档过大，请选择不超过 16 MB 的 cache 文件。" }
             if (cause as? KotlinThrowable)?.message == "cache_version" { return "仅支持 AstroDX v3 和 v4 存档。" }
             return "无法读取 AstroDX 存档，请在游戏内保存后重新选择 cache 文件。"
+        }
+        if source == .sgwcmaid {
+            return (error as? ScoreImportError)?.message ?? cabinetText("error.service")
         }
         if let error = error as? OtogameIssue { return error.rawValue }
         switch (cause as? DivingFishException)?.code ?? (cause as? LxnsException)?.code {

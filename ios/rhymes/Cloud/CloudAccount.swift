@@ -52,7 +52,7 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
     func client() throws -> IosCloud {
         if let api { return api }
         let client = try IosCloud.companion.open(secrets: RhythmetaKeychain(),
-                                                directory: AppStore.directory.path(percentEncoded: false))
+                                                directory: AppStore.directory.path(percentEncoded: false), cipher: SgwcmaidBackupCipher())
         api = client
         user = client.user
         return client

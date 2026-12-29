@@ -91,7 +91,11 @@ struct SettingsPage: View {
                 NavigationLink { ScoreImportPage(session: store.astroImport) } label: {
                     SettingsRowLabel(title: "从 AstroDX 导入成绩", icon: "externaldrive.fill", color: .teal)
                 }
-                if player.server == .cn { pendingRow("通过 SGWCMAID 导入", "qrcode", .green) }
+                if player.server == .cn {
+                    NavigationLink { ScoreImportPage(session: store.sgwcmaidImport) } label: {
+                        SettingsRowLabel(title: cabinetText("title"), icon: "qrcode", color: .green)
+                    }
+                }
                 if player.server == .intl { pendingRow("通过 SDGA 导入", "globe.asia.australia.fill", .indigo) }
             }
             if player.server == .jp {
