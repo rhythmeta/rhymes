@@ -27,8 +27,11 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,7 @@ import org.rhythmeta.rhymes.preview.mai.render.ChartRenderer
 import org.rhythmeta.rhymes.preview.mai.render.TempoPainter
 import org.rhythmeta.rhymes.ui.components.Symbol
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.effect.content.MochiMarqueeText
 import ui.feice.mochi.effect.glow.mochiPressIndication
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.*
@@ -138,7 +142,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
 
     if (full && clock != null && !artError) {
         Fullscreen({ full = false }) {
-            PreviewStage(clock, options, profile.name, rating, art, jacket) { full = false }
+            PreviewStage(clock, options, profile, rating, art, jacket) { full = false }
         }
     } else MochiLazyCompactTitleScaffold(
         title = appString(R.string.text_chart_preview), listState = rememberLazyListState(), contentSpacing = 12.dp,
@@ -194,7 +198,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
                 }
             }
         } else {
-            item { PreviewStage(clock, options, profile.name, rating, art, jacket) }
+            item { PreviewStage(clock, options, profile, rating, art, jacket) }
             item { Transport(clock, options) { full = true } }
             item { Density(clock, false) }
             item {
@@ -247,7 +251,7 @@ private fun Fullscreen(exit: () -> Unit, stage: @Composable () -> Unit) {
 private val exitTargetSize = 60.dp
 
 @Composable
-private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, name: String, rating: Double,
+private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profile: Profile, rating: Double,
                          art: ChartArt?, jacket: String?, exitFullscreen: (() -> Unit)? = null) {
     val full = exitFullscreen != null
     val disabled = full && options.lock
@@ -269,6 +273,7 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, name: 
         when (val data = clock.data) {
             is PreviewData.Mai -> MaiStage(data, clock, options, jacket, full)
             is PreviewData.Chuni -> if (art != null) {
+                val name = profile.name
                 val current by rememberUpdatedState(options.c)
                 val scale by rememberUpdatedState(options.c.speedScale(options.speed * if (clock.boost) 1.5f else 1f))
                 val draw = remember(art, data, name, rating) {
@@ -278,6 +283,39 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, name: 
                     }
                 }
                 Box(Modifier.fillMaxSize().then(draw))
+                // Keep the marquee centered in the title bar without letting the
+                // scrolling viewport run across the whole player card.
+                val unit = maxWidth / 1920f
+                val font = with(LocalDensity.current) { (unit * 20).toSp() }
+                val title = remember(profile.title) { profile.chuniPreviewTitle() }
+                val titleWidth = rememberTextMeasurer().measure(
+                    text = title,
+                    style = TextStyle(fontSize = font),
+                    maxLines = 1,
+                ).size.width.toFloat()
+                val slotWidth = unit * 300
+                val slotWidthPx = with(LocalDensity.current) { slotWidth.toPx() }
+                // MochiMarqueeText is leading-aligned internally. Keep the full HUD
+                // slot for scrolling titles, while shrinking short titles to their
+                // measured width so they are centered instead of leaving asymmetric
+                // space in the title bar.
+                val contentWidth = minOf(slotWidthPx, titleWidth)
+                val contentWidthDp = with(LocalDensity.current) { contentWidth.toDp() }
+                Box(
+                    Modifier.align(Alignment.TopStart).absoluteOffset(unit * 210, unit * 48)
+                        .size(slotWidth, unit * 32),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.width(contentWidthDp)) {
+                        MochiMarqueeText(
+                            text = title,
+                            color = Color(0xff171717),
+                            style = TextStyle(fontSize = font),
+                            velocity = unit * 40,
+                            fadeLength = unit * 12,
+                        )
+                    }
+                }
             }
         }
         Box(Modifier.matchParentSize().pointerInput(clock, disabled) {

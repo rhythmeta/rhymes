@@ -174,11 +174,7 @@ internal class ChartHud(
         number(c, art.digits[2], chart.scoreAt(combo))
         if (combo > 0) number(c, art.digits[3], combo, tint = JUSTICE_CRITICAL_COLOR)
         paint.color = 0xff171717.toInt()
-        paint.typeface = Typeface.DEFAULT
         paint.shader = null
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSize = 20f
-        c.drawText("NEW COMER", 349f, 73f, paint)
         // Player name is left-aligned right after the baked Lv.** sprites, like the reference
         // nameplate; it is clipped to the same 226-wide slot as the reference raster.
         paint.textAlign = Paint.Align.LEFT
