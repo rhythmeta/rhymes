@@ -1,0 +1,96 @@
+import SwiftUI
+import Shared
+
+struct Home: View {
+    @Environment(AppStore.self) private var store
+    let player: Profile
+    @State private var unavailable: String?
+
+    private var mai: Bool { player.game == .maimai }
+
+    private func rating(_ profile: Profile) -> Double? {
+        guard let library = store.library, !library.plays.isEmpty else { return 0 }
+        let data = store.state(profile.game)
+        return library.best(profile: profile, catalog: data.catalog,
+                            automaticVersion: data.versions.current(profile.game, profile.server))?.rating
+    }
+
+    var body: some View {
+        HomeProfileSwitcher(player: player, profiles: store.library?.profiles ?? [],
+                            rating: rating, selectProfile: store.select) { card in
+            ScrollView {
+                VStack(spacing: 16) {
+                    card
+                    NavigationLink { HomeScores(player: player, bestOnly: true) } label: { bestBanner }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
+                        ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
+                            let feature = tool.card(mai: mai)
+                            switch tool {
+                            case .random:
+                                NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
+                            case .scores:
+                                NavigationLink { HomeScores(player: player, bestOnly: false) } label: { feature }
+                            case .collections:
+                                NavigationLink { SongBrowser(player: player, favorites: true).id(player) } label: { feature }
+                            default:
+                                Button { unavailable = feature.title } label: { feature }
+                            }
+                        }
+                    }
+                    if store.state(player.game).catalog == nil {
+                        MissingCatalog(game: player.game).frame(minHeight: 180)
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(16)
+            }
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("主页")
+        .alert(unavailable ?? "", isPresented: Binding(get: { unavailable != nil }, set: { if !$0 { unavailable = nil } })) {
+            Button("好") {}
+        } message: { Text("此功能尚未接入 rhymes。") }
+    }
+
+    private var bestBanner: some View {
+        HStack {
+            Image(systemName: "trophy.fill").font(.system(size: 20)).foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("查看 Best 50 成绩表").font(.system(size: 16, weight: .bold))
+                Text(mai ? "基于 B35 + B15 计算的 DX Rating" : "基于 B30 + N20 计算的玩家 Rating")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(.secondary.opacity(0.5))
+        }
+        .padding(.horizontal, 20).padding(.vertical, 14)
+        .background(.orange.opacity(0.1), in: .rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).stroke(.orange.opacity(0.2)) }
+    }
+}
+
+enum HomeTool {
+    case random, recommendation, scores, constants, overPower, plate, dan, community, collections, collectibles
+
+    static func tools(mai: Bool) -> [HomeTool] {
+        let shared: [HomeTool] = [.random, .recommendation, .scores, .constants]
+        return shared + (mai ? [.plate, .dan, .community, .collections, .collectibles]
+                            : [.overPower, .plate, .community, .collections, .dan])
+    }
+
+    func card(mai: Bool) -> FeatureCard {
+        switch self {
+        case .random: FeatureCard("随机歌曲", "老虎机式随机抽曲", "dice.fill", [.purple, .pink])
+        case .recommendation: FeatureCard("吃分推荐", "定数拟合分析", "sparkles", [.orange, .red])
+        case .scores: FeatureCard("成绩查询", mai ? "浏览全部成绩" : "查询歌曲成绩", "list.bullet.rectangle.portrait.fill", [.indigo, .purple])
+        case .constants: FeatureCard("定数表", "生成并分享定数表图片", "square.and.arrow.up.on.square.fill", [.pink, .orange])
+        case .overPower: FeatureCard("OVER POWER", "查看全曲与新曲进度", "bolt.fill", [.orange, .yellow])
+        case .plate: FeatureCard("牌子进度", mai ? "查看各版本牌子获取进度" : "查看各版本牌子达成情况", "chart.bar.xaxis", [.green, .blue])
+        case .dan: mai ? FeatureCard("段位认定", "查看各版本段位考核曲目", "checkmark.seal.fill", [.red, .orange])
+                       : FeatureCard("段位认定", "历代课程与曲目", "medal.fill", [.indigo, .purple])
+        case .community: FeatureCard("社区别名", mai ? "浏览公示中的别名并支持/反对" : "提交、投票与发现歌曲别名", "person.3.sequence.fill", [.teal, .green])
+        case .collections: FeatureCard("收藏夹", mai ? "按谱面整理自定义收藏" : "整理喜爱的歌曲谱面", "rectangle.stack.fill", [.orange, .green])
+        case .collectibles: FeatureCard("收藏品查询", "按名称或 ID 查找称号、头像、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
+        }
+    }
+}
