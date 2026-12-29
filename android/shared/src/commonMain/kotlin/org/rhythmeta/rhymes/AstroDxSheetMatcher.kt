@@ -1,10 +1,7 @@
 package org.rhythmeta.rhymes
 
-import java.text.Normalizer
-import java.util.Locale
-
 /** Conservative matching: exact title, difficulty and note count, with no fuzzy fallback. */
-internal class AstroDxSheetMatcher(songs: List<CatalogSong>) {
+internal class AstroDxSheetMatcher(songs: List<CatalogSong>, private val nfkc: (String) -> String) {
     private val songsByTitle = songs.groupBy { normalize(it.title) }
 
 
@@ -33,12 +30,12 @@ internal class AstroDxSheetMatcher(songs: List<CatalogSong>) {
         return candidates.singleOrNull()
     }
 
+    private fun normalize(value: String) = nfkc(value).trim().lowercase()
+    private fun normalizeUtage(value: String) = nfkc(value).filter(Char::isLetterOrDigit)
+
     private companion object {
         val difficulties = mapOf(2 to "BAS", 3 to "ADV", 4 to "EXP", 5 to "MAS", 6 to "Re:M")
         val typeTag = Regex("\\[(dx|st|std)]")
         val utagePrefix = Regex("^(?:\\[|【)([宴光星協耐蛸習蔵回覚逆速遅舞狂跳撫滑割弾技音傾？疑嘘])(?:]|】)")
-        fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC).trim().lowercase(Locale.ROOT)
-        fun normalizeUtage(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC)
-            .filter(Char::isLetterOrDigit)
     }
 }
