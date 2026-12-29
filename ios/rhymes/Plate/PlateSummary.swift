@@ -1,0 +1,64 @@
+import Shared
+import SwiftUI
+
+struct PlateSummary: View {
+    let player: Profile
+    let catalog: InstalledCatalog
+    let group: PlateGroup
+    let selection: PlateSelection
+    let progress: IosPlateProgress
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var title: String {
+        let label = selection.goal.label
+        return player.game == .maimai ? group.prefix + label : "\(label) of \(group.displayName)"
+    }
+
+    private var subtitle: String {
+        let difficulty = PlateSelection.label(selection.goal == .forever ? "" : selection.difficulty)
+        return [player.game == .maimai ? group.displayName : nil, difficulty, selection.goal.requirement]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let fraction = progress.total > 0 ? Double(progress.completed) / Double(progress.total) : 0
+        let accent = selection.goal.accent
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout(spacing: 12))
+        VStack(alignment: .leading, spacing: 14) {
+            layout {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.title3.bold())
+                    Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(Int(fraction * 100))%").font(.headline.monospacedDigit()).foregroundStyle(accent)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(accent.opacity(0.12), in: .capsule).fixedSize()
+            }
+            if let plate = progress.plate {
+                NavigationLink {
+                    CollectibleDetail(player: player, catalog: catalog, item: plate)
+                } label: {
+                    CollectibleArtwork(item: plate).clipShape(.rect(cornerRadius: 9))
+                }.buttonStyle(.plain).accessibilityLabel(plate.name)
+            }
+            ProgressView(value: fraction).tint(accent)
+            layout {
+                metric("已完成", progress.completed, tint: accent)
+                metric("未完成", progress.total - progress.completed)
+                metric("总谱面", progress.total)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+    }
+
+    private func metric(_ label: String, _ value: Int32, tint: Color = .primary) -> some View {
+        VStack(spacing: 4) {
+            Text(String(value)).font(.title3.bold().monospacedDigit()).foregroundStyle(tint)
+            Text(label).font(.footnote).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}

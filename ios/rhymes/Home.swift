@@ -34,6 +34,8 @@ struct Home: View {
                                 NavigationLink { ConstantsPage(player: player).id(player.id) } label: { feature }
                             case .collectibles:
                                 NavigationLink { CollectibleBrowser(player: player).id(player.id) } label: { feature }
+                            case .plate:
+                                NavigationLink { PlatePage(player: player).id(player.id) } label: { feature }
                             case .dan:
                                 NavigationLink { DanList(player: player).id(player.id) } label: { feature }
                             case .scores:

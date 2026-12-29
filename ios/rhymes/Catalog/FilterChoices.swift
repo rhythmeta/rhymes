@@ -6,6 +6,8 @@ struct FilterChoices: View {
 
     var displayValue: (String) -> String = { $0 }
     var tint: ((String) -> ChartInk)? = nil
+    var singleSelection = false
+
     var body: some View {
         FilterFlowLayout(spacing: 10) {
             ForEach(options, id: \.self) { option in
@@ -15,7 +17,9 @@ struct FilterChoices: View {
                 let gradient = ink?.gradient == true
                 let border = selected ? (gradient ? Color.white.opacity(0.72) : color.opacity(0.3)) : Color.primary.opacity(0.08)
                 Button {
-                    if selected { selection.remove(option) } else { selection.insert(option) }
+                    if singleSelection { selection = [option] }
+                    else if selected { selection.remove(option) }
+                    else { selection.insert(option) }
                 } label: {
                     Text(displayValue(option))
                         .font(.system(size: 13, weight: .semibold))
