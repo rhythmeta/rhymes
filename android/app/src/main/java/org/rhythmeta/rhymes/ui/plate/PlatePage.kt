@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.plate
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -308,7 +309,7 @@ private fun RowScope.PlateCover(
         onClick = { showSong("catalog:${song.id}", from, entry.chart.scoreType(game)) },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model != null) JacketImage(model, null, Modifier.fillMaxSize(),
+            if (model != null) JacketImage(model, null, Modifier.fillMaxSize().sharedJacket(from, radius),
                 colorFilter = if (marker == null) unfinishedFilter else null, alpha = opacity)
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             Spacer(Modifier.align(Alignment.TopStart).padding(5.dp).size(8.dp)

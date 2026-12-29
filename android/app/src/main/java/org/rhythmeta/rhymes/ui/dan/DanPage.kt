@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.dan
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -255,7 +256,7 @@ private fun DanTrackRow(
             Spacer(Modifier.size(4.dp, 44.dp).background(chartBrush(difficulty, accent, false), MochiCapsule))
             Box(Modifier.size(50.dp).clip(MochiRoundedRectangle(12.dp)).background(accent.copy(alpha = .09f)),
                 contentAlignment = Alignment.Center) {
-                if (model != null) JacketImage(model, null, Modifier.fillMaxSize())
+                if (model != null) JacketImage(model, null, Modifier.fillMaxSize().sharedJacket(source, 12.dp))
                 else Symbol(if (pool != null) "shuffle" else "music", accent, size = 19)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

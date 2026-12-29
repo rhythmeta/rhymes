@@ -72,7 +72,7 @@ internal val difficultyNames = mapOf(
 @Composable
 internal fun SongDetailPage(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?, jacketSource: String?,
     preview: (CatalogSong, CatalogChart) -> Unit, openAliases: () -> Unit, login: () -> Unit,
 ) {
     val baseColors = MochiTheme.colorScheme
@@ -93,7 +93,7 @@ internal fun SongDetailPage(
     MochiTheme(colors = jacketScheme ?: baseColors, systemBarAppearance = false) {
         val end = detailTones()
         val detail = remember(start, end, progress) { DetailColors(start, end, progress.asState()) }
-        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, preview, openAliases, login, detail,
+        SongDetailContent(row, profile, history, library, favorites, save, back, preferredChart, jacketSource, preview, openAliases, login, detail,
             model) { jacketScheme = it }
     }
 }
@@ -120,7 +120,7 @@ private fun SongDetailScaffold(
 @Composable
 private fun SongDetailContent(
     row: SongRow, profile: Profile, history: List<Play>, library: Library, favorites: Set<String>,
-    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?,
+    save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, preferredChart: String?, jacketSource: String?,
     preview: (CatalogSong, CatalogChart) -> Unit, openAliases: () -> Unit, login: () -> Unit, detail: DetailColors, model: String?, onJacketScheme: (MochiColorScheme) -> Unit,
 ) {
     val song = row.song
@@ -185,6 +185,15 @@ private fun SongDetailContent(
     }
     val version = if (game == Game.MAIMAI && mainVersion != null) versions?.formatVersionName(mainVersion) else row.badge
     val list = rememberLazyListState()
+    // Detach the overlay as soon as scrolling takes ownership of the jacket.
+    // Also release it at rest, then register again for a return from the top.
+    val shareJacket by remember(list, settled) {
+        derivedStateOf {
+            !settled.value && !list.isScrollInProgress &&
+                list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
+        }
+    }
+    val activeJacket = if (shareJacket) jacketSource else null
     val titleBottom = with(LocalDensity.current) { 280.dp.roundToPx() }
     val collapsed by remember(list, titleBottom) {
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom }
@@ -220,7 +229,7 @@ private fun SongDetailContent(
     ) {
         item {
             SongHeader(
-                row, game, detail, version, model,
+                row, game, detail, version, model, activeJacket,
                 communityAliases = personalAndPublic,
                 lightbox = lightbox,
                 showMessage = { toast.show(it) },

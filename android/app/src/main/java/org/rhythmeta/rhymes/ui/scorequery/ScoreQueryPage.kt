@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.scorequery
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -269,7 +270,7 @@ private fun ScoreCover(
         .semantics { contentDescription = "${row.displayTitle} ${play.difficulty} $rank ${play.result.display()}" },
         shape = shape, color = surface, onClick = open) {
         Box(Modifier.fillMaxSize()) {
-            Jacket(row, Modifier.fillMaxSize())
+            Jacket(row, Modifier.fillMaxSize().sharedJacket(from, 8.dp))
             FlowRow(Modifier.align(Alignment.BottomEnd).background(surface.copy(alpha = .96f), shape)
                 .padding(horizontal = 5.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rank, style = style, color = rankTint(rank))

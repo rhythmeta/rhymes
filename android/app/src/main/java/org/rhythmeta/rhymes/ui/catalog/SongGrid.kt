@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.catalog
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -69,7 +70,7 @@ internal fun SongGridRow(
                 shape = shape, color = surface, onClick = { showSong(row) },
             ) {
                 Box(Modifier.fillMaxSize()) {
-                    Jacket(row, Modifier.fillMaxSize())
+                    Jacket(row, Modifier.fillMaxSize().sharedJacket(row.source, radius))
                     if (utage || charts.isNotEmpty()) {
                         Row(Modifier.align(Alignment.BottomEnd)
                             .padding(if (compact) 4.dp else 6.dp)

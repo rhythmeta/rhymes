@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.constanttable
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -229,7 +230,7 @@ private fun RowScope.ConstantCover(
         .semantics { contentDescription = "${song.title} $level" },
         shape = shape, color = surface, onClick = { showSong("catalog:${song.id}", from, chart.scoreType(game)) }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (model != null) JacketImage(model, null, Modifier.fillMaxSize())
+            if (model != null) JacketImage(model, null, Modifier.fillMaxSize().sharedJacket(from, radius))
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             entry.marker?.let { ConstantBadge(it, accent, Modifier.align(Alignment.TopStart)) }
             if (scores) entry.best?.let { play ->

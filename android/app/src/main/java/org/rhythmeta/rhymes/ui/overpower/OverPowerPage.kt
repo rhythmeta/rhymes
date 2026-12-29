@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.overpower
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -207,7 +208,7 @@ private fun OpScore(
             verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.size(4.dp, 52.dp).background(chartBrush(difficulty, accent, false), MochiCapsule))
             Spacer(Modifier.width(10.dp))
-            Jacket(row, Modifier.size(56.dp).clip(MochiRoundedRectangle(10.dp)).background(colors.onSurface.copy(alpha = 0.05f)))
+            Jacket(row, Modifier.size(56.dp).sharedJacket(from, 10.dp).clip(MochiRoundedRectangle(10.dp)).background(colors.onSurface.copy(alpha = 0.05f)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 MochiMarqueeText(row.displayTitle, Modifier.fillMaxWidth().height(21.dp),

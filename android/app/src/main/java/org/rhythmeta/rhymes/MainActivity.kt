@@ -450,7 +450,10 @@ internal fun Rhymes(
         fun open(target: Page, from: String? = null, source: String? = from, chart: String? = null) {
             if (nav.current == route && target != page) {
                 // A board can open another song while the original detail page is on the stack.
-                val destination = if (target == Page.SONG) "SONG:${chart.orEmpty()}:${requireNotNull(source)}" else target.name
+                val destination = if (target == Page.SONG) {
+                    // One song can have multiple visible cards. Keep the clicked card key for the return morph.
+                    "SONG:${chart.orEmpty()}:@${Uri.encode(from.orEmpty())}:${requireNotNull(source)}"
+                } else target.name
                 nav.push(destination, from = from)
             }
         }
@@ -586,19 +589,27 @@ internal fun Rhymes(
             Page.SONG -> {
                 val args = remember(route) { route.split(':', limit = 3) }
                 val preferredChart = args.getOrNull(1)?.takeIf { it.isNotEmpty() }
-                val songSource = args.getOrNull(2)
+                val payload = args.getOrNull(2).orEmpty()
+                val jacketSource = remember(payload) {
+                    if (payload.startsWith("@")) Uri.decode(payload.substringBefore(':').drop(1)) else payload
+                }
+                val songSource = if (payload.startsWith("@")) payload.substringAfter(':') else payload
                 val row = remember(songSource, catalog, profile, history) {
                     if (profile == null) null
-                    else if (songSource?.startsWith("manual:") == true) {
+                    else if (songSource.startsWith("manual:")) {
                         val chart = songSource.removePrefix("manual:")
                         history.firstOrNull { it.chart.toString() == chart }?.asRow()
-                    } else if (catalog != null && songSource?.startsWith("catalog:") == true) {
+                    } else if (catalog != null && songSource.startsWith("catalog:")) {
                         val id = songSource.removePrefix("catalog:")
                         tracks.firstOrNull { it.id == id }?.asRow(profile, catalog)
                     } else null
                 }
                 if (profile != null && row != null) {
+                    // Mochi draws all shared flights above the entire stack. When a new song
+                    // opens, keep the closing jacket inside its own shrinking card instead.
+                    val superseded = nav.current.startsWith("SONG:") && route !in nav.backStack
                     SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart,
+                        jacketSource = jacketSource.takeUnless { superseded },
                         preview = { song, chart ->
                             if (nav.current == route) nav.push("PREVIEW:${song.charts.indexOf(chart)}:${song.id}")
                         },

@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.song
 
+import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -103,7 +104,7 @@ private fun SongArtist(artist: String, colors: DetailColors, copy: () -> Unit) {
 
 @Composable
 internal fun SongHeader(
-    row: SongRow, game: Game, colors: DetailColors, version: String?, model: String?,
+    row: SongRow, game: Game, colors: DetailColors, version: String?, model: String?, jacketSource: String?,
     communityAliases: List<String>, lightbox: MochiLightboxState,
     showMessage: (String) -> Unit, onScheme: (MochiColorScheme) -> Unit,
 ) {
@@ -124,7 +125,7 @@ internal fun SongHeader(
             cornerRadius = 28.dp,
         ) {
             MochiSurface(
-                modifier = Modifier.size(220.dp)
+                modifier = Modifier.size(220.dp).sharedJacket(jacketSource, 28.dp)
                     .mochiLightboxSource(lightbox, jacketKey, cornerRadius = 28.dp),
                 shape = MochiTheme.shapes.extraLarge,
                 color = colors.surface,
