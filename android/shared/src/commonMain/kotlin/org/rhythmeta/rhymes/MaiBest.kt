@@ -38,7 +38,7 @@ internal fun Library.maimaiBest(
         val resolved = resolveMaiChart(play, songsById, chartsByKey, chartsBySong) ?: continue
         val (song, chart) = resolved
         val key = chart.key(song.id, Game.MAIMAI)
-        contexts.putIfAbsent(key, ChartContext(song, chart))
+        if (key !in contexts) contexts[key] = ChartContext(song, chart)
         groups.getOrPut(key) { mutableListOf() } += play
     }
 
