@@ -86,8 +86,6 @@ internal object ChuniConstantPoster {
         val empty: String,
     )
 
-    private data class Bucket(val label: String, val count: Int, @ColorInt val color: Int)
-
     private data class FilterPart(
         val label: String,
         val value: String,
@@ -178,7 +176,7 @@ internal object ChuniConstantPoster {
 
             // The rings belong to the header wash and continue past it; draw them before the
             // foreground text so the range and title always stay on top.
-            drawRings(canvas)
+            drawConstantRings(canvas)
             drawText(canvas, labels.title, 43f, 112f, 64f, palette.primary, 750, tracking = -2f, maxWidth = 700f)
             drawText(canvas, versionLine, 44f, 140f, 10f, palette.secondary, maxWidth = 900f)
             drawText(canvas, if (worldsEnd) "WORLD'S END" else "CHART CONSTANT", 1415f, 47f, 10f, palette.accent, 600, Paint.Align.RIGHT, 2.5f)
@@ -211,16 +209,16 @@ internal object ChuniConstantPoster {
                 maxWidth = 195f,
             )
             if (includeScores) {
-                drawDistribution(canvas, labels.ranks, 580f, 380f, rankBuckets(entries))
+                drawDistribution(canvas, entries.size, labels.ranks, 580f, 380f, rankBuckets(entries))
                 if (playedCount == 0) drawText(canvas, labels.noScores, 580f, 223f, 9f, palette.subtle)
-                drawDistribution(canvas, labels.combo, 1002f, 194f, comboBuckets(entries))
-                drawDistribution(canvas, labels.chain, 1222f, 194f, chainBuckets(entries))
+                drawDistribution(canvas, entries.size, labels.combo, 1002f, 194f, comboBuckets(entries))
+                drawDistribution(canvas, entries.size, labels.chain, 1222f, 194f, chainBuckets(entries))
             } else {
                 strokeLine(canvas, 514f, 187f, 514f, 227f, palette.line, .8f)
                 drawText(canvas, dateLabel, 546f, 206f, 30f, palette.primary, 750, tracking = -.8f)
                 drawText(canvas, labels.generated, 546f, 226f, 9f, palette.secondary)
                 drawDistribution(
-                    canvas,
+                    canvas, entries.size,
                     if (worldsEnd) appString(R.string.text_star_distribution) else labels.difficulty,
                     900f,
                     516f,
@@ -286,69 +284,26 @@ internal object ChuniConstantPoster {
             return lines
         }
 
-        private fun drawRings(canvas: Canvas) {
-            paint.shader = null
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = .8f
-            listOf(230f to .15f, 271f to .10f, 315f to .06f).forEach { (radius, alpha) ->
-                paint.color = withAlpha(palette.accent, alpha)
-                canvas.drawCircle(1288f, 80f, radius, paint)
-            }
-            paint.style = Paint.Style.FILL
-        }
-
-        // --- Distributions ------------------------------------------------------------------
-
-        private fun drawDistribution(canvas: Canvas, title: String, x: Float, width: Float, buckets: List<Bucket>) {
-            drawText(canvas, title, x, 188f, 9f, palette.secondary, 600, maxWidth = width)
-            val track = RectF(x, 199f, x + width, 206f)
-            fillRoundRect(canvas, track, palette.line, 3.5f)
-            var offset = 0f
-            canvas.withClip(Path().apply { addRoundRect(track, 3.5f, 3.5f, Path.Direction.CW) }) {
-                buckets.forEach { bucket ->
-                    val part = if (entries.isEmpty()) 0f else bucket.count.toFloat() / entries.size * width
-                    if (part > 0f) {
-                        rect(this, x + offset, 199f, part, 7f, bucket.color)
-                        strokeLine(this, x + offset, 199f, x + offset, 206f, palette.header, .7f)
-                    }
-                    offset += part
-                }
-            }
-            var cursor = x
-            var baseline = 222f
-            buckets.forEach { bucket ->
-                val label = "${bucket.label} · ${bucket.count}"
-                val advance = measure(label, 8f, 500) + 19f
-                if (cursor > x && cursor + advance > x + width) {
-                    cursor = x
-                    baseline += 13f
-                }
-                fillCircle(canvas, cursor + 2f, baseline - 3f, 2.2f, bucket.color)
-                drawText(canvas, label, cursor + 9f, baseline, 8f, palette.secondary, 500)
-                cursor += advance
-            }
-        }
-
         private fun rankBuckets(items: List<ConstantEntry>): List<Bucket> =
             ChuniPosterStats.rankBucketsFor(items) { it.best?.result?.rank?.name }
-                .map { Bucket(it.key, it.count, it.color) }
+                .map { Bucket(it.key, it.color, it.count) }
 
         private fun comboBuckets(items: List<ConstantEntry>): List<Bucket> =
-            COMBO_COLORS.map { (label, color) -> Bucket(label, items.count { it.best?.combo == label }, color) }
+            COMBO_COLORS.map { (label, color) -> Bucket(label, color, items.count { it.best?.combo == label }) }
 
         private fun chainBuckets(items: List<ConstantEntry>): List<Bucket> =
             listOf("金 FC", "铂 FC", "彩 FC").map { label ->
-                Bucket(gameLabel(label), items.count { it.best?.sync == label }, CHAIN_COLORS.getValue(label))
+                Bucket(gameLabel(label), CHAIN_COLORS.getValue(label), items.count { it.best?.sync == label })
             }
 
         private fun difficultyBuckets(items: List<ConstantEntry>): List<Bucket> =
             DIFFICULTY_COLORS.map { (label, color) ->
-                Bucket(label, items.count { it.chart.difficulty.equals(label, true) }, color)
+                Bucket(label, color, items.count { it.chart.difficulty.equals(label, true) })
             }.filter { it.count > 0 }
 
         private fun starBuckets(items: List<ConstantEntry>): List<Bucket> =
             STAR_COLORS.map { (label, color) ->
-                Bucket(label, items.count { it.tick == label.last().digitToInt() }, color)
+                Bucket(label, color, items.count { it.tick == label.last().digitToInt() })
             }.filter { it.count > 0 }
 
         private fun drawWeAccentDot(canvas: Canvas, x: Float, y: Float, radius: Float) {
@@ -393,33 +348,8 @@ internal object ChuniConstantPoster {
         private fun drawVerticalRanks(canvas: Canvas, items: List<ConstantEntry>, top: Float, height: Float) {
             val buckets = rankBuckets(items).toMutableList()
             val unplayed = items.count { it.score == null }
-            if (unplayed > 0) buckets += Bucket(labels.unplayed, unplayed, palette.subtle)
-            val barY = top + 100f
-            val barHeight = height - 112f
-            val lineHeight = barHeight / max(1, buckets.size)
-            val alignToSegments = buckets.all { it.count.toFloat() / max(1, items.size) * barHeight >= 10f }
-            drawText(canvas, "RANK", 58f, top + 92f, 6.5f, palette.secondary, 600, tracking = 1f)
-            val track = RectF(58f, barY, 64f, barY + barHeight)
-            fillRoundRect(canvas, track, palette.line, 3f)
-            var offset = 0f
-            buckets.forEachIndexed { index, bucket ->
-                val part = if (items.isEmpty()) 0f else bucket.count.toFloat() / items.size * barHeight
-                canvas.withClip(Path().apply { addRoundRect(track, 3f, 3f, Path.Direction.CW) }) {
-                    rect(this, 58f, barY + offset, 6f, part, bucket.color)
-                    strokeLine(this, 58f, barY + offset, 64f, barY + offset, palette.background, .6f)
-                }
-                val fontSize = min(8f, lineHeight * .78f)
-                val baseline = if (alignToSegments) {
-                    val labelAscent = inkAscent(bucket.label, fontSize, 500)
-                    val countAscent = inkAscent(bucket.count.toString(), fontSize, 650)
-                    barY + offset + max(labelAscent, countAscent)
-                } else {
-                    barY + (index + .5f) * lineHeight + 2.7f
-                }
-                drawText(canvas, bucket.label, 74f, baseline, fontSize, palette.secondary, 500, maxWidth = 59f)
-                drawText(canvas, bucket.count.toString(), 146f, baseline, fontSize, palette.primary, 650, Paint.Align.RIGHT)
-                offset += part
-            }
+            if (unplayed > 0) buckets += Bucket(labels.unplayed, palette.subtle, unplayed)
+            drawRankBars(canvas, buckets, items.size, top, height)
         }
 
         private fun drawCell(canvas: Canvas, entry: ConstantEntry, x: Float, y: Float) {
@@ -539,13 +469,6 @@ internal object ChuniConstantPoster {
         private fun posterHeight(): Float =
             sectionsTop + sections.sumOf { sectionHeight(it.charts.size).toDouble() }.toFloat() +
                 (if (sections.isEmpty()) EMPTY_STATE_HEIGHT else 0f) + FOOTER_HEIGHT
-
-        private fun rect(canvas: Canvas, x: Float, y: Float, width: Float, height: Float, @ColorInt color: Int) {
-            paint.style = Paint.Style.FILL
-            paint.shader = null
-            paint.color = color
-            canvas.drawRect(x, y, x + width, y + height, paint)
-        }
     }
 
     private const val WIDTH = 1460f

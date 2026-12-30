@@ -1,10 +1,18 @@
 import Foundation
 import os
 
+nonisolated enum ChartAudioCommand<Event: Sendable>: Sendable {
+    case play
+    case pause
+    case seek(frame: Int64, playAfterSeek: Bool, token: UInt64)
+    case setEvents([Event])
+    case stopVoices
+}
+
 /// Lock-guarded control block shared by the UI thread (writer) and the audio render callback
 /// (reader). Values the mixer needs on every buffer live here so the callback takes the lock exactly
 /// once per buffer, and the critical sections are field copies only — never blocking work.
-nonisolated final class ChartAudioControl<Command: Sendable>: @unchecked Sendable {
+nonisolated final class ChartAudioControl<Event: Sendable>: @unchecked Sendable {
     struct Snapshot: Sendable {
         var musicVolume: Float = 1
         var sfxVolume: Float = 1
@@ -25,7 +33,19 @@ nonisolated final class ChartAudioControl<Command: Sendable>: @unchecked Sendabl
         var appliedSeekToken: UInt64 = 0
         var seekGeneration: UInt64 = 0
 
-        var commands: [Command] = []
+        var commands: [ChartAudioCommand<Event>] = []
+
+        mutating func freeze() {
+            mixPlaying = false
+            clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
+        }
+
+        mutating func seek(frame: Int64, positionMs: Double, playAfterSeek: Bool) {
+            seekGeneration &+= 1
+            requestedSeekPositionMs = positionMs
+            requestedSeekToken = seekGeneration
+            commands.append(.seek(frame: frame, playAfterSeek: playAfterSeek, token: seekGeneration))
+        }
     }
 
     private let lock = OSAllocatedUnfairLock(initialState: Snapshot())
@@ -33,6 +53,15 @@ nonisolated final class ChartAudioControl<Command: Sendable>: @unchecked Sendabl
     var snapshot: Snapshot { lock.withLockUnchecked { $0 } }
 
     func mutate<T>(_ body: (inout Snapshot) -> T) -> T { lock.withLockUnchecked(body) }
+
+    func chartPosition(durationMs: Double, timeAt: (Int64, Int) -> Double) -> Double {
+        let live = snapshot
+        if live.requestedSeekToken > live.appliedSeekToken { return live.requestedSeekPositionMs }
+        guard let clock = live.clock, clock.sampleRate > 0 else { return 0 }
+        let frame = Int64(max(0, clock.positionFrameAt(ChartAudioHostTime.nowNanos()).rounded(.down)))
+        let limit = durationMs > 0 ? durationMs : Double.greatestFiniteMagnitude
+        return min(max(0, timeAt(frame, clock.sampleRate)), limit)
+    }
 
     /// Copies the control values and clears the command mailbox in one critical section. The drained
     /// array keeps its storage, so the callback never has to allocate for the hand-off itself.

@@ -1,23 +1,7 @@
-import AVFoundation
 import Foundation
 import os
 
-// MARK: - Commands and control state
-
-/// Everything that has to reach the mixer: only the audio render callback may mutate the mixer, so
-/// the UI thread publishes commands instead of touching it.
-nonisolated enum MaiChartAudioCommand: Sendable {
-    case play
-    case pause
-    case seek(frame: Int64, playAfterSeek: Bool, token: UInt64)
-    case setEvents([MaiChartMixEvent])
-    case stopVoices
-    case restoreLoop
-}
-
-// MARK: - Renderer
-
-/// PCM music + SFX renderer for the chart preview.
+/// PCM music and sound effects for the chart preview.
 ///
 /// The whole mix is produced by `MaiChartMixer` inside one `AVAudioSourceNode` render callback: the
 /// decoded music PCM and every SFX voice share the same output latency, and an SFX event starts on
@@ -30,8 +14,6 @@ nonisolated enum MaiChartAudioCommand: Sendable {
 /// drains that mailbox and is the single writer of all mixer, resampler and clock state.
 nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
     private static let fallbackSampleRate = 48_000
-    private static let outputChunkFrames = 1_024
-    private static let timestampPollBuffers = 4
 
     /// Main-thread state. Guarded because `prepare` is asynchronous and may resume off the main
     /// actor while the UI keeps calling `play`/`pause`/`seek`.
@@ -58,7 +40,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         var pendingSeek: (chartTimeMs: Double, playAfterSeek: Bool)?
     }
 
-    private let control = ChartAudioControl<MaiChartAudioCommand>()
+    private let control = ChartAudioControl<MaiChartMixEvent>()
     private let stateLock = OSAllocatedUnfairLock(initialState: RendererState())
     private let audioSession = ChartAudioSession()
 
@@ -190,10 +172,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
             state.desiredPlaying = false
             return state.graph
         }
-        control.mutate { state in
-            state.mixPlaying = false
-            state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
-        }
+        control.mutate { $0.freeze() }
         guard let graph else { return }
         // Stopping the engine stops the render callback, so the clock is frozen here and the queued
         // commands are applied by the first callback after the next start. Nothing is audible while
@@ -228,14 +207,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
             sampleRate: graph.sampleRate
         ))
         let limit = configuration.4 > 0 ? configuration.4 : Double.greatestFiniteMagnitude
-        control.mutate { state in
-            state.seekGeneration &+= 1
-            state.requestedSeekPositionMs = min(max(0, chartTimeMs), limit)
-            state.requestedSeekToken = state.seekGeneration
-            state.commands.append(
-                .seek(frame: targetFrame, playAfterSeek: playAfterSeek, token: state.seekGeneration)
-            )
-        }
+        control.mutate { $0.seek(frame: targetFrame, positionMs: min(max(0, chartTimeMs), limit), playAfterSeek: playAfterSeek) }
         if playAfterSeek {
             stateLock.withLockUnchecked { $0.desiredPlaying = true }
             audioSession.activateIfNeeded()
@@ -303,18 +275,10 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
     var chartPositionMs: Double {
         let state = stateLock.withLockUnchecked { $0 }
         guard state.isReady else { return 0 }
-        let live = control.snapshot
-        if live.requestedSeekToken > live.appliedSeekToken { return live.requestedSeekPositionMs }
-        guard let clock = live.clock else { return 0 }
-        let frame = Int64(max(0, clock.positionFrameAt(ChartAudioHostTime.nowNanos()).rounded(.down)))
-        let chart = MaiAudioTimeline.chartTimeForFrame(
-            frame,
-            leadInMs: state.leadInMs,
-            musicOffsetMs: state.musicOffsetMs,
-            sampleRate: clock.sampleRate
-        )
-        let limit = state.chartDurationMs > 0 ? state.chartDurationMs : Double.greatestFiniteMagnitude
-        return min(max(0, chart), limit)
+        return control.chartPosition(durationMs: state.chartDurationMs) { frame, sampleRate in
+            MaiAudioTimeline.chartTimeForFrame(frame, leadInMs: state.leadInMs,
+                                               musicOffsetMs: state.musicOffsetMs, sampleRate: sampleRate)
+        }
     }
 
     // MARK: - Configuration plumbing
@@ -353,155 +317,13 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
     // MARK: - Graph construction
 
     private func makeGraph(stream: ChartPcmTrack, bank: MaiChartSfxSampleBank, sampleRate: Int) -> ChartAudioGraph? {
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 2) else {
-            return nil
-        }
-        let mixerFrames = Self.outputChunkFrames * Int(MaiChartPlaybackResampler.maximumStep) + 8
+        let mixerFrames = ChartAudioGraph.chunkFrames * Int(MaiChartPlaybackResampler.maximumStep) + 8
         let mixer = MaiChartMixer(
             sampleRate: sampleRate,
             bank: bank,
             maxFramesPerBuffer: mixerFrames
         )
-        mixer.setMusicSource(stream)
-        let live = control.snapshot
-        mixer.musicVolume = live.musicVolume
-        mixer.answerVolume = live.answerVolume
-        mixer.judgeVolume = live.judgeVolume
-        mixer.sfxEnabled = live.sfxEnabled
-
-        let resampler = MaiChartPlaybackResampler(maxOutputFrames: Self.outputChunkFrames)
-        resampler.setStep(Double(live.playbackSpeed))
-        let renderState = ChartRenderThreadState(maxOutputFrames: Self.outputChunkFrames)
-        let chunkFrames = Self.outputChunkFrames
-        let pollBuffers = Self.timestampPollBuffers
-        let engine = AVAudioEngine()
-        // Capture the control block, not `self`: the engine keeps the block alive for the lifetime of
-        // the graph, and a `self` capture would create a retain cycle with the renderer.
-        let control = self.control
-
-        let renderBlock: AVAudioSourceNodeRenderBlock = { isSilence, timestamp, frameCount, audioBufferList in
-            let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-            let hostNanos = ChartAudioHostTime.nanos(from: timestamp.pointee)
-            let live = control.beginBuffer()
-            var playing = live.mixPlaying
-            for command in live.commands {
-                switch command {
-                case .play:
-                    playing = true
-                    renderState.needsClockSeed = true
-                    mixer.restoreAtCurrentFrame()
-                    control.mutate { state in
-                        state.mixPlaying = true
-                        state.clock?.setPlaying(true, nanoTime: hostNanos)
-                    }
-                case .pause:
-                    playing = false
-                    mixer.stopAllVoices()
-                    control.mutate { state in
-                        state.mixPlaying = false
-                        state.clock?.setPlaying(false, nanoTime: hostNanos)
-                    }
-                case let .seek(frame, playAfterSeek, token):
-                    mixer.seekToFrame(frame)
-                    // If the seek lands outside what the background decoder has produced, restart the
-                    // decoder there instead of leaving the music silent until it catches up.
-                    if !stream.isComplete,
-                       frame >= stream.decodedFrames || frame < stream.baseFrame {
-                        stream.requestSeek(frame: frame)
-                    }
-                    resampler.reset(atFrame: frame)
-                    renderState.needsClockSeed = true
-                    playing = playAfterSeek || playing
-                    control.mutate { state in
-                        state.mixPlaying = playing
-                        state.appliedSeekToken = token
-                        state.clock?.reset(frame: Double(frame), nanoTime: hostNanos, playing: playing)
-                    }
-                case let .setEvents(events):
-                    mixer.setEvents(events)
-                case .stopVoices:
-                    mixer.stopAllVoices()
-                case .restoreLoop:
-                    mixer.restoreAtCurrentFrame()
-                }
-            }
-
-            let requestedSpeed = min(
-                Double(MaiChartPlaybackResampler.maximumStep),
-                max(Double(MaiChartPlaybackResampler.minimumStep), Double(live.playbackSpeed))
-            )
-            if abs(resampler.step - requestedSpeed) > 0.000_001 {
-                resampler.setStep(requestedSpeed)
-            }
-            if let clock = live.clock, abs(clock.playbackSpeed - requestedSpeed) > 0.000_001 {
-                control.mutate { state in
-                    state.clock?.setSpeed(live.playbackSpeed, nanoTime: hostNanos)
-                }
-            }
-
-            guard playing, frameCount > 0 else {
-                for index in 0..<buffers.count {
-                    if let data = buffers[index].mData {
-                        memset(data, 0, Int(buffers[index].mDataByteSize))
-                    }
-                }
-                isSilence.pointee = true
-                return noErr
-            }
-
-            mixer.musicVolume = live.musicVolume
-            mixer.answerVolume = live.answerVolume
-            mixer.judgeVolume = live.judgeVolume
-            mixer.sfxEnabled = live.sfxEnabled
-
-            var produced = 0
-            var firstMusicFrame: Int64 = 0
-            var chunkIndex = 0
-            while produced < Int(frameCount) {
-                let chunk = min(chunkFrames, Int(frameCount) - produced)
-                let musicFrame = resampler.render(
-                    into: &renderState.mixScratch,
-                    frames: chunk,
-                    mixer: mixer
-                )
-                if chunkIndex == 0 { firstMusicFrame = musicFrame }
-                if buffers.count >= 2,
-                   let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
-                   let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) {
-                    let mix = renderState.mixScratch
-                    for index in 0..<chunk {
-                        left[produced + index] = mix[index * 2]
-                        right[produced + index] = mix[index * 2 + 1]
-                    }
-                } else if buffers.count >= 1,
-                          let interleaved = buffers[0].mData?.assumingMemoryBound(to: Float.self) {
-                    let mix = renderState.mixScratch
-                    for index in 0..<(chunk * 2) {
-                        interleaved[produced * 2 + index] = mix[index]
-                    }
-                }
-                produced += chunk
-                chunkIndex += 1
-            }
-
-            // Publish a (frame, host time) pair the way `AudioTrack.getTimestamp` does; the chart clock
-            // extrapolates between polls.
-            renderState.timestampCounter += 1
-            if renderState.needsClockSeed || renderState.timestampCounter >= pollBuffers {
-                renderState.needsClockSeed = false
-                renderState.timestampCounter = 0
-                control.mutate { state in
-                    state.clock?.onTimestamp(frame: firstMusicFrame, nanoTime: hostNanos)
-                }
-            }
-            isSilence.pointee = false
-            return noErr
-        }
-
-        return ChartAudioGraph(engine: engine, format: format, sampleRate: sampleRate, renderBlock: renderBlock) {
-            mixer.release()
-            stream.close()
-        }
+        return control.makeGraph(track: stream, mixer: mixer, sampleRate: sampleRate)
     }
 
     private static func validSampleRate(_ sampleRate: Int) -> Int {

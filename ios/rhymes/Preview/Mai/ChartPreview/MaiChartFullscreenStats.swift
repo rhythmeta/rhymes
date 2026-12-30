@@ -1,21 +1,22 @@
+import Shared
 import SwiftUI
 
 struct MaiChartFullscreenStats: View {
-    let scene: MaiChartSceneGraph
+    let scene: MaiChart
     let controller: PreviewPlayback
     let layout: MaiChartFullscreenLayout
     let showNoEx: Bool
 
     var body: some View {
         let position = controller.positionMs
-        let counts = scene.progress.at(position)
+        let counts = scene.progress.at(positionMs: position)
         let total = scene.progress.total
         let times = scene.prepared.breakNoExCompletionTimes
         let gutter = (layout.width - layout.side) / 2
         HStack {
             VStack(alignment: .leading) {
-                Text(verbatim: "FiNALE Rate\n\(counts.finale(total))")
-                Text(verbatim: "DELUXE Rate\n\(counts.deluxe(total))")
+                Text(verbatim: "FiNALE Rate\n\(rate(counts.finale(total: total), precision: 2))")
+                Text(verbatim: "DELUXE Rate\n\(rate(counts.deluxe(total: total), precision: 4))")
             }
             .font(.headline)
             .frame(width: max(0, gutter - layout.leading), alignment: .leading)
@@ -28,7 +29,7 @@ struct MaiChartFullscreenStats: View {
                 row("BREAK", MaiChartTimelineColors.breakNote.color, counts.breaks, total.breaks)
                 if showNoEx {
                     row(String(localized: "chart.preview.hud.breakNoEx"), MaiChartTimelineColors.breakNote.color,
-                        scene.prepared.countCompleted(times, position), times.count)
+                        times.completed(at: position), times.count)
                 }
                 row("TOTAL", .white, counts.all, total.all)
             }
@@ -45,12 +46,19 @@ struct MaiChartFullscreenStats: View {
         .allowsHitTesting(false)
     }
 
-    private func row(_ label: String, _ color: Color, _ count: Int, _ total: Int) -> some View {
+    private func row(_ label: String, _ color: Color, _ count: some BinaryInteger, _ total: some BinaryInteger) -> some View {
         GridRow {
             Text(verbatim: label).foregroundStyle(color)
             Text(verbatim: "\(count) / \(total)")
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)
+    }
+
+    private func rate(_ value: Int64, precision: Int) -> String {
+        guard value > 0 else { return "0%" }
+        let digits = String(value)
+        let padded = String(repeating: "0", count: max(0, precision + 1 - digits.count)) + digits
+        return "\(padded.dropLast(precision)).\(padded.suffix(precision))%"
     }
 }

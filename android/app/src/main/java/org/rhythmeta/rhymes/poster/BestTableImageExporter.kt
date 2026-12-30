@@ -111,7 +111,7 @@ internal object BestTableImageExporter {
             canvas.scale(OUTPUT_SCALE, OUTPUT_SCALE)
             drawHeader(canvas)
             if (hasFilter) drawFilterSummary(canvas)
-            drawRings(canvas)
+            drawBestRings(canvas, LOGICAL_WIDTH)
             var top = sectionsTop
             sections.forEach { section ->
                 drawSection(canvas, section, top)
@@ -331,17 +331,6 @@ internal object BestTableImageExporter {
                 }
                 LegendItem(text, bucket.color, cursor, row).also { cursor += itemWidth + 13f }
             }
-        }
-
-        private fun drawRings(canvas: Canvas) {
-            paint.style = Paint.Style.STROKE
-            paint.shader = null
-            paint.strokeWidth = 0.8f
-            RING_ALPHAS.forEachIndexed { index, alpha ->
-                paint.color = withAlpha(palette.accent, alpha)
-                canvas.drawCircle(LOGICAL_WIDTH - 165f, 105f, RING_RADII[index], paint)
-            }
-            paint.style = Paint.Style.FILL
         }
 
         // --- Filter summary (228 – 292), only drawn when a filter is active ------------------
@@ -653,9 +642,6 @@ internal object BestTableImageExporter {
     private const val LABEL_BASELINE = 180f
     private const val BAR_TOP = 187f
     private const val BAR_HEIGHT = 8f
-
-    private val RING_RADII = floatArrayOf(259f, 298f, 344f)
-    private val RING_ALPHAS = floatArrayOf(0.25f, 0.16f, 0.1f)
 
     // --- Palette (DESIGN.md §5) --------------------------------------------------------------
 

@@ -1,83 +1,11 @@
 import SwiftUI
 
-/// Layout tokens shared by the chart-preview settings panels.
-///
-/// The reference (Android) panel is built from Miuix cards: 16dp card padding, a 14dp header block
-/// and a 6dp gap between a group title and its controls. Keeping the same numbers preserves that
-/// rhythm now that the Miuix card is a native material card.
 nonisolated enum MaiChartSettingsLayout {
-    static let cardCornerRadius: CGFloat = 16
-    /// Gap between two controls inside an expanded card (reference: 14–16dp blocks).
-    static let contentSpacing: CGFloat = 16
     /// Width of the editable audio-offset field; the reference uses 72dp, enough for "−500".
     static let offsetFieldWidth: CGFloat = 72
     /// Audio offset editing range and increment, copied from the reference offset row.
     static let offsetRange = -500...500
     static let offsetStep = 10
-}
-
-/// Collapsible settings card mirroring the reference `SettingsCard`: an icon + title header that
-/// toggles the body, collapsed by default like the reference panel.
-struct MaiChartSettingsCard<Content: View>: View {
-    let title: String
-    let systemImage: String
-    @Binding var isExpanded: Bool
-    private let content: Content
-
-    init(title: String, systemImage: String, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.systemImage = systemImage
-        self._isExpanded = isExpanded
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MaiChartSettingsCardHeader(title: title, systemImage: systemImage, isExpanded: $isExpanded)
-            if isExpanded {
-                VStack(alignment: .leading, spacing: MaiChartSettingsLayout.contentSpacing) {
-                    content
-                }
-                .padding(.top, MaiChartSettingsLayout.contentSpacing)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.ultraThinMaterial, in: .rect(cornerRadius: MaiChartSettingsLayout.cardCornerRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: MaiChartSettingsLayout.cardCornerRadius)
-                .strokeBorder(Color.primary.opacity(0.06))
-        }
-    }
-}
-
-/// Header button of a settings card; the chevron flips while the body is expanded.
-struct MaiChartSettingsCardHeader: View {
-    let title: String
-    let systemImage: String
-    @Binding var isExpanded: Bool
-
-    var body: some View {
-        Button {
-            withAnimation(.snappy) { isExpanded.toggle() }
-        } label: {
-            HStack {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.headline)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.footnote.bold())
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                    .accessibilityHidden(true)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 /// Exclusive choice rendered as a native segmented control.
@@ -125,112 +53,22 @@ nonisolated enum MaiChartSettingsValueStyle: Hashable {
     }
 }
 
-/// Label + slider row ported from the reference `SettingSlider`.
-///
-/// The reference keeps the handle in local state while dragging and commits once when the drag ends
-/// (`onValueChangeFinished`); the same happens here so a live chart preview is not rebuilt on every
-/// frame. Snap points, the commit-time rounding and the snap-point selection haptic all follow the
-/// Kotlin implementation.
-struct MaiChartSettingsSlider: View {
-    let title: String
-    /// The committed value owned by `MaiChartPreviewSettings`.
-    let value: Double
-    let range: ClosedRange<Double>
-    let valueStyle: MaiChartSettingsValueStyle
-    /// Values the handle sticks to, e.g. exactly 1x playback speed.
-    let snapPoints: [Double]
-    /// Fraction digits the value is rounded to when committed; `nil` keeps the raw handle value.
-    let roundingDigits: Int?
-    let onChange: (Double) -> Void
-
-    @State private var sliderValue: Double
-    @State private var isDragging = false
-    @State private var snapFeedbackTrigger = 0
-
-    /// Snap window around a snap point (`snapThreshold` in the reference).
-    private static let snapThreshold = 0.04
-    /// Tolerance used to decide that the handle sits exactly on a snap point (`SNAP_EPSILON`).
-    private static let snapEpsilon = 1e-4
-
+extension ChartSettingsSlider {
     init(
         title: String,
         value: Double,
         range: ClosedRange<Double>,
-        valueStyle: MaiChartSettingsValueStyle = .fractionDigits(2),
+        valueStyle: MaiChartSettingsValueStyle,
         snapPoints: [Double] = [],
         roundingDigits: Int? = nil,
         onChange: @escaping (Double) -> Void
     ) {
-        self.title = title
-        self.value = value
-        self.range = range
-        self.valueStyle = valueStyle
-        self.snapPoints = snapPoints
-        self.roundingDigits = roundingDigits
-        self.onChange = onChange
-        _sliderValue = State(initialValue: value)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: ChartSettingsLayout.groupSpacing) {
-            HStack {
-                Text(title)
-                    .font(.body)
-                Spacer(minLength: ChartSettingsLayout.groupSpacing)
-                Text(valueStyle.string(for: sliderValue))
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            Slider(value: sliderBinding, in: range) { editing in
-                isDragging = editing
-                if !editing { commit() }
-            }
-            .sensoryFeedback(.selection, trigger: snapFeedbackTrigger)
-            .accessibilityValue(Text(valueStyle.string(for: sliderValue)))
-        }
-        .onChange(of: value) { _, newValue in
-            // Re-sync when another control (e.g. the audio reset) changes this value.
-            if !isDragging { sliderValue = newValue }
-        }
-    }
-
-    /// Drag binding that applies snap points where the reference does, inside `onValueChange`.
-    private var sliderBinding: Binding<Double> {
-        Binding(
-            get: { sliderValue },
-            set: { rawValue in
-                let snapped = Self.snappedValue(rawValue, snapPoints: snapPoints)
-                let entersSnapPoint = Self.isOnSnapPoint(snapped, snapPoints: snapPoints)
-                    && !Self.isOnSnapPoint(sliderValue, snapPoints: snapPoints)
-                if entersSnapPoint { snapFeedbackTrigger += 1 }
-                sliderValue = snapped
-            }
-        )
-    }
-
-    private func commit() {
-        var committed = sliderValue
-        if let roundingDigits {
+        self.init(title: title, value: value, range: range, compactLabel: false,
+                  format: valueStyle.string, snapPoints: snapPoints, commit: { raw in
+            guard let roundingDigits else { return raw }
             let scale = pow(10, Double(roundingDigits))
-            committed = (committed * scale).rounded() / scale
-        }
-        // Keep the handle on the committed value so the label matches what the owner received.
-        sliderValue = committed
-        guard committed != value else { return }
-        onChange(committed)
-    }
-
-    /// Pulls a slider value onto the nearest snap point when it is within `snapThreshold`, ported
-    /// from the reference `snapSliderValue` so a speed of exactly 1x stays easy to hit.
-    private static func snappedValue(_ value: Double, snapPoints: [Double]) -> Double {
-        guard let nearest = snapPoints.min(by: { abs($0 - value) < abs($1 - value) }) else {
-            return value
-        }
-        return abs(nearest - value) <= snapThreshold ? nearest : value
-    }
-
-    private static func isOnSnapPoint(_ value: Double, snapPoints: [Double]) -> Bool {
-        snapPoints.contains { abs($0 - value) < snapEpsilon }
+            return (raw * scale).rounded() / scale
+        }, onChange: onChange)
     }
 }
 

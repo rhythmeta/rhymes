@@ -1,3 +1,4 @@
+import Shared
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -25,12 +26,12 @@ nonisolated final class MaiChartRenderer {
         return paint
     }()
 
-    private var scene: MaiChartSceneGraph?
+    private var scene: MaiChart?
     private var touchQueue: [MaiTouchPainter.TouchDrawCommand] = []
     private var approachArcs: [MaiApproachArc] = []
 
     /// Renders one frame. `sizePx` is the square stage side in points.
-    func render(canvas: MaiChartCanvas, sizePx: Float, scene: MaiChartSceneGraph, currentBeats: Double,
+    func render(canvas: MaiChartCanvas, sizePx: Float, scene: MaiChart, currentBeats: Double,
                 config: MaiChartRenderConfig, isPlaying: Bool, background: MaiChartImage?,
                 sensorImage: MaiChartImage?, speedMultiplier: Double = 1) {
         ensureGraph(canvas: canvas, sizePx: sizePx, config: config)
@@ -48,9 +49,9 @@ nonisolated final class MaiChartRenderer {
 
         let prepared = scene.prepared
         let timing = scene.timeline
-        let currentTimeMs = timing.msFromBeat(currentBeats)
-        let currentBpm = timing.bpmAtBeat(currentBeats)
-        let divisor = timing.divisorAtBeat(currentBeats)
+        let currentTimeMs = timing.msFromBeat(beat: currentBeats)
+        let currentBpm = timing.bpmAtBeat(beat: currentBeats)
+        let divisor = timing.divisorAtBeat(beat: currentBeats)
 
         stagePainter.clear(background)
         stagePainter.renderJudgmentLine(sensorImage)
@@ -67,7 +68,7 @@ nonisolated final class MaiChartRenderer {
                 currentBpm: currentBpm,
                 currentBeats: currentBeats,
                 divisor: divisor,
-                keysPerSecond: MaiChartKeyDensity.keysPerSecond(scene.keyPressTimes, currentTimeMs: currentTimeMs),
+                keysPerSecond: scene.keysPerSecond(at: currentTimeMs),
                 bpmFlashColor: bpmFlash.color(forBpm: currentBpm, isPlaying: isPlaying,
                                               baseColor: MaiChartConstants.Colors.white)
             )
@@ -75,11 +76,11 @@ nonisolated final class MaiChartRenderer {
         if config.showNoteTotal || config.showBreakCount || speedMultiplier > 1 {
             stagePainter.renderNoteCounts(
                 totalNotes: prepared.noteCompletionTimes.count,
-                completedNotes: prepared.countCompleted(prepared.noteCompletionTimes, currentTimeMs),
+                completedNotes: prepared.noteCompletionTimes.completed(at: currentTimeMs),
                 totalBreaks: prepared.breakCompletionTimes.count,
-                completedBreaks: prepared.countCompleted(prepared.breakCompletionTimes, currentTimeMs),
+                completedBreaks: prepared.breakCompletionTimes.completed(at: currentTimeMs),
                 totalBreaksNoEx: prepared.breakNoExCompletionTimes.count,
-                completedBreaksNoEx: prepared.countCompleted(prepared.breakNoExCompletionTimes, currentTimeMs),
+                completedBreaksNoEx: prepared.breakNoExCompletionTimes.completed(at: currentTimeMs),
                 speedLabel: speedMultiplier > 1 ? "\(speedMultiplier)X" : nil
             )
         }
@@ -134,54 +135,49 @@ nonisolated final class MaiChartRenderer {
 
     // MARK: - Slides
 
-    private func renderSlideTracks(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderSlideTracks(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let range = scene.prepared.slideIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
         for index in stride(from: range.upperBound - 1, through: range.lowerBound, by: -1) {
             let note = scene.prepared.slides[index]
-            let meta = scene.prepared.metaOf(note)
             slidePainter.renderSlide(note, currentTimeMs: currentTimeMs, mode: .tracks,
-                                     isSimultaneous: meta.simultaneousSlideCount >= 2)
+                                     isSimultaneous: note.simultaneousSlide)
         }
     }
 
-    private func renderSlideStars(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderSlideStars(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let range = scene.prepared.slideIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
         for index in stride(from: range.upperBound - 1, through: range.lowerBound, by: -1) {
             let note = scene.prepared.slides[index]
-            let meta = scene.prepared.metaOf(note)
             slidePainter.renderSlide(note, currentTimeMs: currentTimeMs, mode: .stars,
-                                     isSimultaneous: meta.simultaneousSlideCount >= 2)
+                                     isSimultaneous: note.simultaneousSlide)
         }
     }
 
     // MARK: - Approach indicators
 
-    private func renderApproachIndicators(_ scene: MaiChartSceneGraph, currentTimeMs: Double,
+    private func renderApproachIndicators(_ scene: MaiChart, currentTimeMs: Double,
                                           currentBeats: Double, lookAheadMs: Double) {
         let range = scene.prepared.approachIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
         for groupIndex in range {
             let group = scene.prepared.approachGroups[groupIndex]
             var visible: [(Int, MaiNoteRenderPosition)] = []
-            for item in group.notes {
-                let note = item.note
+            for note in group {
                 var position: MaiNoteRenderPosition
                 let color: MaiChartColor
                 switch note.kind {
                 case .holdStart:
                     position = notePainter.calculateNotePosition(note, currentTimeMs: currentTimeMs)
-                    let meta = scene.prepared.metaOf(note)
-                    let isSimultaneous = meta.simultaneousNoteCount >= 2
+                    let isSimultaneous = note.simultaneous
                     color = note.isBreakHold
                         ? MaiChartConstants.Colors.breakOrange
                         : (isSimultaneous ? MaiChartConstants.Colors.simultaneousGold
                                           : MaiChartConstants.Colors.tapPink)
                 case .slide:
                     position = slidePainter.calculateSlideStartPosition(note, currentTimeMs: currentTimeMs)
-                    let meta = scene.prepared.metaOf(note)
-                    let isSimultaneous = meta.simultaneousNoteCount >= 2
+                    let isSimultaneous = note.simultaneous
                     color = note.isStartBreak
                         ? MaiChartConstants.Colors.breakOrange
                         : (isSimultaneous ? MaiChartConstants.Colors.simultaneousGold
@@ -192,9 +188,9 @@ nonisolated final class MaiChartRenderer {
                 }
                 guard position.visible else { continue }
                 if note.timing - currentBeats <= 0 { continue }
-                notePainter.renderApproachArc(position: item.position, noteX: position.x, noteY: position.y,
+                notePainter.renderApproachArc(position: note.position, noteX: position.x, noteY: position.y,
                                               color: color)
-                visible.append((item.position, position))
+                visible.append((note.position, position))
             }
             if visible.count >= 2, let first = visible.first?.1 {
                 let distance = ((first.x - Double(context.centerX)) * (first.x - Double(context.centerX))
@@ -212,51 +208,52 @@ nonisolated final class MaiChartRenderer {
 
     // MARK: - Layered heads
 
-    private func renderLayeredHeads(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderLayeredHeads(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let range = scene.prepared.layeredIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
 
         approachArcs.removeAll(keepingCapacity: true)
         for index in stride(from: range.upperBound - 1, through: range.lowerBound, by: -1) {
-            guard case .tap(let tap) = scene.prepared.layeredHeads[index] else { continue }
+            let tap = scene.prepared.layeredHeads[index]
+            guard tap.kind == .tap else { continue }
             if tap.timingMs <= currentTimeMs { continue }
             let position = notePainter.calculateNotePosition(tap, currentTimeMs: currentTimeMs)
             guard position.visible else { continue }
-            let meta = scene.prepared.metaOf(tap)
             let distance = ((position.x - Double(context.centerX)) * (position.x - Double(context.centerX))
                 + (position.y - Double(context.centerY)) * (position.y - Double(context.centerY))).squareRoot()
             approachArcs.append(MaiApproachArc(
                 position: tap.position,
                 distance: distance,
-                color: tapApproachColor(tap, isSimultaneous: meta.simultaneousNoteCount >= 2)
+                color: tapApproachColor(tap)
             ))
         }
         notePainter.renderApproachArcsBatch(approachArcs)
 
         for index in stride(from: range.upperBound - 1, through: range.lowerBound, by: -1) {
-            switch scene.prepared.layeredHeads[index] {
-            case .tap(let note):
-                renderSingleTap(scene, tap: note, currentTimeMs: currentTimeMs)
-            case .hold(let note):
+            let note = scene.prepared.layeredHeads[index]
+            switch note.kind {
+            case .tap:
+                renderSingleTap(tap: note, currentTimeMs: currentTimeMs)
+            case .holdStart:
                 renderSingleHold(scene, hold: note, currentTimeMs: currentTimeMs)
-            case .slideStart(let note):
-                renderSingleSlideStart(scene, slide: note, currentTimeMs: currentTimeMs)
+            case .slide:
+                renderSingleSlideStart(slide: note, currentTimeMs: currentTimeMs)
+            default: continue
             }
         }
     }
 
-    private func tapApproachColor(_ tap: MaiChartNote, isSimultaneous: Bool) -> MaiChartColor {
+    private func tapApproachColor(_ tap: MaiChartNote) -> MaiChartColor {
         if tap.isBreak { return MaiChartConstants.Colors.breakOrange }
-        if isSimultaneous { return MaiChartConstants.Colors.simultaneousGold }
+        if tap.simultaneous { return MaiChartConstants.Colors.simultaneousGold }
         if tap.isStar { return MaiChartConstants.Colors.slideCyan }
         return MaiChartConstants.Colors.tapPink
     }
 
-    private func renderSingleTap(_ scene: MaiChartSceneGraph, tap: MaiChartNote, currentTimeMs: Double) {
+    private func renderSingleTap(tap: MaiChartNote, currentTimeMs: Double) {
         let position = notePainter.calculateNotePosition(tap, currentTimeMs: currentTimeMs)
         guard position.visible else { return }
-        let meta = scene.prepared.metaOf(tap)
-        let isSimultaneous = meta.simultaneousNoteCount >= 2
+        let isSimultaneous = tap.simultaneous
 
         if tap.isStar {
             let rotation = tap.isSpinningStar ? -currentTimeMs * (2 * Double.pi) / 1000.0 : 0.0
@@ -273,18 +270,17 @@ nonisolated final class MaiChartRenderer {
             )
         }
 
-        if let breakIndex = meta.noExBreakIndex, context.config.showBreakIndex, tap.isBreak, !tap.isEx {
+        if let breakIndex = tap.noExBreakIndex, context.config.showBreakIndex, tap.isBreak, !tap.isEx {
             notePainter.renderBreakIndex(x: position.x, y: position.y, scale: position.scale, index: breakIndex)
         }
     }
 
-    private func renderSingleHold(_ scene: MaiChartSceneGraph, hold: MaiChartNote, currentTimeMs: Double) {
+    private func renderSingleHold(_ scene: MaiChart, hold: MaiChartNote, currentTimeMs: Double) {
         let startPos = notePainter.calculateNotePosition(hold, currentTimeMs: currentTimeMs)
         guard startPos.visible else { return }
         guard let holdEnd = scene.prepared.holdEndMap["\(hold.position):\(hold.timing)"] else { return }
         let endPos = notePainter.calculateNotePosition(holdEnd, currentTimeMs: currentTimeMs)
-        let meta = scene.prepared.metaOf(hold)
-        let isSimultaneous = meta.simultaneousNoteCount >= 2
+        let isSimultaneous = hold.simultaneous
         let colors = gradientColors(ddr: ddrColor(hold.timing), isBreak: hold.isBreakHold,
                                     isSimultaneous: isSimultaneous)
         holdPainter.renderHold(
@@ -292,16 +288,15 @@ nonisolated final class MaiChartRenderer {
             isEx: hold.isEx, holdStart: hold, holdEnd: holdEnd, currentTimeMs: currentTimeMs,
             isBreak: hold.isBreakHold, isSimultaneous: isSimultaneous, exScale: exScale()
         )
-        if let breakIndex = meta.noExBreakIndex, context.config.showBreakIndex, hold.isBreakHold, !hold.isEx {
+        if let breakIndex = hold.noExBreakIndex, context.config.showBreakIndex, hold.isBreakHold, !hold.isEx {
             notePainter.renderBreakIndex(x: startPos.x, y: startPos.y, scale: startPos.scale, index: breakIndex)
         }
     }
 
-    private func renderSingleSlideStart(_ scene: MaiChartSceneGraph, slide: MaiChartNote, currentTimeMs: Double) {
+    private func renderSingleSlideStart(slide: MaiChartNote, currentTimeMs: Double) {
         let position = slidePainter.calculateSlideStartPosition(slide, currentTimeMs: currentTimeMs)
         guard position.visible else { return }
-        let meta = scene.prepared.metaOf(slide)
-        let isSimultaneous = meta.simultaneousNoteCount >= 2
+        let isSimultaneous = slide.simultaneous
 
         if slide.hasTapHead {
             notePainter.renderTapNote(
@@ -333,7 +328,7 @@ nonisolated final class MaiChartRenderer {
             }
         }
 
-        if let breakIndex = meta.noExBreakIndex, context.config.showBreakIndex, slide.isStartBreak, !slide.isEx {
+        if let breakIndex = slide.noExBreakIndex, context.config.showBreakIndex, slide.isStartBreak, !slide.isEx {
             notePainter.renderBreakIndex(x: position.x, y: position.y, scale: position.scale, index: breakIndex)
         }
     }
@@ -434,7 +429,7 @@ nonisolated final class MaiChartRenderer {
 
     // MARK: - Touches
 
-    private func renderTouchBorders(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderTouchBorders(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let range = scene.prepared.touchIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
         let baseApproachTime = MaiChartConstants.baseApproachTimeMs / context.config.hiSpeed
@@ -455,29 +450,26 @@ nonisolated final class MaiChartRenderer {
             let touch = scene.prepared.touches[index]
             guard touch.kind == .touch || touch.kind == .touchHoldStart else { continue }
             let position = touchPainter.touchPosition(touch.touchPosition)
-            let isSimultaneous = scene.prepared.metaOf(touch).simultaneousNoteCount >= 2
-            touchPainter.renderTouchBorder(position, isSimultaneous: isSimultaneous,
+            touchPainter.renderTouchBorder(position, isSimultaneous: touch.simultaneous,
                                            visibleCount: visibleByPos[touch.touchPosition] ?? 0)
         }
     }
 
-    private func renderTouches(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderTouches(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let range = scene.prepared.touchIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         guard !range.isEmpty else { return }
         touchQueue.removeAll(keepingCapacity: true)
         for index in stride(from: range.upperBound - 1, through: range.lowerBound, by: -1) {
             let touch = scene.prepared.touches[index]
-            let meta = scene.prepared.metaOf(touch)
-            let isSimultaneous = meta.simultaneousNoteCount >= 2
-            touchPainter.renderTouch(touch, currentTimeMs: currentTimeMs, isSimultaneous: isSimultaneous,
-                                     queue: &touchQueue, sourceNoteIndex: meta.sourceNoteIndex)
+            touchPainter.renderTouch(touch, currentTimeMs: currentTimeMs, isSimultaneous: touch.simultaneous,
+                                     queue: &touchQueue, sourceNoteIndex: touch.sourceNoteIndex)
         }
         touchPainter.flush(touchQueue)
     }
 
     // MARK: - Effects
 
-    private func renderEffects(_ scene: MaiChartSceneGraph, currentTimeMs: Double, lookAheadMs: Double) {
+    private func renderEffects(_ scene: MaiChart, currentTimeMs: Double, lookAheadMs: Double) {
         let holdRange = scene.prepared.holdEffectIndex.range(nowMs: currentTimeMs, lookAheadMs: lookAheadMs)
         effectsPainter.renderHoldPressEffects(scene.prepared.holdEffectNotes,
                                               holdEndMap: scene.prepared.holdEndMap,

@@ -282,7 +282,7 @@ nonisolated final class MaiEffectsPainter: MaiBasePainter {
             }
         }
         // Largest ring first so younger, smaller rings sit on top, like the reference sort.
-        for wave in stableSorted(waves, by: { $0.peakRadius > $1.peakRadius }) {
+        for wave in waves.sorted(by: { $0.peakRadius > $1.peakRadius }) {
             drawRippleRing(origin: origin, peakRadius: wave.peakRadius, alpha: wave.alpha)
         }
         effectPaint.blendMode = .normal

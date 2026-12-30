@@ -1,3 +1,4 @@
+import Shared
 // The preview page owns the stage, transport and panel composition; splitting it further would
 // scatter the shared @State that drives them.
 import SwiftUI
@@ -6,7 +7,7 @@ import UIKit
 /// Full-page chart preview: arcade-faithful stage, transport, timelines and settings.
 struct MaiChartPreviewView: View {
     @State private var model: MaiChartPreviewViewModel
-    @State private var scene: MaiChartSceneGraph?
+    @State private var scene: MaiChart?
     @State private var controller: PreviewPlayback?
     @State private var densityData: MaiChartDensityData?
     @State private var rhythmData: MaiChartRhythmData?
@@ -155,7 +156,7 @@ struct MaiChartPreviewView: View {
         }
     }
 
-    private func stage(scene: MaiChartSceneGraph, controller: PreviewPlayback) -> some View {
+    private func stage(scene: MaiChart, controller: PreviewPlayback) -> some View {
         MaiChartStageView(
             scene: scene,
             renderConfig: renderConfig,
@@ -248,15 +249,14 @@ struct MaiChartPreviewView: View {
         boostActive = false
 
         guard let chart = model.chart else { return }
-        let graph = MaiChartSceneGraph(chart: chart)
-        scene = graph
-        model.updateSceneDuration(graph.playbackDurationMs)
+        scene = chart
+        model.updateSceneDuration(chart.playbackDurationMs)
 
-        let playback = PreviewPlayback(durationMs: graph.playbackDurationMs, engine: model.audioEngine)
+        let playback = PreviewPlayback(durationMs: chart.playbackDurationMs, engine: model.audioEngine)
         playback.playbackSpeed = model.settings.playbackSpeed
         controller = playback
-        densityData = MaiChartDensityData.make(notes: chart.notes, durationMs: graph.playbackDurationMs)
-        rhythmData = MaiChartRhythmData.make(chart: chart, timeline: graph.timeline)
+        densityData = MaiChartDensityData.make(notes: chart.notes, durationMs: chart.playbackDurationMs)
+        rhythmData = MaiChartRhythmData.make(chart: chart)
         model.applyStoredAudioSettings()
         model.audioEngine.setSfxEnabled(soundEnabled)
         if !model.audioPending, scenePhase == .active {
@@ -297,9 +297,9 @@ struct MaiChartPreviewView: View {
     private func jumpMeasure(_ delta: Int) {
         guard let scene, let controller else { return }
         let currentMs = controller.positionMs
-        let currentBeat = scene.timeline.beatFromMs(currentMs)
+        let currentBeat = scene.timeline.beatFromMs(ms: currentMs)
         let measure = Int(floor(currentBeat / 4.0))
-        let measureStartMs = scene.timeline.msFromBeat(Double(measure) * 4.0)
+        let measureStartMs = scene.timeline.msFromBeat(beat: Double(measure) * 4.0)
         let targetMeasure: Int
         if delta < 0 {
             targetMeasure = (currentMs - measureStartMs < 200) ? measure - 1 : measure
@@ -307,7 +307,7 @@ struct MaiChartPreviewView: View {
             targetMeasure = measure + 1
         }
         let clampedMeasure = max(0, targetMeasure)
-        let target = min(max(scene.timeline.msFromBeat(Double(clampedMeasure) * 4.0), 0), controller.durationMs)
+        let target = min(max(scene.timeline.msFromBeat(beat: Double(clampedMeasure) * 4.0), 0), controller.durationMs)
         controller.seek(to: target)
     }
 

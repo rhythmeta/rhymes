@@ -1,24 +1,8 @@
-import AVFoundation
 import Foundation
 import os
 import Shared
 
-// MARK: - Commands and control state
-
-/// Everything that has to reach the mixer: only the audio render callback may mutate the mixer, so
-/// the UI thread publishes commands instead of touching it.
-nonisolated enum ChuniChartAudioCommand: Sendable {
-    case play
-    case pause
-    case seek(frame: Int64, playAfterSeek: Bool, token: UInt64)
-    case setEvents([ChuniChartMixEvent])
-    case stopVoices
-}
-
-// MARK: - Renderer
-
-/// PCM music + SFX renderer for the chart preview — the chunithmd adaptation of maimaid's
-/// `ChuniChartAudioRenderer`.
+/// PCM music and sound effects for the chart preview.
 ///
 /// The whole mix is produced by `ChuniChartMixer` inside one `AVAudioSourceNode` render callback: the
 /// decoded music PCM and every SFX voice share the same output latency, and an SFX event starts on
@@ -30,8 +14,6 @@ nonisolated enum ChuniChartAudioCommand: Sendable {
 /// `ChartAudioControl` and reads `chartPositionMs`; it never touches the mixer. The render callback
 /// drains that mailbox and is the single writer of all mixer and clock state.
 nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
-    private static let outputChunkFrames = 1_024
-    private static let timestampPollBuffers = 4
 
     /// Main-thread state. Guarded because `prepare` is asynchronous and may resume off the main
     /// actor while the UI keeps calling `play`/`pause`/`seek`.
@@ -54,7 +36,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         var pendingSeek: (chartTimeMs: Double, playAfterSeek: Bool)?
     }
 
-    private let control = ChartAudioControl<ChuniChartAudioCommand>()
+    private let control = ChartAudioControl<ChuniChartMixEvent>()
     private let stateLock = OSAllocatedUnfairLock(initialState: RendererState())
     private let audioSession = ChartAudioSession()
     private let errorLock = OSAllocatedUnfairLock<String?>(initialState: nil)
@@ -84,12 +66,8 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         }
         if let graph = sameTrack {
             control.mutate { state in
-                state.mixPlaying = false
-                state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
-                state.seekGeneration &+= 1
-                state.requestedSeekPositionMs = 0
-                state.requestedSeekToken = state.seekGeneration
-                state.commands.append(.seek(frame: 0, playAfterSeek: false, token: state.seekGeneration))
+                state.freeze()
+                state.seek(frame: 0, positionMs: 0, playAfterSeek: false)
             }
             graph.pause()
             setError(nil)
@@ -296,10 +274,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
             state.pauseToken &+= 1
             return (state.graph, state.pauseToken)
         }
-        control.mutate { state in
-            state.mixPlaying = false
-            state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
-        }
+        control.mutate { $0.freeze() }
         guard let graph else { return }
         control.mutate { $0.commands.append(.pause) }
         // Keep the callback alive through the longest existing release (500 ms).
@@ -330,14 +305,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         let limit = configuration.2 > 0 ? configuration.2 : Double.greatestFiniteMagnitude
         let clampedMs = min(max(0, chartTimeMs), limit)
         let targetFrame = Int64((clampedMs * Double(graph.sampleRate) / 1000).rounded())
-        control.mutate { state in
-            state.seekGeneration &+= 1
-            state.requestedSeekPositionMs = clampedMs
-            state.requestedSeekToken = state.seekGeneration
-            state.commands.append(
-                .seek(frame: targetFrame, playAfterSeek: playAfterSeek, token: state.seekGeneration)
-            )
-        }
+        control.mutate { $0.seek(frame: targetFrame, positionMs: clampedMs, playAfterSeek: playAfterSeek) }
         if playAfterSeek {
             stateLock.withLockUnchecked { $0.desiredPlaying = true }
             audioSession.activateIfNeeded { setError($0) }
@@ -383,13 +351,9 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     var chartPositionMs: Double {
         let state = stateLock.withLockUnchecked { $0 }
         guard state.isReady else { return 0 }
-        let live = control.snapshot
-        if live.requestedSeekToken > live.appliedSeekToken { return live.requestedSeekPositionMs }
-        guard let clock = live.clock, clock.sampleRate > 0 else { return 0 }
-        let frame = Int64(max(0, clock.positionFrameAt(ChartAudioHostTime.nowNanos()).rounded(.down)))
-        let chart = Double(frame) * 1000.0 / Double(clock.sampleRate)
-        let limit = state.chartDurationMs > 0 ? state.chartDurationMs : Double.greatestFiniteMagnitude
-        return min(max(0, chart), limit)
+        return control.chartPosition(durationMs: state.chartDurationMs) { frame, sampleRate in
+            Double(frame) * 1000.0 / Double(sampleRate)
+        }
     }
 
     /// Download progress snapshot while the network download is in flight, else nil.
@@ -439,140 +403,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         bank: ChuniChartSfxSampleBank,
         sampleRate: Int
     ) -> ChartAudioGraph? {
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 2) else {
-            return nil
-        }
-        let chunkFrames = Self.outputChunkFrames
-        let mixer = ChuniChartMixer(sampleRate: track.sampleRate, bank: bank, maxFramesPerBuffer: chunkFrames)
-        mixer.setMusicSource(track)
-        let live = control.snapshot
-        mixer.musicVolume = live.musicVolume
-        mixer.sfxVolume = live.sfxVolume
-        mixer.sfxEnabled = live.sfxEnabled
-
-        mixer.setSpeed(Double(live.playbackSpeed))
-        let renderState = ChartRenderThreadState(maxOutputFrames: chunkFrames)
-        let pollBuffers = Self.timestampPollBuffers
-        let engine = AVAudioEngine()
-        // Capture the control block, not `self`: the engine keeps the block alive for the lifetime of
-        // the graph, and a `self` capture would create a retain cycle with the renderer.
-        let control = self.control
-
-        let renderBlock: AVAudioSourceNodeRenderBlock = { isSilence, timestamp, frameCount, audioBufferList in
-            let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-            let hostNanos = ChartAudioHostTime.nanos(from: timestamp.pointee)
-            let live = control.beginBuffer()
-            var playing = live.mixPlaying
-            for command in live.commands {
-                switch command {
-                case .play:
-                    playing = true
-                    renderState.needsClockSeed = true
-                    mixer.restoreAtCurrentFrame()
-                    control.mutate { state in
-                        state.mixPlaying = true
-                        state.clock?.setPlaying(true, nanoTime: hostNanos)
-                    }
-                case .pause:
-                    playing = false
-                    mixer.pause()
-                    control.mutate { state in
-                        state.mixPlaying = false
-                        state.clock?.setPlaying(false, nanoTime: hostNanos)
-                    }
-                case let .seek(frame, playAfterSeek, token):
-                    mixer.seekToFrame(frame)
-                    // If the seek lands outside what the background decoder has produced, restart
-                    // the decoder there instead of leaving the music silent until it catches up.
-                    let sourceFrame = frame * Int64(track.sampleRate) / Int64(sampleRate)
-                    if !track.isComplete,
-                       sourceFrame >= track.decodedFrames || sourceFrame < track.baseFrame {
-                        track.requestSeek(frame: sourceFrame)
-                    }
-                    renderState.needsClockSeed = true
-                    playing = playAfterSeek || playing
-                    control.mutate { state in
-                        state.mixPlaying = playing
-                        state.appliedSeekToken = token
-                        state.clock?.reset(frame: Double(frame), nanoTime: hostNanos, playing: playing)
-                    }
-                case let .setEvents(events):
-                    mixer.setEvents(events)
-                case .stopVoices:
-                    mixer.pause()
-                }
-            }
-
-            let requestedSpeed = Double(live.playbackSpeed)
-            mixer.setSpeed(requestedSpeed)
-            if let clock = live.clock, abs(clock.playbackSpeed - requestedSpeed) > 0.000_001 {
-                control.mutate { state in
-                    state.clock?.setSpeed(live.playbackSpeed, nanoTime: hostNanos)
-                }
-            }
-
-            guard playing || mixer.hasTail, frameCount > 0 else {
-                for index in 0..<buffers.count {
-                    if let data = buffers[index].mData {
-                        memset(data, 0, Int(buffers[index].mDataByteSize))
-                    }
-                }
-                isSilence.pointee = true
-                return noErr
-            }
-
-            mixer.musicVolume = live.musicVolume
-            mixer.sfxVolume = live.sfxVolume
-            mixer.sfxEnabled = live.sfxEnabled
-
-            var produced = 0
-            var firstMusicFrame: Int64 = 0
-            var chunkIndex = 0
-            while produced < Int(frameCount) {
-                let chunk = min(chunkFrames, Int(frameCount) - produced)
-                if playing {
-                    let musicFrame = mixer.render(into: &renderState.mixScratch, frames: chunk)
-                    if chunkIndex == 0 { firstMusicFrame = musicFrame }
-                } else {
-                    mixer.renderTail(into: &renderState.mixScratch, frames: chunk)
-                }
-                if buffers.count >= 2,
-                   let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
-                   let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) {
-                    let mix = renderState.mixScratch
-                    for index in 0..<chunk {
-                        left[produced + index] = mix[index * 2]
-                        right[produced + index] = mix[index * 2 + 1]
-                    }
-                } else if buffers.count >= 1,
-                          let interleaved = buffers[0].mData?.assumingMemoryBound(to: Float.self) {
-                    let mix = renderState.mixScratch
-                    for index in 0..<(chunk * 2) {
-                        interleaved[produced * 2 + index] = mix[index]
-                    }
-                }
-                produced += chunk
-                chunkIndex += 1
-            }
-
-            isSilence.pointee = false
-            guard playing else { return noErr }
-            // Publish a (frame, host time) pair the way `AudioTrack.getTimestamp` does; the chart
-            // clock extrapolates between polls.
-            renderState.timestampCounter += 1
-            if renderState.needsClockSeed || renderState.timestampCounter >= pollBuffers {
-                renderState.needsClockSeed = false
-                renderState.timestampCounter = 0
-                control.mutate { state in
-                    state.clock?.onTimestamp(frame: firstMusicFrame, nanoTime: hostNanos)
-                }
-            }
-            return noErr
-        }
-
-        return ChartAudioGraph(engine: engine, format: format, sampleRate: sampleRate, renderBlock: renderBlock) {
-            mixer.release()
-            track.close()
-        }
+        let mixer = ChuniChartMixer(sampleRate: track.sampleRate, bank: bank, maxFramesPerBuffer: ChartAudioGraph.chunkFrames)
+        return control.makeGraph(track: track, mixer: mixer, sampleRate: sampleRate)
     }
 }

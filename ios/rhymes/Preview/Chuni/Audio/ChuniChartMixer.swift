@@ -1,7 +1,7 @@
 import Foundation
 
 /// The chart clock advances at playback speed. Output, SFX samples and releases run at 48 kHz.
-nonisolated final class ChuniChartMixer: @unchecked Sendable {
+nonisolated final class ChuniChartMixer: ChartOutputMixer, @unchecked Sendable {
     private let voices = ChuniChartVoicePool()
     private let bank: ChuniChartSfxSampleBank
     private let sourceRatio: Double
@@ -24,6 +24,16 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
         sourceRatio = Double(sampleRate) / 48_000
         music = [Int16](repeating: 0, count: (Int(ceil(Double(maxFramesPerBuffer) * sourceRatio * 3)) + 2) * 2)
         mix = [Float](repeating: 0, count: maxFramesPerBuffer * 2)
+    }
+
+    func applyVolumes(_ live: ChartAudioControl<ChuniChartMixEvent>.Snapshot) {
+        musicVolume = live.musicVolume
+        sfxVolume = live.sfxVolume
+        sfxEnabled = live.sfxEnabled
+    }
+
+    func sourceFrame(for frame: Int64, trackRate: Int, outputRate: Int) -> Int64 {
+        frame * Int64(trackRate) / Int64(outputRate)
     }
 
     func setMusicSource(_ value: ChartPcmTrack?) { source = value }
@@ -54,7 +64,7 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
         restoreLoopsOnly = nil
     }
 
-    func renderTail(into out: inout [Float], frames: Int) {
+    private func renderTail(into out: inout [Float], frames: Int) {
         for i in 0..<(frames * 2) { out[i] = 0 }
         voices.render(into: &out, frames: frames)
         for i in 0..<(frames * 2) {
@@ -87,7 +97,11 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
         voices.start(event, sample: sample, offset: offset, stop: stop)
     }
 
-    func render(into out: inout [Float], frames: Int) -> Int64 {
+    func render(into out: inout [Float], frames: Int, playing: Bool) -> Int64 {
+        guard playing else {
+            renderTail(into: &out, frames: frames)
+            return 0
+        }
         if let restoreLoopsOnly { anchor(loopsOnly: restoreLoopsOnly) }
         restoreLoopsOnly = nil
         let first = Int64(position)

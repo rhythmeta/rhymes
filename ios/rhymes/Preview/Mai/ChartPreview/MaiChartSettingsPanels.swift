@@ -21,12 +21,12 @@ struct MaiChartSpeedSettingsPanel: View {
     }
 
     var body: some View {
-        MaiChartSettingsCard(
+        ChartSettingsCard(
             title: String(localized: "chart.preview.settings.speed"),
             systemImage: "speedometer",
             isExpanded: $isExpanded
         ) {
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.hiSpeed"),
                 value: settings.hiSpeed,
                 range: 3...9,
@@ -35,7 +35,7 @@ struct MaiChartSpeedSettingsPanel: View {
                 binder.mutate { $0.hiSpeed = (newValue * 4).rounded() / 4 }
             }
 
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.playbackSpeed"),
                 value: settings.playbackSpeed,
                 range: 0.1...2,
@@ -45,7 +45,7 @@ struct MaiChartSpeedSettingsPanel: View {
                 binder.mutate { $0.playbackSpeed = newValue }
             }
 
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.rhythmSpeed"),
                 value: settings.rhythmSpeed,
                 range: 0.5...2,
@@ -55,7 +55,7 @@ struct MaiChartSpeedSettingsPanel: View {
                 binder.mutate { $0.rhythmSpeed = newValue }
             }
 
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.slideDelay"),
                 value: settings.slideDelay,
                 range: -1...1,
@@ -85,7 +85,7 @@ struct MaiChartDisplaySettingsPanel: View {
     }
 
     var body: some View {
-        MaiChartSettingsCard(
+        ChartSettingsCard(
             title: String(localized: "chart.preview.settings.display"),
             systemImage: "square.grid.2x2",
             isExpanded: $isExpanded
@@ -165,12 +165,12 @@ struct MaiChartAudioSettingsPanel: View {
     }
 
     var body: some View {
-        MaiChartSettingsCard(
+        ChartSettingsCard(
             title: String(localized: "chart.preview.settings.audio"),
             systemImage: "speaker.wave.3.fill",
             isExpanded: $isExpanded
         ) {
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.musicVolume"),
                 value: Double(settings.musicVolume),
                 range: 0...1,
@@ -179,7 +179,7 @@ struct MaiChartAudioSettingsPanel: View {
                 binder.mutate { $0.musicVolume = Float(newValue) }
             }
 
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.answerVolume"),
                 value: Double(settings.answerVolume),
                 range: 0...1,
@@ -188,7 +188,7 @@ struct MaiChartAudioSettingsPanel: View {
                 binder.mutate { $0.answerVolume = Float(newValue) }
             }
 
-            MaiChartSettingsSlider(
+            ChartSettingsSlider(
                 title: String(localized: "chart.preview.settings.judgeVolume"),
                 value: Double(settings.judgeVolume),
                 range: 0...1,

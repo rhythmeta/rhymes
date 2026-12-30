@@ -40,8 +40,8 @@ struct ChuniChartSpeedPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: L10n.text("速度"), systemImage: "speedometer", isExpanded: $isExpanded) {
-            ChuniChartSettingsSlider(
+        ChartSettingsCard(title: L10n.text("速度"), systemImage: "speedometer", isExpanded: $isExpanded, divided: true) {
+            ChartSettingsSlider(
                 title: L10n.text("流速"),
                 value: Double(settings.speedRow),
                 range: 0...Double(ChartMotion.companion.LAST_ROW),
@@ -51,7 +51,7 @@ struct ChuniChartSpeedPanel: View {
                 binder.mutate { $0.speedRow = Int(newValue) }
             }
 
-            ChuniChartSettingsSlider(
+            ChartSettingsSlider(
                 title: L10n.text("播放速度"),
                 value: Double(settings.rate),
                 range: 0.1...2,
@@ -62,7 +62,7 @@ struct ChuniChartSpeedPanel: View {
                 binder.mutate { $0.rate = Float(newValue) }
             }
 
-            ChuniChartSettingsSlider(
+            ChartSettingsSlider(
                 title: L10n.text("节奏解析速度"),
                 value: Double(settings.rhythmSpeed),
                 range: 0.5...2,
@@ -93,7 +93,7 @@ struct ChuniChartDisplayPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: L10n.text("显示"), systemImage: "square.grid.2x2", isExpanded: $isExpanded) {
+        ChartSettingsCard(title: L10n.text("显示"), systemImage: "square.grid.2x2", isExpanded: $isExpanded, divided: true) {
             Toggle("谱面镜像", isOn: binder.binding(\.mirror))
             Toggle("判定显示", isOn: binder.binding(\.showJudge))
             Toggle("打击特效显示", isOn: binder.binding(\.showHitEffects))
@@ -121,7 +121,7 @@ struct ChuniChartDisplayPanel: View {
                 ]
             )
 
-            ChuniChartSettingsSlider(
+            ChartSettingsSlider(
                 title: L10n.text("挡板位置"),
                 value: Double(settings.wall),
                 range: 1...17,
@@ -147,8 +147,8 @@ struct ChuniChartAudioPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: L10n.text("音频"), systemImage: "speaker.wave.2", isExpanded: $isExpanded) {
-            ChuniChartSettingsSlider(
+        ChartSettingsCard(title: L10n.text("音频"), systemImage: "speaker.wave.2", isExpanded: $isExpanded, divided: true) {
+            ChartSettingsSlider(
                 title: L10n.text("音乐音量"),
                 value: Double(settings.music),
                 range: 0...1,
@@ -158,7 +158,7 @@ struct ChuniChartAudioPanel: View {
                 binder.mutate { $0.music = Float(newValue) }
             }
 
-            ChuniChartSettingsSlider(
+            ChartSettingsSlider(
                 title: L10n.text("音效音量"),
                 value: Double(settings.effects),
                 range: 0...1,
@@ -183,7 +183,7 @@ struct ChuniChartMiscPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: L10n.text("杂项"), systemImage: "slider.horizontal.3", isExpanded: $isExpanded) {
+        ChartSettingsCard(title: L10n.text("杂项"), systemImage: "slider.horizontal.3", isExpanded: $isExpanded, divided: true) {
             Toggle("禁用全屏模式手势操作", isOn: binder.binding(\.disableFullscreenGestures))
         }
     }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Rotate just the player in a portrait-only host. The navigation stack and the audio
 /// session stay alive, and no portrait-sized version of the landscape HUD is presented.
 struct MaiChartFullscreenView: View {
-    let scene: MaiChartSceneGraph
+    let scene: MaiChart
     let controller: PreviewPlayback
     let model: MaiChartPreviewViewModel
     let density: MaiChartDensityData

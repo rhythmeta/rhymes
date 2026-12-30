@@ -10,7 +10,7 @@ import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
-import android.graphics.Typeface
+import android.content.res.AssetManager
 import androidx.annotation.ColorInt
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
@@ -41,9 +41,10 @@ internal object MaiConstantPoster {
         filter: CatalogFilters, includeScores: Boolean, darkTheme: Boolean,
     ): Bitmap {
         val entries = sections.flatMap { it.charts }
+        val isUtage = entries.any { it.isUtage }
         val played = entries.count { it.achievement != null }
         val labels = Labels(
-            title = if (entries.any { it.isUtage }) appString(R.string.text_utage_constant_table) else appString(R.string.text_chart_constants),
+            title = if (isUtage) appString(R.string.text_utage_constant_table) else appString(R.string.text_chart_constants),
             version = listOf(profile.automaticVersion(catalog.versions), profile.server.displayName)
                 .filter(String::isNotBlank).joinToString(" · "),
             charts = appString(R.string.text_charts_detail), groups = appString(R.string.text_constant_groups), songs = appString(R.string.text_songs_detail_message), generated = appString(R.string.text_generated_on),
@@ -54,7 +55,7 @@ internal object MaiConstantPoster {
         )
         return Renderer(
             filter.minLevel, filter.maxLevel, sections, includeScores, catalog, darkTheme, filter,
-            labels, Typeface.createFromAsset(context.assets, "fonts/Sora.ttf"),
+            labels, isUtage, context.assets,
         ).render()
     }
 
@@ -80,8 +81,6 @@ internal object MaiConstantPoster {
         val empty: String,
     )
 
-    private data class Bucket(val label: String, @ColorInt val color: Int, val count: Int)
-
     private class Renderer(
         minLevel: Double,
         maxLevel: Double,
@@ -91,22 +90,19 @@ internal object MaiConstantPoster {
         private val darkTheme: Boolean,
         filters: CatalogFilters,
         private val labels: Labels,
-        private val font: Typeface,
-    ) {
+        private val isUtage: Boolean,
+        assets: AssetManager,
+    ) : PosterPainter(assets, darkTheme, PosterStyle.MAI_CONSTANT, isUtage) {
         // Sorting is stable, so equal achievements retain the calculator's deterministic order.
         private val sections = sections.map { section ->
             if (includeScores) section.copy(charts = section.charts.sortedByDescending { it.achievement ?: -1.0 })
             else section
         }
         private val entries = this.sections.flatMap(ConstantSection::charts)
-        private val isUtage = entries.any { it.isUtage }
-        private val palette = Palette(darkTheme, isUtage)
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-        private val typefaces = mutableMapOf<Int, Typeface>()
         private val rangeLabel = run {
             val lower = if (isUtage) entries.minOfOrNull { requireNotNull(it.chart.constant) } ?: minLevel else minLevel
             val upper = if (isUtage) entries.maxOfOrNull { requireNotNull(it.chart.constant) } ?: maxLevel else maxLevel
-            if (lower == upper) format(lower, 1) else "${format(lower, 1)}–${format(upper, 1)}"
+            if (lower == upper) posterDecimal(lower, 1) else "${posterDecimal(lower, 1)}–${posterDecimal(upper, 1)}"
         }
         private val date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd", Locale.ROOT))
         private val filterParts = buildList {
@@ -156,14 +152,14 @@ internal object MaiConstantPoster {
                 var top = headerHeight + 26f
                 frames.forEachIndexed { index, frame ->
                     val rowTop = headerHeight + 26f + frame.y
-                    if (frame.x == 0f) line(canvas, 44f, rowTop, 1416f, rowTop)
+                    if (frame.x == 0f) strokeLine(canvas, 44f, rowTop, 1416f, rowTop, palette.line, .8f)
                     canvas.withTranslation(frame.x, 0f) {
                         drawSection(this, sections[index], rowTop, frame.height)
                     }
                     top = rowTop + frame.height
                 }
                 if (sections.isEmpty()) {
-                    text(canvas, labels.empty, WIDTH / 2f, top + 85f, 18f, palette.secondary, align = Paint.Align.CENTER)
+                    drawText(canvas, labels.empty, WIDTH / 2f, top + 85f, 18f, palette.secondary, align = Paint.Align.CENTER)
                     top += 195f
                 }
                 drawFooter(canvas, top)
@@ -185,45 +181,45 @@ internal object MaiConstantPoster {
             canvas.drawRect(0f, 0f, WIDTH.toFloat(), headerHeight, paint)
             paint.shader = null
             canvas.withClip(0f, 0f, WIDTH.toFloat(), headerHeight) {
-                text(this, entries.size.toString(), 1414f, 181f, 205f, withAlpha(palette.accent, .045f), 800, Paint.Align.RIGHT, -14f)
+                drawText(this, entries.size.toString(), 1414f, 181f, 205f, withAlpha(palette.accent, .045f), 800, Paint.Align.RIGHT, -14f)
             }
             // The rings belong to the poster background and continue beyond the header.
             // Draw them before foreground content so labels and chart artwork stay unobscured.
-            drawHeaderRings(canvas)
-            text(canvas, labels.title, 43f, 112f, 64f, palette.primary, 750, tracking = -2f, maxWidth = 700f)
-            text(canvas, labels.version, 44f, 140f, 10f, palette.secondary)
-            text(canvas, if (isUtage) "UTAGE CHART CONSTANT" else "CHART CONSTANT", 1415f, 47f, 10f, palette.accent, 600, Paint.Align.RIGHT, 2.5f)
+            drawConstantRings(canvas)
+            drawText(canvas, labels.title, 43f, 112f, 64f, palette.primary, 750, tracking = -2f, maxWidth = 700f)
+            drawText(canvas, labels.version, 44f, 140f, 10f, palette.secondary)
+            drawText(canvas, if (isUtage) "UTAGE CHART CONSTANT" else "CHART CONSTANT", 1415f, 47f, 10f, palette.accent, 600, Paint.Align.RIGHT, 2.5f)
             val rangeSize = min(94f, 600f / max(1f, measure(rangeLabel, 94f, 800)) * 94f)
-            text(canvas, rangeLabel, 1415f, 135f, rangeSize, palette.primary, 800, Paint.Align.RIGHT, -3f)
-            line(canvas, 44f, 165f, 1416f, 165f)
-            circle(canvas, 49f, 198f, 3.5f, palette.sectionAccent)
-            text(canvas, entries.size.toString(), 62f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
-            text(canvas, labels.charts, 62f, 226f, 9f, palette.secondary, maxWidth = 135f)
-            line(canvas, 200f, 187f, 200f, 227f)
-            text(canvas, sections.size.toString().padStart(2, '0'), 231f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
-            text(canvas, labels.groups, 231f, 226f, 9f, palette.secondary, maxWidth = 105f)
-            line(canvas, 340f, 187f, 340f, 227f)
+            drawText(canvas, rangeLabel, 1415f, 135f, rangeSize, palette.primary, 800, Paint.Align.RIGHT, -3f)
+            strokeLine(canvas, 44f, 165f, 1416f, 165f, palette.line, .8f)
+            fillCircle(canvas, 49f, 198f, 3.5f, palette.sectionAccent)
+            drawText(canvas, entries.size.toString(), 62f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
+            drawText(canvas, labels.charts, 62f, 226f, 9f, palette.secondary, maxWidth = 135f)
+            strokeLine(canvas, 200f, 187f, 200f, 227f, palette.line, .8f)
+            drawText(canvas, sections.size.toString().padStart(2, '0'), 231f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
+            drawText(canvas, labels.groups, 231f, 226f, 9f, palette.secondary, maxWidth = 105f)
+            strokeLine(canvas, 340f, 187f, 340f, 227f, palette.line, .8f)
             val played = entries.count { it.achievement != null }
-            val primary = if (includeScores) "${format(if (entries.isEmpty()) 0.0 else played * 100.0 / entries.size, 1)}%"
+            val primary = if (includeScores) "${posterDecimal(if (entries.isEmpty()) 0.0 else played * 100.0 / entries.size, 1)}%"
             else entries.distinctBy { it.song.id }.size.toString()
-            text(canvas, primary, 372f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
-            text(canvas, if (includeScores) labels.played else labels.songs, 372f, 226f, 9f, palette.secondary, maxWidth = 195f)
+            drawText(canvas, primary, 372f, 206f, 30f, palette.primary, 750, tracking = -1.2f)
+            drawText(canvas, if (includeScores) labels.played else labels.songs, 372f, 226f, 9f, palette.secondary, maxWidth = 195f)
             if (includeScores) {
-                drawDistribution(canvas, labels.ranks, 580f, 380f, rankBuckets(entries, includeUnplayed = false))
-                drawDistribution(canvas, labels.combo, 1002f, 194f, comboBuckets())
-                drawDistribution(canvas, labels.sync, 1222f, 194f, syncBuckets())
+                drawDistribution(canvas, entries.size, labels.ranks, 580f, 380f, rankBuckets(entries, includeUnplayed = false))
+                drawDistribution(canvas, entries.size, labels.combo, 1002f, 194f, comboBuckets())
+                drawDistribution(canvas, entries.size, labels.sync, 1222f, 194f, syncBuckets())
             } else {
-                line(canvas, 514f, 187f, 514f, 227f)
-                text(canvas, date, 546f, 206f, 30f, palette.primary, 750, tracking = -.8f)
-                text(canvas, labels.generated, 546f, 226f, 9f, palette.secondary)
-                drawDistribution(canvas, labels.types, 900f, 516f, chartTypeBuckets())
+                strokeLine(canvas, 514f, 187f, 514f, 227f, palette.line, .8f)
+                drawText(canvas, date, 546f, 206f, 30f, palette.primary, 750, tracking = -.8f)
+                drawText(canvas, labels.generated, 546f, 226f, 9f, palette.secondary)
+                drawDistribution(canvas, entries.size, labels.types, 900f, 516f, chartTypeBuckets())
             }
             if (filterLines.isNotEmpty()) {
-                line(canvas, 44f, 248f, 1416f, 248f)
-                text(canvas, labels.filters, 44f, 280f, 11f, palette.primary, 650, maxWidth = 150f)
+                strokeLine(canvas, 44f, 248f, 1416f, 248f, palette.line, .8f)
+                drawText(canvas, labels.filters, 44f, 280f, 11f, palette.primary, 650, maxWidth = 150f)
                 val left = max(127f, 44f + measure(labels.filters, 11f, 650) + 24f)
                 filterLines.forEachIndexed { index, value ->
-                    text(canvas, value, left, 280f + 19f * index, 10f, palette.secondary, 500, maxWidth = 1416f - left)
+                    drawText(canvas, value, left, 280f + 19f * index, 10f, palette.secondary, 500, maxWidth = 1416f - left)
                 }
             }
         }
@@ -235,47 +231,6 @@ internal object MaiConstantPoster {
                 Bucket("DX", color("#cb907d"), entries.count { it.chart.type.equals("dx", true) }),
                 Bucket("STANDARD", color("#75a18e"), entries.count { !it.chart.type.equals("dx", true) }),
             )
-        }
-
-        private fun drawHeaderRings(canvas: Canvas) {
-            paint.shader = null
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = .8f
-            listOf(230f to .15f, 271f to .1f, 315f to .06f).forEach { (radius, alpha) ->
-                paint.color = withAlpha(palette.accent, alpha)
-                canvas.drawCircle(1288f, 80f, radius, paint)
-            }
-            paint.style = Paint.Style.FILL
-        }
-
-        private fun drawDistribution(canvas: Canvas, title: String, x: Float, width: Float, buckets: List<Bucket>) {
-            text(canvas, title, x, 188f, 9f, palette.secondary, 600, maxWidth = width)
-            val track = RectF(x, 199f, x + width, 206f)
-            roundRect(canvas, track, palette.line, 3.5f)
-            var offset = 0f
-            canvas.withClip(Path().apply { addRoundRect(track, 3.5f, 3.5f, Path.Direction.CW) }) {
-                buckets.forEach { bucket ->
-                    val part = if (entries.isEmpty()) 0f else bucket.count.toFloat() / entries.size * width
-                    if (part > 0f) {
-                        rect(this, x + offset, 199f, part, 7f, bucket.color)
-                        line(this, x + offset, 199f, x + offset, 206f, palette.header, .7f)
-                    }
-                    offset += part
-                }
-            }
-            var cursor = x
-            var baseline = 222f
-            buckets.forEach { bucket ->
-                val label = "${bucket.label} · ${bucket.count}"
-                val advance = measure(label, 8f, 500) + 19f
-                if (cursor > x && cursor + advance > x + width) {
-                    cursor = x
-                    baseline += 13f
-                }
-                circle(canvas, cursor + 2f, baseline - 3f, 2.2f, bucket.color)
-                text(canvas, label, cursor + 9f, baseline, 8f, palette.secondary, 500)
-                cursor += advance
-            }
         }
 
         private fun comboBuckets(): List<Bucket> = listOf(
@@ -296,40 +251,12 @@ internal object MaiConstantPoster {
         }.filter { it.count > 0 }
 
         private fun drawSection(canvas: Canvas, section: ConstantSection, top: Float, height: Float) {
-            roundRect(canvas, RectF(44f, top + 23f, 47f, top + 59f), palette.sectionAccent, 1.5f)
-            text(canvas, section.label, 57f, top + 53f, 35f, palette.primary, 750, tracking = -1.4f)
-            text(canvas, labels.sectionCount(section.charts.size), 58f, top + 76f, 10f, palette.secondary, maxWidth = 100f)
-            if (includeScores) drawVerticalRanks(canvas, section.charts, top, height)
+            fillRoundRect(canvas, RectF(44f, top + 23f, 47f, top + 59f), palette.sectionAccent, 1.5f)
+            drawText(canvas, section.label, 57f, top + 53f, 35f, palette.primary, 750, tracking = -1.4f)
+            drawText(canvas, labels.sectionCount(section.charts.size), 58f, top + 76f, 10f, palette.secondary, maxWidth = 100f)
+            if (includeScores) drawRankBars(canvas, rankBuckets(section.charts, includeUnplayed = true), section.charts.size, top, height)
             section.charts.forEachIndexed { index, entry ->
                 drawCell(canvas, entry, 172f + index % COLUMNS * COLUMN_STRIDE, top + 22f + index / COLUMNS * rowHeight)
-            }
-        }
-
-        private fun drawVerticalRanks(canvas: Canvas, items: List<ConstantEntry>, top: Float, height: Float) {
-            val buckets = rankBuckets(items, includeUnplayed = true)
-            val barY = top + 100f
-            val barHeight = height - 112f
-            val lineHeight = barHeight / max(1, buckets.size)
-            val alignToSegments = buckets.all { it.count.toFloat() / items.size * barHeight >= 10f }
-            text(canvas, "RANK", 58f, top + 92f, 6.5f, palette.secondary, 600, tracking = 1f)
-            val track = RectF(58f, barY, 64f, barY + barHeight)
-            roundRect(canvas, track, palette.line, 3f)
-            var offset = 0f
-            buckets.forEachIndexed { index, bucket ->
-                val part = if (items.isEmpty()) 0f else bucket.count.toFloat() / items.size * barHeight
-                canvas.withClip(Path().apply { addRoundRect(track, 3f, 3f, Path.Direction.CW) }) {
-                    rect(this, 58f, barY + offset, 6f, part, bucket.color)
-                    line(this, 58f, barY + offset, 64f, barY + offset, palette.background, .6f)
-                }
-                val fontSize = min(8f, lineHeight * .78f)
-                val baseline = if (alignToSegments) {
-                    val labelAscent = inkAscent(bucket.label, fontSize, 500)
-                    val countAscent = inkAscent(bucket.count.toString(), fontSize, 650)
-                    barY + offset + max(labelAscent, countAscent)
-                } else barY + (index + .5f) * lineHeight + 2.7f
-                text(canvas, bucket.label, 74f, baseline, fontSize, palette.secondary, 500, maxWidth = 59f)
-                text(canvas, bucket.count.toString(), 146f, baseline, fontSize, palette.primary, 650, Paint.Align.RIGHT)
-                offset += part
             }
         }
 
@@ -345,12 +272,12 @@ internal object MaiConstantPoster {
                         paint.isFilterBitmap = true
                         drawBitmap(jacket, centerCropSource(jacket.width, jacket.height), destination, paint)
                     } else {
-                        text(this, "♪", x + JACKET_SIZE / 2, y + 58f, 25f, palette.subtle, align = Paint.Align.CENTER)
+                        drawText(this, "♪", x + JACKET_SIZE / 2, y + 58f, 25f, palette.subtle, align = Paint.Align.CENTER)
                     }
                     // Unplayed covers remain entirely visible: only real scores receive the rank strip.
                     if (includeScores && played) {
                         rect(this, x, y + 75f, JACKET_SIZE, 19f, withAlpha(color("#17191d"), .84f))
-                        text(this, rankLabel(requireNotNull(entry.achievement)), x + 47f, y + 88.5f, 12f, color("#f3ddb0"), 800, Paint.Align.CENTER, .5f)
+                        drawText(this, rankLabel(requireNotNull(entry.achievement)), x + 47f, y + 88.5f, 12f, color("#f3ddb0"), 800, Paint.Align.CENTER, .5f)
                     }
                 }
             } finally {
@@ -370,14 +297,14 @@ internal object MaiConstantPoster {
                 drawChartBadge(canvas, if (isDx) "DX" else "STD", x, y, withAlpha(color("#17191d"), .86f),
                     color(if (isDx) "#f3d298" else "#b6d3e1"))
             }
-            text(canvas, entry.song.title, x, y + 110f, 10.2f, palette.primary, 600, maxWidth = JACKET_SIZE)
+            drawText(canvas, entry.song.title, x, y + 110f, 10.2f, palette.primary, 600, maxWidth = JACKET_SIZE)
             if (!includeScores) return
             if (played) {
-                val value = format(requireNotNull(entry.achievement), 4)
-                text(canvas, value, x, y + 129f, 13.3f, palette.primary, 750, tracking = -.35f)
+                val value = posterDecimal(requireNotNull(entry.achievement), 4)
+                drawText(canvas, value, x, y + 129f, 13.3f, palette.primary, 750, tracking = -.35f)
                 val advance = measure(value, 13.3f, 750) - .35f * (value.length - 1)
-                text(canvas, "%", x + advance, y + 129f, 8.5f, palette.secondary, 500)
-            } else text(canvas, labels.unplayed, x, y + 129f, 11f, palette.subtle, 500, maxWidth = JACKET_SIZE)
+                drawText(canvas, "%", x + advance, y + 129f, 8.5f, palette.secondary, 500)
+            } else drawText(canvas, labels.unplayed, x, y + 129f, 11f, palette.subtle, 500, maxWidth = JACKET_SIZE)
             if (!played) return
             var badgeX = x
             entry.best?.combo?.takeIf(String::isNotBlank)?.let { label ->
@@ -398,136 +325,37 @@ internal object MaiConstantPoster {
             @ColorInt background: Int,
             @ColorInt foreground: Int,
         ) {
-            setText(7.4f, foreground, 800)
+            applyText(7.4f, foreground, 800)
             val ink = Rect().also { paint.getTextBounds(label, 0, label.length, it) }
             val content = if (ink.width() > 75) ellipsized(label, 75f) else label
             paint.getTextBounds(content, 0, content.length, ink)
             val right = x + JACKET_SIZE - 4f
             val top = y + 4f
             val left = right - ink.width() - 10f
-            roundRect(canvas, RectF(left, top, right, top + ink.height() + 6f), background, 3f)
-            setText(7.4f, foreground, 800)
+            fillRoundRect(canvas, RectF(left, top, right, top + ink.height() + 6f), background, 3f)
+            applyText(7.4f, foreground, 800)
             canvas.drawText(content, left + 5f - ink.left, top + 3f - ink.top, paint)
         }
 
         private fun badge(canvas: Canvas, label: String, x: Float, baseline: Float, @ColorInt foreground: Int): Float {
             val width = measure(label, 8f, 700) + 9f
-            roundRect(canvas, RectF(x, baseline - 10f, x + width, baseline + 4f), withAlpha(foreground, .10f), 3f)
-            text(canvas, label, x + 4.5f, baseline, 8f, foreground, 700)
+            fillRoundRect(canvas, RectF(x, baseline - 10f, x + width, baseline + 4f), withAlpha(foreground, .10f), 3f)
+            drawText(canvas, label, x + 4.5f, baseline, 8f, foreground, 700)
             return width
         }
 
         private fun drawFooter(canvas: Canvas, top: Float) {
-            line(canvas, 44f, top + 5f, 1416f, top + 5f)
-            text(canvas, "made with rhymes", 44f, top + 41f, 12f, palette.accent, 650, tracking = .2f)
-            text(canvas, "DESIGNED BY SHIKOCHIN", 44f, top + 59f, 7.5f, palette.secondary, 500, tracking = 2f)
-            text(canvas, labels.version, 1416f, top + 40f, 9f, palette.secondary, 500, Paint.Align.RIGHT)
-            text(canvas, date, 1416f, top + 58f, 8f, palette.subtle, 500, Paint.Align.RIGHT, .8f)
+            strokeLine(canvas, 44f, top + 5f, 1416f, top + 5f, palette.line, .8f)
+            drawText(canvas, "made with rhymes", 44f, top + 41f, 12f, palette.accent, 650, tracking = .2f)
+            drawText(canvas, "DESIGNED BY SHIKOCHIN", 44f, top + 59f, 7.5f, palette.secondary, 500, tracking = 2f)
+            drawText(canvas, labels.version, 1416f, top + 40f, 9f, palette.secondary, 500, Paint.Align.RIGHT)
+            drawText(canvas, date, 1416f, top + 58f, 8f, palette.subtle, 500, Paint.Align.RIGHT, .8f)
         }
 
 
-        private fun text(
-            canvas: Canvas, value: String, x: Float, baseline: Float, size: Float, @ColorInt color: Int,
-            weight: Int = 500, align: Paint.Align = Paint.Align.LEFT, tracking: Float = 0f, maxWidth: Float? = null,
-        ) {
-            setText(size, color, weight)
-            val content = if (maxWidth != null && paint.measureText(value) > maxWidth) ellipsized(value, maxWidth) else value
-            val width = paint.measureText(content) + tracking * (content.length - 1).coerceAtLeast(0)
-            var cursor = when (align) {
-                Paint.Align.RIGHT -> x - width
-                Paint.Align.CENTER -> x - width / 2
-                else -> x
-            }
-            if (tracking == 0f) canvas.drawText(content, cursor, baseline, paint)
-            else {
-                var index = 0
-                while (index < content.length) {
-                    val next = index + Character.charCount(content.codePointAt(index))
-                    canvas.drawText(content, index, next, cursor, baseline, paint)
-                    cursor += paint.measureText(content, index, next) + tracking
-                    index = next
-                }
-            }
-        }
-
-        private fun setText(size: Float, @ColorInt color: Int, weight: Int) {
-            paint.style = Paint.Style.FILL
-            paint.shader = null
-            paint.color = color
-            paint.textSize = size
-            paint.textAlign = Paint.Align.LEFT
-            paint.typeface = typefaces.getOrPut(weight) { Typeface.create(font, weight, false) }
-        }
-
-        private fun measure(value: String, size: Float, weight: Int): Float {
-            setText(size, palette.primary, weight)
-            return paint.measureText(value)
-        }
-
-        private fun inkAscent(value: String, size: Float, weight: Int): Float {
-            setText(size, palette.primary, weight)
-            return -Rect().also { paint.getTextBounds(value, 0, value.length, it) }.top.toFloat()
-        }
-
-        private fun ellipsized(value: String, maxWidth: Float): String {
-            val ellipsisWidth = paint.measureText("…")
-            if (maxWidth < ellipsisWidth) return ""
-            var count = paint.breakText(value, true, maxWidth - ellipsisWidth, null)
-            if (count > 0 && count < value.length && Character.isHighSurrogate(value[count - 1])) count--
-            return value.take(count) + "…"
-        }
-
-        private fun line(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, @ColorInt color: Int = palette.line, width: Float = .8f) {
-            paint.shader = null
-            paint.style = Paint.Style.STROKE
-            paint.color = color
-            paint.strokeWidth = width
-            canvas.drawLine(x1, y1, x2, y2, paint)
-            paint.style = Paint.Style.FILL
-        }
-
-        private fun rect(canvas: Canvas, x: Float, y: Float, width: Float, height: Float, @ColorInt color: Int) {
-            paint.shader = null
-            paint.style = Paint.Style.FILL
-            paint.color = color
-            canvas.drawRect(x, y, x + width, y + height, paint)
-        }
-
-        private fun roundRect(canvas: Canvas, bounds: RectF, @ColorInt color: Int, radius: Float) {
-            paint.shader = null
-            paint.style = Paint.Style.FILL
-            paint.color = color
-            canvas.drawRoundRect(bounds, radius, radius, paint)
-        }
-
-        private fun circle(canvas: Canvas, x: Float, y: Float, radius: Float, @ColorInt color: Int) {
-            paint.shader = null
-            paint.style = Paint.Style.FILL
-            paint.color = color
-            canvas.drawCircle(x, y, radius, paint)
-        }
-    }
-
-    private class Palette(dark: Boolean, isUtage: Boolean) {
-        val background = color(if (dark) "#111316" else "#f6f6f6")
-        val header = color(if (dark) "#181b20" else "#f1f1f1")
-        val primary = color(if (dark) "#eef0f2" else "#292929")
-        val secondary = color(if (dark) "#9a9fa9" else "#898989")
-        val subtle = color(if (dark) "#5d646f" else "#b6b6b6")
-        val line = color(if (dark) "#2c3139" else "#e0e0e0")
-        val accent = color(if (isUtage) {
-            if (dark) "#dba9bf" else "#ab6c87"
-        } else if (dark) "#b0bbc6" else "#777777")
-        val wash = color(if (dark) "#242931" else "#e9e9e9")
-        val green = color(if (dark) "#91b39f" else "#75a18e")
-        val utage = color(if (dark) "#e295ba" else "#be658f")
-        val sectionAccent = if (isUtage) utage else green
     }
 
     private fun rankLabel(achievement: Double): String = RankThresholds.first { achievement >= it.first }.second
-    private fun format(value: Double, decimals: Int): String = String.format(Locale.ROOT, "%.${decimals}f", value)
-    @ColorInt private fun color(value: String): Int = Color.parseColor(value)
-    @ColorInt private fun withAlpha(@ColorInt value: Int, alpha: Float): Int = Color.argb((alpha * 255).roundToInt(), Color.red(value), Color.green(value), Color.blue(value))
 
     private const val OUTPUT_WIDTH = 3840
     private const val OUTPUT_SCALE = OUTPUT_WIDTH * 1f / WIDTH

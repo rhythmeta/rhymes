@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 // MARK: - Rhythm data
@@ -77,7 +78,8 @@ nonisolated struct MaiChartRhythmData: Equatable, Sendable {
     /// Tempo used before the first BPM event, matching `DEFAULT_BPM` in the Android lane.
     private static let defaultBpm = 120.0
 
-    static func make(chart: MaiChart, timeline: MaiTimingTimeline) -> MaiChartRhythmData {
+    static func make(chart: MaiChart) -> MaiChartRhythmData {
+        let timeline = chart.timeline
         // Kotlin keys the merge map by `(timingMs * 1000).roundToLong()`, i.e. microseconds, so two
         // notes only merge when they really share a head time.
         var byTime: [Int64: MaiChartRhythmStep] = [:]
@@ -88,7 +90,7 @@ nonisolated struct MaiChartRhythmData: Equatable, Sendable {
             guard let existing = byTime[key] else {
                 byTime[key] = MaiChartRhythmStep(
                     timeMs: note.timingMs,
-                    divisor: timeline.divisorAtBeat(note.timing),
+                    divisor: timeline.divisorAtBeat(beat: note.timing),
                     kind: kind,
                     noteCount: 1,
                     durationMs: line.durationMs,
@@ -102,7 +104,7 @@ nonisolated struct MaiChartRhythmData: Equatable, Sendable {
                 // the note that won, exactly like the Kotlin branch.
                 byTime[key] = MaiChartRhythmStep(
                     timeMs: existing.timeMs,
-                    divisor: timeline.divisorAtBeat(note.timing),
+                    divisor: timeline.divisorAtBeat(beat: note.timing),
                     kind: kind,
                     noteCount: existing.noteCount + 1,
                     durationMs: line.durationMs,
@@ -117,13 +119,13 @@ nonisolated struct MaiChartRhythmData: Equatable, Sendable {
         }
         // Kotlin `(0..chart.measures)`; a chart without measures yields no ticks at all.
         let measureTicks = chart.measures >= 0
-            ? (0...chart.measures).map { timeline.msFromBeat(Double($0) * 4) }
+            ? (0...chart.measures).map { timeline.msFromBeat(beat: Double($0) * 4) }
             : []
         return MaiChartRhythmData(
             steps: byTime.values.sorted { $0.timeMs < $1.timeMs },
             measureTicks: measureTicks,
             bpmMarks: chart.bpmEvents
-                .map { MaiChartRhythmBpmMark(timeMs: timeline.msFromBeat($0.timing), bpm: $0.bpm) }
+                .map { MaiChartRhythmBpmMark(timeMs: timeline.msFromBeat(beat: $0.timing), bpm: $0.bpm) }
                 .sorted { $0.timeMs < $1.timeMs }
         )
     }

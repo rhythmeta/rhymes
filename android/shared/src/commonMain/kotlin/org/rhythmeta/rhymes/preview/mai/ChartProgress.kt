@@ -1,7 +1,7 @@
 package org.rhythmeta.rhymes.preview.mai
 
 /** Auto-play credits holds at release and each slide path at its own end. */
-internal class ChartProgress(notes: List<ChartNote>) {
+class ChartProgress(notes: List<ChartNote>) {
     data class Counts(
         val tap: Int = 0,
         val hold: Int = 0,

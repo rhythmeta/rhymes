@@ -9,7 +9,7 @@ import Foundation
 /// Like the reference implementation the class is single-threaded: the engine drives it from the
 /// audio render callback only, and publishes commands through its own mailbox, so no lock is needed
 /// around the mixing hot path.
-nonisolated final class MaiChartMixer: @unchecked Sendable {
+nonisolated final class MaiChartMixer: ChartOutputMixer, @unchecked Sendable {
     static let defaultMaxVoices = 32
     static let defaultFadeReserve = 8
     static let defaultMonoFadeMs = 15.0
@@ -20,6 +20,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     let sampleRate: Int
     let maxFramesPerBuffer: Int
 
+    private let resampler = MaiChartPlaybackResampler(maxOutputFrames: ChartAudioGraph.chunkFrames)
     private let bank: MaiChartSfxSampleBank
     private let monoFadeFrames: Int
     private let voicePool: MaiChartVoicePool
@@ -63,6 +64,25 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
         mixBuffer = [Float](repeating: 0, count: frames * 2)
     }
 
+    func applyVolumes(_ live: ChartAudioControl<MaiChartMixEvent>.Snapshot) {
+        musicVolume = live.musicVolume
+        answerVolume = live.answerVolume
+        judgeVolume = live.judgeVolume
+        sfxEnabled = live.sfxEnabled
+    }
+
+    func sourceFrame(for frame: Int64, trackRate: Int, outputRate: Int) -> Int64 { frame }
+
+    func setSpeed(_ value: Double) {
+        if abs(resampler.step - value) > 0.000_001 { resampler.setStep(value) }
+    }
+
+    var hasTail: Bool { false }
+
+    func render(into out: inout [Float], frames: Int, playing: Bool) -> Int64 {
+        resampler.render(into: &out, frames: frames, mixer: self)
+    }
+
     func setMusicSource(_ source: ChartPcmTrack?) {
         musicSource = source
     }
@@ -78,6 +98,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     }
 
     func seekToFrame(_ frame: Int64) {
+        resampler.reset(atFrame: frame)
         currentFrame = max(0, frame)
         voicePool.stopAll()
         reanchorCursor()
@@ -85,7 +106,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     }
 
     /// Stops every voice (pause, mute transition, page leave).
-    func stopAllVoices() {
+    func pause() {
         voicePool.stopAll()
     }
 

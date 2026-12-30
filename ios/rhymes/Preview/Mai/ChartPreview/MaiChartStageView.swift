@@ -1,8 +1,9 @@
+import Shared
 import SwiftUI
 
 /// The arcade stage: renders one frame of the chart with `MaiChartRenderer` inside a 1:1 square.
 struct MaiChartStageView: View {
-    let scene: MaiChartSceneGraph
+    let scene: MaiChart
     let renderConfig: MaiChartRenderConfig
     let controller: PreviewPlayback
     let coverImage: MaiChartImage?
@@ -28,7 +29,7 @@ struct MaiChartStageView: View {
                     canvas: chartCanvas,
                     sizePx: side,
                     scene: scene,
-                    currentBeats: scene.timeline.beatFromMs(positionMs),
+                    currentBeats: scene.timeline.beatFromMs(ms: positionMs),
                     config: renderConfig,
                     isPlaying: controller.isPlaying,
                     background: coverImage,

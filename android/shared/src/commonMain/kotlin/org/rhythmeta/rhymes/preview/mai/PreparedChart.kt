@@ -39,7 +39,7 @@ class TimeWindowIndex(
 
     companion object {
 
-			fun <T> build(
+        fun <T> build(
             items: List<T>,
             timingOf: (T) -> Double,
             endOf: (T) -> Double,
@@ -115,7 +115,7 @@ class PreparedChart private constructor(
     val slides: List<SlideNote>,
     val touches: List<ChartNote>,
     val fireworkTouches: List<ChartNote>,
-		val holdEffectNotes: List<HoldStartNote>,
+    val holdEffectNotes: List<HoldStartNote>,
     val touchHoldNotes: List<TouchHoldStartNote>,
     val holdEndMap: Map<String, HoldEndNote>,
     val meta: Map<ChartNote, RenderNoteMeta>,
@@ -135,7 +135,7 @@ class PreparedChart private constructor(
 ) {
     fun metaOf(note: ChartNote): RenderNoteMeta = meta[note] ?: EMPTY_META
 
-	fun countCompleted(sortedTimes: DoubleArray, currentTimeMs: Double): Int {
+    fun countCompleted(sortedTimes: DoubleArray, currentTimeMs: Double): Int {
         var lo = 0
         var hi = sortedTimes.size
         while (lo < hi) {
@@ -184,7 +184,7 @@ class PreparedChart private constructor(
             val hitEffectNotes = mutableListOf<ChartNote>()
             val noteCompletionTimes = mutableListOf<Double>()
             val breakCompletionTimes = mutableListOf<Double>()
-            val breakNoExCompletionTimes = mutableListOf<Double>()
+            val noExBreaks = mutableListOf<ChartNote>()
 
             fun metaFor(note: ChartNote): RenderNoteMeta =
                 meta.getOrPut(note) { RenderNoteMeta() }
@@ -204,7 +204,6 @@ class PreparedChart private constructor(
             }
 
             calculateSimultaneousCounts(notes, ::metaFor)
-            assignBreakIndices(notes, ::metaFor)
 
             for (note in notes) {
                 if (note is TapNote || note is HoldEndNote ||
@@ -248,11 +247,10 @@ class PreparedChart private constructor(
                         is TapNote -> note.isEx
                         is SlideNote -> note.isEx
                         is HoldStartNote -> note.isEx
-                        is HoldEndNote -> note.isEx
                         else -> false
                     }
                     if (!isEx) {
-                        breakNoExCompletionTimes += note.timingMs
+                        noExBreaks += note
                     }
                 }
 
@@ -278,7 +276,12 @@ class PreparedChart private constructor(
             hitEffectNotes.sortBy { it.timingMs }
             noteCompletionTimes.sort()
             breakCompletionTimes.sort()
-            breakNoExCompletionTimes.sort()
+            noExBreaks.sortBy { it.timingMs }
+            val breakNoExCompletionTimes = DoubleArray(noExBreaks.size) { index ->
+                val note = noExBreaks[index]
+                metaFor(note).noExBreakIndex = index + 1
+                note.timingMs
+            }
 
             val layeredHeads = mutableListOf<LayeredHead>()
             taps.forEach { layeredHeads += LayeredHead.Tap(it) }
@@ -288,6 +291,7 @@ class PreparedChart private constructor(
 
             val approachGroups = prepareApproachGroups(holds, slides)
 
+            // Restore source order for ties. Both renderers walk the window backwards.
             val sortedSlides = slides.sortedByDescending { it.timingMs }.reversed()
             val sortedTouches = touches.sortedByDescending { it.timingMs }.reversed()
             val sortedHeads = layeredHeads.reversed()
@@ -309,7 +313,7 @@ class PreparedChart private constructor(
                 slides = sortedSlides,
                 touches = sortedTouches,
                 fireworkTouches = fireworkTouches,
-							holdEffectNotes = holdEffectNotes,
+                holdEffectNotes = holdEffectNotes,
                 touchHoldNotes = touchHoldNotes,
                 holdEndMap = holdEndMap,
                 meta = meta,
@@ -318,7 +322,7 @@ class PreparedChart private constructor(
                 hitEffectNotes = hitEffectNotes,
                 noteCompletionTimes = noteCompletionTimes.toDoubleArray(),
                 breakCompletionTimes = breakCompletionTimes.toDoubleArray(),
-                breakNoExCompletionTimes = breakNoExCompletionTimes.toDoubleArray(),
+                breakNoExCompletionTimes = breakNoExCompletionTimes,
                 slideIndex = TimeWindowIndex.build(sortedSlides, { it.timingMs }, ::slideVisibleEndMs),
                 touchIndex = TimeWindowIndex.build(sortedTouches, { it.timingMs }, ::touchVisibleEndMs),
                 layeredIndex = TimeWindowIndex.build(
@@ -400,31 +404,6 @@ class PreparedChart private constructor(
                         else -> Unit
                     }
                 }
-            }
-        }
-
-        private fun assignBreakIndices(
-            notes: List<ChartNote>,
-            metaFor: (ChartNote) -> RenderNoteMeta,
-        ) {
-            val breakNotes = notes.filter { note ->
-                val isBreak = when (note) {
-                    is TapNote -> note.isBreak
-                    is SlideNote -> note.isStartBreak
-                    is HoldStartNote -> note.isBreakHold
-                    else -> false
-                }
-                val isEx = when (note) {
-                    is TapNote -> note.isEx
-                    is SlideNote -> note.isEx
-                    is HoldStartNote -> note.isEx
-                    else -> false
-                }
-                isBreak && !isEx
-            }.sortedBy { it.timingMs }
-
-            breakNotes.forEachIndexed { index, note ->
-                metaFor(note).noExBreakIndex = index + 1
             }
         }
 
