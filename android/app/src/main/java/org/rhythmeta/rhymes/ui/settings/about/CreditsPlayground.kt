@@ -79,7 +79,6 @@ internal class Credit(val name: String, val initials: String, val detail: String
 
 private fun credits() = listOf(
     Credit("charaDiana", "CD", appString(R.string.text_thank_you_for_supporting_rhymes)),
-    Credit("Keritial", "K", appString(R.string.text_thank_you_for_supporting_rhymes), "https://github.com/Keritial", 50075277),
     Credit(appString(R.string.text_diving_fish), "DF", appString(R.string.text_diving_fish_provides_score_lookup_and_community), "https://www.diving-fish.com/", 19224513),
     Credit(appString(R.string.text_lxns), "LX", appString(R.string.text_lxns_provides_song_data_aliases_and_scores), "https://maimai.lxns.net/", 63868458),
     Credit("arcade-songs", "AS", appString(R.string.text_song_data), "https://arcade-songs.zetaraku.dev/", 9212875),
