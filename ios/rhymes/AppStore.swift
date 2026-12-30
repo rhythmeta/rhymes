@@ -44,7 +44,10 @@ extension VersionIndex {
 
 @Observable final class AppStore {
     static let directory = URL.applicationSupportDirectory.appending(path: "rhymes")
-    private let file = directory.appending(path: "library.json")
+    private let file = directory.appending(path: "library.json").path(percentEncoded: false)
+    private(set) var restoring = true
+    @ObservationIgnored private var writing = false
+    @ObservationIgnored private var waiting = [CheckedContinuation<Void, Never>]()
     let bridge = IosLibrary()
     let chuniCollection = ChuniCollection()
     let updates: CatalogUpdates
@@ -93,15 +96,26 @@ extension VersionIndex {
     }
 
     func restore() {
-        do {
-            let json: String?
-            do {
-                json = try String(contentsOf: file, encoding: .utf8)
-            } catch CocoaError.fileReadNoSuchFile {
-                json = nil
-            }
-            archive = try IosArchive.companion.read(json: json)
-        } catch { archive = nil }
+        restoring = true
+        Task {
+            archive = try? await IosArchive.companion.loadFile(path: file)
+            restoring = false
+        }
+    }
+
+    // The main actor can re-enter during disk I/O. Read the latest snapshot only
+    // after the previous writer has either published its archive or rolled back.
+    private func beginWrite() async {
+        if writing {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            writing = true
+        }
+    }
+
+    private func endWrite() {
+        if waiting.isEmpty { writing = false }
+        else { waiting.removeFirst().resume() }
     }
 
     func state(_ game: Game) -> GameData { data[game]! }
@@ -118,18 +132,26 @@ extension VersionIndex {
     }
 
     func toggle(_ song: CatalogSong, game: Game) {
-        guard let library else { return }
-        save(bridge.toggle(library: library, game: game, id: song.id))
+        Task { await save { bridge.toggle(library: $0, game: game, id: song.id) } }
     }
 
     func select(_ profile: Profile) {
-        guard let library, library.profiles.contains(where: { $0.id == profile.id }) else { return }
-        save(library.select(id: profile.id))
+        Task {
+            await save { data in
+                guard data.profiles.contains(where: { $0.id == profile.id }) else { return nil }
+                return data.select(id: profile.id)
+            }
+        }
     }
 
     func delete(_ profile: Profile) {
-        guard let library, profile.id != library.activeId, library.profiles.contains(profile) else { return }
-        if save(library.delete(id: profile.id)) { removeAvatar(profile.avatarFile) }
+        Task {
+            let removed = await save { data in
+                guard profile.id != data.activeId, data.profiles.contains(profile) else { return nil }
+                return data.delete(id: profile.id)
+            }
+            if removed { removeAvatar(profile.avatarFile) }
+        }
     }
 
     private func removeAvatar(_ name: String?) {
@@ -138,7 +160,9 @@ extension VersionIndex {
     }
 
     func commit(_ profile: Profile, original: Profile?, image: Data?,
-                prepare: (Shared.Library) -> Shared.Library = { $0 }) throws {
+                prepare: (Shared.Library) -> Shared.Library = { $0 }) async throws {
+        await beginWrite()
+        defer { endWrite() }
         guard let library, original.map({ library.profiles.contains($0) }) ?? true else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -146,34 +170,47 @@ extension VersionIndex {
             try image.write(to: Self.directory.appending(path: name), options: .atomic)
         }
         let next = original == nil ? library.add(profile: profile) : library.edit(profile: profile)
-        do { try persist(prepare(next)) } catch {
+        do { try await persist(prepare(next)) } catch {
             if image != nil { removeAvatar(profile.avatarFile) }
             throw error
         }
         if original?.avatarFile != profile.avatarFile { removeAvatar(original?.avatarFile) }
     }
 
-    @discardableResult func save(_ next: Shared.Library) -> Bool {
-        do { try persist(next); return true } catch {
+    @discardableResult func save(_ update: (Shared.Library) -> Shared.Library?) async -> Bool {
+        await beginWrite()
+        defer { endWrite() }
+        guard let library, let next = update(library) else { return false }
+        do { try await persist(next); return true } catch {
             self.error = L10n.text("无法保存更改，请检查可用存储空间后重试。")
             return false
         }
     }
 
-    private func persist(_ next: Shared.Library) throws {
+    func saveScores(_ next: Shared.Library, baseline: IosArchive) async throws -> Bool {
+        await beginWrite()
+        defer { endWrite() }
+        guard archive === baseline else { return false }
+        try await persist(next)
+        return true
+    }
+
+    private func persist(_ next: Shared.Library) async throws {
         guard let archive else { throw CocoaError(.fileReadUnknown) }
         let updated = archive.replacing(data: next)
-        try updated.encoded().write(to: file, atomically: true, encoding: .utf8)
+        try await updated.saveFile(path: file)
         self.archive = updated
     }
 
-    func commitImport(_ result: IosImport, baseline: IosArchive, replace: Bool) throws {
+    func commitImport(_ result: IosImport, baseline: IosArchive, replace: Bool) async throws {
+        await beginWrite()
+        defer { endWrite() }
         do {
             guard archive === baseline else {
                 throw CloudFailure(L10n.text("本机档案已变更，请重试引继或恢复。"))
             }
             try result.bindings.applyChanges()
-            try result.encoded.write(to: file, atomically: true, encoding: .utf8)
+            try await result.saveFile(path: file)
             archive = result.archive
         } catch {
             result.staged.forEach { removeAvatar($0) }

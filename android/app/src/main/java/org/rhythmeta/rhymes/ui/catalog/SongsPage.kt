@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.collections.immutable.toPersistentList
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
@@ -126,47 +128,54 @@ internal fun SongBrowser(
     val canAct = pageActionGuard(sheet) { sorting || managing || grid != (preferences?.grid ?: false) }
     val openSong: (SongRow) -> Unit = { if (canAct()) showSong(it) }
     val searchIndex = remember(songs, catalog, communityAliases) {
-        val ids = buildSet {
-            addAll(catalog?.aliases?.keys.orEmpty())
-            addAll(communityAliases.keys)
-        }
-        val aliases = buildMap {
-            ids.forEach { id ->
-                val merged = (catalog?.aliases?.get(id).orEmpty() + communityAliases[id].orEmpty())
-                    .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-                if (merged.isNotEmpty()) put(id, merged)
+        lazy {
+            val ids = buildSet {
+                addAll(catalog?.aliases?.keys.orEmpty())
+                addAll(communityAliases.keys)
             }
-        }
-        CatalogSearchIndex(songs.mapNotNull { it.song }, aliases, catalog?.aliasIndex ?: CatalogAliasIndex(emptyList()))
-    }
-    val entries = remember(songs, query, sort, ascending, filter, favorites, profile?.game, searchIndex) {
-        val search = CatalogSearch.prepare(query)
-        val filtered = songs.filter { row ->
-            val matchesText = if (row.song != null) {
-                searchIndex.matches(row.song, search)
-            } else {
-                CatalogSearch.matchesFields(listOf(row.title, row.subtitle), search)
+            val aliases = buildMap {
+                ids.forEach { id ->
+                    val merged = (catalog?.aliases?.get(id).orEmpty() + communityAliases[id].orEmpty())
+                        .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+                    if (merged.isNotEmpty()) put(id, merged)
+                }
             }
-            matchesText && when {
-                filter == null -> true
-                row.song != null -> filter.matches(row.song, favorites, row.actualChart)
-                row.collectionItem != null -> !filter.playableOnly && !filter.hideDeleted &&
-                    (!filter.favoritesOnly || row.collectionItem.songId in favorites) &&
-                    filter.categories.isEmpty() && filter.versions.isEmpty() &&
-                    (filter.types.isEmpty() || row.collectionItem.chartType.lowercase() in filter.types) &&
-                    (filter.difficulties.isEmpty() || row.collectionItem.difficulty.lowercase() in filter.difficulties)
-                else -> filter.matchesManual(requireNotNull(row.play))
-            }
-        }
-        when (sort) {
-            SongSort.TIME -> filtered.byRelease(profile?.game, ascending)
-            SongSort.TITLE -> if (ascending) filtered.sortedBy { it.title.lowercase() }
-                else filtered.sortedByDescending { it.title.lowercase() }
-            SongSort.CONSTANT -> if (ascending) filtered.sortedBy { it.constant ?: Double.POSITIVE_INFINITY }
-                else filtered.sortedByDescending { it.constant }
-            SongSort.DEFAULT -> if (ascending) filtered else filtered.asReversed()
+            CatalogSearchIndex(songs.mapNotNull { it.song }, aliases, catalog?.aliasIndex ?: CatalogAliasIndex(emptyList()))
         }
     }
+    var results by remember(songs, profile?.id) { mutableStateOf<List<SongRow>?>(null) }
+    LaunchedEffect(songs, query, sort, ascending, filter, favorites, profile?.game, searchIndex) {
+        val input = query
+        results = withContext(Dispatchers.Default) {
+            val search = CatalogSearch.prepare(input)
+            val filtered = songs.filter { row ->
+                val matchesText = if (row.song != null) {
+                    search.normalized.isEmpty() || searchIndex.value.matches(row.song, search)
+                } else {
+                    CatalogSearch.matchesFields(listOf(row.title, row.subtitle), search)
+                }
+                matchesText && when {
+                    filter == null -> true
+                    row.song != null -> filter.matches(row.song, favorites, row.actualChart)
+                    row.collectionItem != null -> !filter.playableOnly && !filter.hideDeleted &&
+                        (!filter.favoritesOnly || row.collectionItem.songId in favorites) &&
+                        filter.categories.isEmpty() && filter.versions.isEmpty() &&
+                        (filter.types.isEmpty() || row.collectionItem.chartType.lowercase() in filter.types) &&
+                        (filter.difficulties.isEmpty() || row.collectionItem.difficulty.lowercase() in filter.difficulties)
+                    else -> filter.matchesManual(requireNotNull(row.play))
+                }
+            }
+            when (sort) {
+                SongSort.TIME -> filtered.byRelease(profile?.game, ascending)
+                SongSort.TITLE -> if (ascending) filtered.sortedBy { it.title.lowercase() }
+                    else filtered.sortedByDescending { it.title.lowercase() }
+                SongSort.CONSTANT -> if (ascending) filtered.sortedBy { it.constant ?: Double.POSITIVE_INFINITY }
+                    else filtered.sortedByDescending { it.constant }
+                SongSort.DEFAULT -> if (ascending) filtered else filtered.asReversed()
+            }
+        }
+    }
+    val entries = results.orEmpty()
     val colors = MochiTheme.colorScheme
     val listState = rememberLazyListState()
     val zoom = remember(preferences, grid) { SongGridZoom(listState) }
@@ -222,6 +231,7 @@ internal fun SongBrowser(
                     leading = { Symbol("download") }, chevron = true, subtitle = appString(R.string.text_manage_bundles_in_game_data))
             }
         }
+        if (results == null) return@rows
         if (inFolder && songs.isEmpty()) item {
             MochiEmptyState(appString(R.string.text_no_charts_yet), Modifier.fillMaxWidth().padding(top = 52.dp),
                 message = appString(R.string.text_expand_a_difficulty_in_song_details_and), icon = { Symbol("folder-heart", size = 38) })

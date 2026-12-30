@@ -212,8 +212,8 @@ import SwiftUI
         while let archive = store.archive {
             let result = try await merge(archive.library)
             guard store.archive === archive else { continue }
-            guard (result.summary.updated == 0 && result.ratings == 0) || store.save(result.data) else {
-                throw CocoaError(.fileWriteUnknown)
+            if result.summary.updated != 0 || result.ratings != 0 {
+                guard try await store.saveScores(result.data, baseline: archive) else { continue }
             }
             notice = .result(result.summary, profile, source, result.ratings)
             return

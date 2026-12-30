@@ -18,7 +18,7 @@ nonisolated enum MaiTouchOrder {
     }
 
     /// One touch note taking part in the ordering.
-    struct TouchSortNote: Sendable {
+    struct TouchSortNote: Equatable, Sendable {
         var sourceIndex: Int
         var position: String
         var isHold: Bool

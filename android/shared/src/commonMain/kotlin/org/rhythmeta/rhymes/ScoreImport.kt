@@ -150,7 +150,7 @@ class ScoreBatch internal constructor(private val profile: Profile, private val 
     // Compare against the latest library inside the same transaction as the write.
     fun merge(library: Library): Pair<Library, ImportSummary> {
         check(library.profiles.any { it.id == profile.id && it.game == profile.game && it.server == profile.server })
-        val existing = library.plays.filter { it.profileId == profile.id }
+        val existing = library.playsFor(profile.id)
         val histories = existing.groupByTo(mutableMapOf()) { it.chart }
         fun fingerprint(p: Play) = listOf(p.chart, p.playedAt, p.result.pointsValue, p.dxScore ?: 0, p.combo, p.sync, p.clear)
         val seen = existing.filterNot { it.bestOnly }.mapTo(hashSetOf(), ::fingerprint)

@@ -15,7 +15,7 @@ class IosScores private constructor(
         ): IosScores = withContext(Dispatchers.Default) {
             val types = if (profile.game == Game.MAIMAI) listOf("dx", "std")
                 else catalog.songs[profile.server].orEmpty().flatMap { song -> song.charts.map { it.type.lowercase() } }.distinct()
-            IosScores(ScoreQuery(profile, catalog, library.plays, automatic, aliases?.names.orEmpty()), types, profile.game)
+            IosScores(ScoreQuery(profile, catalog, library.playsFor(profile.id), automatic, aliases?.names.orEmpty()), types, profile.game)
         }
     }
 

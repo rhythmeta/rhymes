@@ -134,8 +134,9 @@ struct CollectibleDetail: View {
             related = IosCollectibles.shared.related(catalog: catalog, index: index, item: item)
             songs = (try? await IosCollectibles.shared.songs(catalog: catalog, server: player.server, item: item)) ?? []
             if !songs.isEmpty {
-                let history = store.library?.plays.filter { $0.profileId == player.id && $0.songId != nil } ?? []
-                plays = Dictionary(grouping: history) { $0.songId ?? "" }
+                guard let library = store.library else { plays = [:]; return }
+                let history = try? await store.bridge.songHistory(library: library, profile: player)
+                if !Task.isCancelled { plays = history ?? [:] }
             }
         }
     }
@@ -209,7 +210,7 @@ struct CollectibleDetail: View {
                 let path = item.kind == "characters" ? appearance.characterUrl : appearance.namePlateUrl
                 if let path, let url = URL(string: path) { _ = try await CollectibleImages.shared.file(url) }
             }
-            try store.commit(updated, original: owner, image: bytes)
+            try await store.commit(updated, original: owner, image: bytes)
             toast.show(L10n.format("已更新@1", field))
         } catch { toast.show(L10n.format("无法更新@1", field)) }
     }

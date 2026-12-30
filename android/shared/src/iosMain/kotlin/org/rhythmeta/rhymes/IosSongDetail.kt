@@ -21,7 +21,7 @@ class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: In
         val type = chart.scoreType(game)
         val key = chart.key(song.id, game)
         if (indexedLibrary !== data) {
-            songPlays = data.plays.filter { it.profileId == profile.id && it.songId == song.id }
+            songPlays = data.playsFor(profile.id).filter { it.songId == song.id }
             indexedLibrary = data
         }
         return songPlays.filter {

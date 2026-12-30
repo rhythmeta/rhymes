@@ -8,6 +8,7 @@ struct DetailFolderPicker: View {
     private var mai: Bool { sheet.context.profile.game == .maimai }
     @State private var summaries: [IosFolderSummary]?
     @State private var changes = Set<String>()
+    @State private var saving = false
     @State private var actions = FolderActions()
 
     var body: some View {
@@ -52,6 +53,8 @@ struct DetailFolderPicker: View {
                 }
             }
         }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
         .presentationDetents(mai ? [.large] : [.medium, .large])
     }
 
@@ -79,10 +82,15 @@ struct DetailFolderPicker: View {
 
     private func save() {
         if changes.isEmpty { dismiss(); return }
-        guard let data = store.library else { return }
-        let selected = sheet.context.memberships(data: data, chart: sheet.chart).symmetricDifference(changes)
-        guard let updated = try? sheet.context.updateFolders(data: data, chart: sheet.chart, selected: selected),
-              store.save(updated) else { return }
-        dismiss()
+        guard !saving else { return }
+        saving = true
+        Task { [changes] in
+            defer { saving = false }
+            let saved = await store.save { data in
+                let selected = sheet.context.memberships(data: data, chart: sheet.chart).symmetricDifference(changes)
+                return try? sheet.context.updateFolders(data: data, chart: sheet.chart, selected: selected)
+            }
+            if saved { dismiss() }
+        }
     }
 }

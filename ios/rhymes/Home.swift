@@ -9,16 +9,9 @@ struct Home: View {
 
     private var mai: Bool { player.game == .maimai }
 
-    private func rating(_ profile: Profile) -> Double? {
-        guard let library = store.library, !library.plays.isEmpty else { return 0 }
-        let data = store.state(profile.game)
-        return library.best(profile: profile, catalog: data.catalog,
-                            automaticVersion: data.versions.current(profile.game, profile.server))?.rating
-    }
-
     var body: some View {
         HomeProfileSwitcher(player: player, profiles: store.library?.profiles ?? [],
-                            rating: rating, allowsEditing: true, selectProfile: store.select) { card in
+                            allowsEditing: true, selectProfile: store.select) { card in
             ScrollView {
                 VStack(spacing: 16) {
                     card

@@ -20,21 +20,7 @@ object CatalogSearch {
 
     fun matches(song: CatalogSong, aliases: Iterable<String>, query: SearchQuery): Boolean {
         if (query.normalized.isEmpty()) return true
-        val fields = buildList {
-            add(song.title)
-            song.titleWithWorldsEndMarkers().let { if (it != song.title) add(it) }
-            add(song.artist)
-            if (song.id != song.title) add(song.id)
-            aliases.forEach { if (it.isNotBlank()) add(it) }
-            song.charts.forEach { chart ->
-                chart.designer?.takeIf { it.isNotBlank() }?.let(::add)
-            }
-        }
-        if (fields.any { it.matchesQuery(query) }) return true
-        return song.charts.any { chart ->
-            val id = chart.providerId
-            id != null && id > 0 && id.toString() == query.normalized
-        }
+        return song.searchFields.matches(query) || aliases.any { it.isNotBlank() && it.matchesQuery(query) }
     }
 
     fun matches(song: CatalogSong, aliases: Iterable<String>, raw: String): Boolean =
@@ -107,15 +93,41 @@ class CatalogAliasIndex(songs: Iterable<CatalogSong>) {
     }
 }
 
+// A normalized substring match also matches after whitespace removal.
+internal class SongSearchFields(song: CatalogSong) {
+    private val text = buildList {
+        add(song.title)
+        song.titleWithWorldsEndMarkers().takeIf { it != song.title }?.let(::add)
+        add(song.artist)
+        add(song.id)
+        for (chart in song.charts) {
+            val name = chart.designer
+            if (!name.isNullOrBlank() && name !in this) add(name)
+        }
+    }.map { CatalogSearch.prepare(it).compact }
+    private val providers = buildList {
+        for (chart in song.charts) {
+            val id = chart.providerId ?: continue
+            if (id > 0 && id !in this) add(id)
+        }
+    }.map { it.toString() }
+
+    fun matches(query: SearchQuery) = text.any { query.compact in it } || query.normalized in providers
+}
+
 class CatalogSearchIndex(
     songs: Iterable<CatalogSong>,
     aliases: Map<String, List<String>>,
     index: CatalogAliasIndex = CatalogAliasIndex(songs),
 ) {
     private val aliasesBySongId = songs.associate { it.id to index.aliasesFor(it, aliases) }
+    private val keys by lazy {
+        aliasesBySongId.mapValues { (_, names) -> names.map { CatalogSearch.prepare(it).compact } }
+    }
 
     fun aliasesFor(song: CatalogSong): List<String> = aliasesBySongId[song.id].orEmpty()
 
     fun matches(song: CatalogSong, query: SearchQuery): Boolean =
-        CatalogSearch.matches(song, aliasesFor(song), query)
+        query.normalized.isEmpty() || song.searchFields.matches(query) ||
+            keys[song.id].orEmpty().any { query.compact in it }
 }

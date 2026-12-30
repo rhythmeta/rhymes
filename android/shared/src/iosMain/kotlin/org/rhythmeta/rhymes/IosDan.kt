@@ -10,7 +10,7 @@ class IosDan private constructor(private val detail: DanDetail) {
         suspend fun load(
             catalog: InstalledCatalog, profile: Profile, version: String, category: DanClass, library: Library,
         ): IosDan = withContext(Dispatchers.Default) {
-            IosDan(DanDetail(catalog, profile, version, category, library.plays))
+            IosDan(DanDetail(catalog, profile, version, category, library.playsFor(profile.id)))
         }
     }
 

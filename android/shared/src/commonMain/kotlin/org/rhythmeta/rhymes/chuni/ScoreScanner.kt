@@ -56,9 +56,10 @@ object ScoreScanner {
         val diff = difficulty(fields.difficulty)
         val title = titleKey(fields.title)
         val level = attribute(fields.level)
-        val candidates = if (title.isEmpty()) emptyList() else catalog.songs.flatMap { song ->
-            val titles = listOf(song.title) + catalog.aliases[song.id].orEmpty()
-            val similarity = titles.maxOf { similarity(title, titleKey(it)) }
+        val row = IntArray(title.length + 1)
+        val candidates = if (title.isEmpty()) emptyList() else catalog.entries.flatMap { entry ->
+            val song = entry.song
+            val similarity = entry.similarity(title, row)
             if (similarity < 0.42) emptyList() else song.charts.filter { sheet ->
                 when {
                     diff == "we" -> sheet.type.equals("we", true) && (level.isEmpty() || attribute(sheet.difficulty) == level)
@@ -104,19 +105,19 @@ object ScoreScanner {
             else -> ""
         }
     }
-    private fun fold(raw: String): String = raw.map { if (it in '！'..'～') (it.code - 0xfee0).toChar() else it }.joinToString("")
-    internal fun titleKey(raw: String): String = fold(raw).lowercase().filter(Char::isLetterOrDigit)
-    internal fun similarity(a: String, b: String): Double {
-        if (a == b) return 1.0
-        if (a.isEmpty() || b.isEmpty()) return 0.0
-        var row = IntArray(b.length + 1) { it }
-        a.forEachIndexed { i, ca ->
-            val next = IntArray(b.length + 1); next[0] = i + 1
-            b.forEachIndexed { j, cb -> next[j + 1] = minOf(next[j] + 1, row[j + 1] + 1, row[j] + if (ca == cb) 0 else 1) }
-            row = next
-        }
-        return 1.0 - row[b.length].toDouble() / max(a.length, b.length)
+    private fun fold(raw: String): String = buildString(raw.length) {
+        for (c in raw) append(if (c in '！'..'～') (c.code - 0xfee0).toChar() else c)
     }
+    internal fun titleKey(raw: String): String = fold(raw).lowercase().filter(Char::isLetterOrDigit)
 }
 
-class ScanCatalog(val songs: List<CatalogSong>, val aliases: Map<String, List<String>>)
+class ScanCatalog(val songs: List<CatalogSong>, val aliases: Map<String, List<String>>) {
+    internal class Entry(val song: CatalogSong, aliases: List<String>) {
+        private val keys = (listOf(song.title) + aliases).map(ScoreScanner::titleKey).distinct()
+        fun similarity(title: String, row: IntArray): Double = keys.maxOf { key ->
+            if (title == key) 1.0 else 1.0 - editDistance(key, title, row).toDouble() / max(key.length, title.length)
+        }
+    }
+
+    internal val entries by lazy { songs.map { Entry(it, aliases[it.id].orEmpty()) } }
+}

@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,7 +20,18 @@ class IosArchive(val library: Library, private val transfers: Set<String> = empt
     @Throws(Exception::class)
     fun encoded() = if (transfers.isEmpty()) library.encode() else Json.encodeToString(serializer(), this)
 
+    @Throws(Exception::class)
+    suspend fun saveFile(path: String) = writeArchive(path) { encoded() }
+
     companion object {
+        @Throws(Exception::class)
+        suspend fun loadFile(path: String): IosArchive = withContext(Dispatchers.Default) {
+            val json = try {
+                FileSystem.SYSTEM.read(path.toPath()) { readUtf8() }
+            } catch (_: okio.FileNotFoundException) { null }
+            read(json)
+        }
+
         @Throws(Exception::class)
         fun read(json: String?): IosArchive {
             if (json == null) return IosArchive(Library())
@@ -36,8 +48,28 @@ class IosArchive(val library: Library, private val transfers: Set<String> = empt
     }
 }
 
-class IosImport(val archive: IosArchive, val staged: List<String>, val encoded: String, val bindings: BindingChanges,
+// Once an atomic replacement starts, always deliver its outcome to the Swift writer.
+private suspend fun writeArchive(path: String, encode: () -> String) = withContext(NonCancellable) {
+    withContext(Dispatchers.Default) { replaceFile(path, encode()) }
+}
+
+private fun replaceFile(path: String, json: String) {
+    val fs = FileSystem.SYSTEM
+    val temp = "$path.new".toPath()
+    try {
+        fs.write(temp) { writeUtf8(json) }
+        fs.atomicMove(temp, path.toPath())
+    } catch (failure: Exception) {
+        runCatching { fs.delete(temp, mustExist = false) }
+        throw failure
+    }
+}
+
+class IosImport(val archive: IosArchive, val staged: List<String>, private val encoded: String, val bindings: BindingChanges,
                 val preferences: BackupPreferences?) {
+    @Throws(Exception::class)
+    suspend fun saveFile(path: String) = writeArchive(path) { encoded }
+
     val plays = archive.library.plays.count { !it.bestOnly }
 }
 

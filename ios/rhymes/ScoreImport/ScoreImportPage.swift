@@ -31,7 +31,7 @@ struct ScoreImportPage: View {
         Group {
             if let data = store.library, let player = data.active {
                 let profiles = data.profiles.filter { target.accepts(profile: $0) }
-                HomeProfileSwitcher(player: player, profiles: profiles, rating: rating, selectProfile: store.select) { card in
+                HomeProfileSwitcher(player: player, profiles: profiles, selectProfile: store.select) { card in
                     ScrollViewReader { proxy in
                         List {
                             Section {
@@ -184,12 +184,6 @@ struct ScoreImportPage: View {
             : L10n.text("同步日服最近四页游玩记录，自动跳过重复记录。")
         default: L10n.format("导入 @1 成绩，保留已有记录。", "\(game.label)")
         }
-    }
-
-    private func rating(_ player: Profile) -> Double? {
-        let state = store.state(player.game)
-        return store.library?.best(profile: player, catalog: state.catalog,
-            automaticVersion: state.versions.current(player.game, player.server))?.rating
     }
 
     private var progressTitle: String {

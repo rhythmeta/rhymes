@@ -10,20 +10,26 @@ object SongScanner {
     fun match(catalog: ScanCatalog, title: String): ScanSongMatch? {
         val key = ScoreScanner.titleKey(title)
         if (key.isEmpty()) return null
-        val ranked = catalog.songs.map { song ->
-            val similarity = (listOf(song.title) + catalog.aliases[song.id].orEmpty()).maxOf {
-                ScoreScanner.similarity(key, ScoreScanner.titleKey(it))
-            }
-            ScanSongMatch(song.id, song.title, similarity)
-        }.sortedByDescending { it.similarity }
-        val best = ranked.firstOrNull() ?: return null
-        if (best.similarity < .78) return null
-        if (ranked.getOrNull(1)?.let { best.similarity - it.similarity < .1 } == true) {
-            val local = catalog.songs.filter { it.playable }.mapTo(mutableSetOf()) { it.id }
-            return ranked.takeWhile { it.similarity == best.similarity }.singleOrNull { it.songId in local }
-                ?.takeIf { best.similarity == 1.0 }
+        val row = IntArray(key.length + 1)
+        var best: ScanSongMatch? = null
+        var second = -1.0
+        val exact = mutableListOf<ScanCatalog.Entry>()
+        for (entry in catalog.entries) {
+            val score = entry.similarity(key, row)
+            if (score == 1.0) exact += entry
+            val previous = best?.similarity ?: -1.0
+            if (score > previous) {
+                second = previous
+                best = ScanSongMatch(entry.song.id, entry.song.title, score)
+            } else if (score > second) second = score
         }
-        return best
+        val winner = best ?: return null
+        if (winner.similarity < .78) return null
+        if (winner.similarity - second >= .1) return winner
+        if (exact.isEmpty()) return null
+        val local = catalog.songs.filter { it.playable }.mapTo(mutableSetOf()) { it.id }
+        val song = exact.singleOrNull { it.song.id in local }?.song ?: return null
+        return ScanSongMatch(song.id, song.title, 1.0)
     }
 }
 

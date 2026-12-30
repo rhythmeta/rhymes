@@ -13,7 +13,9 @@ struct ContentView: View {
     var body: some View {
         @Bindable var navigation = songNavigation
         Group {
-            if let library = store.library, library.profiles.isEmpty {
+            if store.restoring {
+                ProgressView()
+            } else if let library = store.library, library.profiles.isEmpty {
                 Onboarding(createProfile: { creatingFirstProfile = true })
             } else if let player = store.library?.active {
                 let key = PreparedSongs.Key(catalog: store.state(player.game).catalog, player: player)

@@ -64,20 +64,21 @@ struct FolderDialogs: ViewModifier {
                 TextField(L10n.text("收藏夹名称"), text: $actions.draft)
                 Button("取消", role: .cancel) {}
                 Button(initialChart == nil ? L10n.text("完成") : L10n.text("新建并加入")) {
-                    guard let data = store.library else { return }
-                    if let initialChart {
-                        let folder = SharedFolder(game: game, name: name, entries: [initialChart])
-                        let next = IosCollections.shared.add(data: data, source: folder, folderId: UUID().uuidString)
-                        if store.save(next) { actions.toast.show(L10n.text("已新建收藏夹并加入谱面")) }
-                        else { actions.toast.show(L10n.text("无法保存收藏夹，请稍后重试。")) }
-                        return
+                    let original = actions.original?.id
+                    Task {
+                        if let initialChart {
+                            let folder = SharedFolder(game: game, name: name, entries: [initialChart])
+                            let saved = await store.save {
+                                IosCollections.shared.add(data: $0, source: folder, folderId: UUID().uuidString)
+                            }
+                            actions.toast.show(saved ? L10n.text("已新建收藏夹并加入谱面") : L10n.text("无法保存收藏夹，请稍后重试。"))
+                        } else {
+                            await store.save { data in
+                                do { return try IosCollections.shared.name(data: data, game: game, folderId: original, text: name) }
+                                catch { actions.toast.show(L10n.text("无法保存收藏夹，请检查名称。")); return nil }
+                            }
+                        }
                     }
-                    guard let next = try? IosCollections.shared.name(data: data, game: game,
-                              folderId: actions.original?.id, text: name) else {
-                        actions.toast.show(L10n.text("无法保存收藏夹，请检查名称。"))
-                        return
-                    }
-                    store.save(next)
                 }.disabled(name.isEmpty || name.utf16.count > 200 || duplicate)
             } message: {
                 if duplicate { Text("该名称已被使用") }
@@ -86,10 +87,14 @@ struct FolderDialogs: ViewModifier {
             .alert(actions.removal == nil ? L10n.text("删除收藏夹？") : L10n.text("移出收藏夹？"), isPresented: $actions.deleting) {
                 Button("取消", role: .cancel) {}
                 Button(actions.removal == nil ? L10n.text("删除") : L10n.text("移出"), role: .destructive) {
-                    guard let data = store.library, let target = actions.target else { return }
-                    let next = IosCollections.shared.remove(data: data, game: game, folderId: target.id,
-                                                            itemId: actions.removal?.id)
-                    if store.save(next), inFolder, actions.removal == nil { dismiss() }
+                    guard let target = actions.target else { return }
+                    let itemID = actions.removal?.id
+                    Task {
+                        let saved = await store.save {
+                            IosCollections.shared.remove(data: $0, game: game, folderId: target.id, itemId: itemID)
+                        }
+                        if saved, inFolder, itemID == nil { dismiss() }
+                    }
                 }
             } message: {
                 let name = actions.target?.name ?? ""

@@ -6,6 +6,7 @@ struct ScoreEntryView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft: ScoreEntryDraft
+    @State private var saving = false
     @State private var failed = false
     @State private var focused = false
     @State private var dxFocused = false
@@ -67,6 +68,8 @@ struct ScoreEntryView: View {
                 }
             }
         }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
         .onChange(of: draft) { failed = false }
     }
 
@@ -76,13 +79,17 @@ struct ScoreEntryView: View {
     }
 
     private func save() {
-        guard let value = draft.result else { return }
+        guard !saving, let value = draft.result else { return }
         dismissKeyboard()
-        if sheet.record(store, value: value, dx: Int(draft.dx) ?? 0, combo: draft.combo,
-                        sync: draft.sync, clear: draft.mai ? nil : draft.clear) {
-            dismiss()
-        } else {
-            failed = true
+        saving = true
+        Task { [draft] in
+            defer { saving = false }
+            if await sheet.record(store, value: value, dx: Int(draft.dx) ?? 0, combo: draft.combo,
+                                  sync: draft.sync, clear: draft.mai ? nil : draft.clear) {
+                dismiss()
+            } else {
+                failed = true
+            }
         }
     }
 }

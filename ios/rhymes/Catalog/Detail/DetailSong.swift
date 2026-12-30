@@ -97,15 +97,16 @@ struct DetailSheet: Identifiable {
         }
     }
     func remove(_ record: DetailRecord, store: AppStore) {
-        if let data = store.library { store.save(context.delete(data: data, play: record.raw)) }
+        Task { await store.save { context.delete(data: $0, play: record.raw) } }
     }
-    func record(_ store: AppStore, value: Double, dx: Int = 0, combo: String?, sync: String?, clear: String? = nil) -> Bool {
-        guard let data = store.library, data.profiles.contains(where: { $0.id == context.profile.id }) else { return false }
+    func record(_ store: AppStore, value: Double, dx: Int = 0, combo: String?, sync: String?, clear: String? = nil) async -> Bool {
         func status(_ text: String?) -> String? { text?.isEmpty == false ? text : nil }
-        guard let next = try? context.record(data: data, chart: chart, value: value, dx: Int32(clamping: dx),
-            combo: status(combo), sync: status(sync), clear: status(clear), current: current,
-            time: Int64(Date.now.timeIntervalSince1970 * 1000)) else { return false }
-        return store.save(next)
+        let time = Int64(Date.now.timeIntervalSince1970 * 1000)
+        return await store.save { data in
+            guard data.profiles.contains(where: { $0.id == context.profile.id }) else { return nil }
+            return try? context.record(data: data, chart: chart, value: value, dx: Int32(clamping: dx),
+                combo: status(combo), sync: status(sync), clear: status(clear), current: current, time: time)
+        }
     }
 }
 

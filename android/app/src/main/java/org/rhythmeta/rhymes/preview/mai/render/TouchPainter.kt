@@ -18,6 +18,7 @@ import androidx.core.graphics.withTranslation
 
 /** Touch notes (petal diamonds), touch holds (progress ring), multi-tap borders. */
 class TouchPainter(context: RenderContext) : BasePainter(context) {
+    private val orderCache = TouchOrder.Cache()
     private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
@@ -213,7 +214,7 @@ class TouchPainter(context: RenderContext) : BasePainter(context) {
     fun flush(queue: MutableList<TouchDrawCommand>) {
         if (queue.isEmpty()) return
         val commands = queue.associateBy { it.sort.sourceIndex }
-        val order = TouchOrder.resolve(queue.map { it.sort })
+        val order = orderCache.resolve(queue.map { it.sort })
         for (ranked in order) {
             commands[ranked.sourceIndex]?.draw?.invoke(ranked.part)
         }

@@ -115,7 +115,7 @@ struct CollectionsPage: View {
             }
             let transfer = Import(folder: source)
             if source.game != data.active?.game { incoming = transfer }
-            else if store.save(transfer.add(to: data)) { destination = transfer.id }
+            else if await store.save(transfer.add) { destination = transfer.id }
         }
     }
 
@@ -130,10 +130,16 @@ struct CollectionsPage: View {
                     Section(L10n.format("选择档案并导入「@1」", "\(transfer.folder.name)")) {
                         ForEach(profiles, id: \.id) { profile in
                             Button {
-                                guard let data = store.library, data.profiles.contains(profile),
-                                      store.save(transfer.add(to: data.select(id: profile.id))) else { return }
-                                pending = transfer.id
-                                incoming = nil
+                                guard !actions.busy else { return }
+                                actions.busy = true
+                                Task {
+                                    defer { actions.busy = false }
+                                    let saved = await store.save { data in
+                                        guard data.profiles.contains(profile) else { return nil }
+                                        return transfer.add(to: data.select(id: profile.id))
+                                    }
+                                    if saved { pending = transfer.id; incoming = nil }
+                                }
                             } label: {
                                 HStack(spacing: 12) {
                                     Avatar(game: game, file: profile.avatarFile, size: 44)

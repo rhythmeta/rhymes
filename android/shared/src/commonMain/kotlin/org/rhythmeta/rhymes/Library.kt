@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -67,12 +69,12 @@ data class Play(
         require(title.isNotBlank() || (!songId.isNullOrEmpty() && title.isNotEmpty()))
         require(difficulty.isNotBlank() && (constant in 1.0..20.0 || constant == 0.0 && chartKey != null))
     }
-    val rating get() = if (constant == 0.0 || difficulty in setOf("WE", "宴")) 0.0 else when (result) {
+    val rating get() = if (constant == 0.0 || difficulty == "WE" || difficulty == "宴") 0.0 else when (result) {
         is ResultValue.Mai -> MaiRating.calculate(constant, result.achievement,
             if (result.circleAp) "ap" else null, result.circleAp).toDouble()
         is ResultValue.Chuni -> calculateSingleRating(constant, result.score)
     }
-    val chart get() = Triple(if (chartKey != null && difficulty in listOf("WE", "宴")) "key:$chartKey" else songId?.let { "id:$it" } ?: "title:${title.trim().lowercase()}", difficulty, chartType)
+    val chart get() = Triple(if (chartKey != null && (difficulty == "WE" || difficulty == "宴")) "key:$chartKey" else songId?.let { "id:$it" } ?: "title:${title.trim().lowercase()}", difficulty, chartType)
 }
 
 internal val bestScoreOrder = compareBy<Play>({ it.result.pointsValue }, { it.playCount ?: 0 }, { it.bestOnly }, { it.playedAt })
@@ -106,6 +108,18 @@ data class Library(
     val collections: Map<Game, List<BackupCollection>> = emptyMap(),
     val collectionItems: Map<Game, List<BackupCollectionItem>> = emptyMap(),
 ) {
+    // Derived data belongs to one immutable snapshot and is never serialized.
+    private val history by lazy {
+        val owner = plays.firstOrNull()?.profileId
+        if (owner != null && plays.all { it.profileId == owner }) mapOf(owner to plays)
+        else plays.groupBy { it.profileId }
+    }
+    val hasPlays get() = plays.isNotEmpty()
+    fun playsFor(id: String): List<Play> = history[id].orEmpty()
+
+    private class Ranking(val catalogKey: Any?, val version: String?, val best: Best)
+    private val rankings by lazy { MutableStateFlow(emptyMap<Profile, Ranking>()) }
+
     val active get() = profiles.firstOrNull { it.id == activeId }
 
     fun add(profile: Profile): Library {
@@ -142,7 +156,7 @@ data class Library(
 
     // Raw score snapshot. Only CHUNITHM uses this ranking for the displayed Rating.
     internal fun best(profile: Profile): Best {
-        val ranked = plays.filter { it.profileId == profile.id && it.rating > 0 }
+        val ranked = playsFor(profile.id).filter { it.rating > 0 }
             .sortedWith(compareByDescending<Play> { it.rating }.thenByDescending {
                 when (val result = it.result) {
                     is ResultValue.Mai -> result.achievement
@@ -156,12 +170,18 @@ data class Library(
     }
 
     // A missing catalog is a pending Rating, never an estimate from historical constants.
-    fun best(profile: Profile, catalog: InstalledCatalog?, automaticVersion: String?): Best? =
-        when (profile.game) {
+    fun best(profile: Profile, catalog: InstalledCatalog?, automaticVersion: String?): Best? {
+        rankings.value[profile]?.let {
+            if (it.catalogKey === catalog?.cacheKey && it.version == automaticVersion) return it.best
+        }
+        val result = when (profile.game) {
             Game.CHUNITHM -> best(profile)
-            Game.MAIMAI -> if (catalog == null || automaticVersion.isNullOrBlank()) null
+            Game.MAIMAI -> if (catalog == null || automaticVersion.isNullOrBlank()) return null
                 else maimaiBest(profile, catalog, automaticVersion)
         }
+        rankings.update { it + (profile to Ranking(catalog?.cacheKey, automaticVersion, result)) }
+        return result
+    }
 
     fun encode() = Json.encodeToString(serializer(), this)
 

@@ -163,7 +163,7 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
             let result = try await api.prepare(entry: entry, baseline: baseline, updates: store.updates, legacy: legacy,
                                                chinaCutoff: dates.china, intlCutoff: dates.intl, validAvatar: validAvatar)
             let replace = entry.game == "rhymes"
-            try store.commitImport(result, baseline: baseline, replace: replace)
+            try await store.commitImport(result, baseline: baseline, replace: replace)
             if let preferences = result.preferences {
                 CloudPreferences().restore(preferences, library: result.archive.library)
             }

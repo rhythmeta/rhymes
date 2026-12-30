@@ -8,7 +8,7 @@ package org.rhythmeta.rhymes.preview.mai.render
 object TouchOrder {
     enum class Part { GAUGE, PETAL_0, PETAL_1, PETAL_2, PETAL_3, CENTER }
 
-    class TouchSortNote(
+    data class TouchSortNote(
         val sourceIndex: Int,
         val position: String,
         val isHold: Boolean,
@@ -17,16 +17,30 @@ object TouchOrder {
 
     class RankedPart(val sourceIndex: Int, val part: Part)
 
+    // Retain keys only. Draw commands capture the current frame.
+    class Cache {
+        private var keys = emptyList<TouchSortNote>()
+        private var order = emptyList<RankedPart>()
+
+        fun resolve(notes: List<TouchSortNote>): List<RankedPart> {
+            if (notes != keys) {
+                order = TouchOrder.resolve(notes)
+                keys = notes.toList()
+            }
+            return order
+        }
+    }
+
     private val touchLayers = listOf("B", "E", "A", "D", "C")
 
-    private val defaultLauncherKeys = longArrayOf(
+    private val defaultLaunchers = longArrayOf(
         0x800b800aL, 0x800b8000L, 0x800b8000L, 0x80058000L, 0x80058000L, 0x80058002L,
         0x80058002L, 0x80058000L, 0x80058000L, 0x80058000L, 0x80058002L, 0x80058002L,
         0x80058000L, 0x80058000L, 0x80058000L, 0x80058000L, 0x80058002L, 0x80058002L,
         0x80058000L, 0x8005800aL, 0x80058000L, 0x80058000L, 0x80058000L, 0x80058000L,
         0x80058000L, 0x80058000L, 0x80058000L, 0x8006ffffL, 0x8006ffffL, 0x80008000L,
         0x80008000L,
-    )
+    ).map { Element(it) }
 
     private class Element(val key: Long, val sourceIndex: Int? = null, val part: Part? = null)
 
@@ -80,7 +94,7 @@ object TouchOrder {
                         appendNoteElements(elements, note)
                     }
                 }
-                for (key in defaultLauncherKeys) elements += Element(key)
+                elements.addAll(defaultLaunchers)
             }
             sortDrawGroup(elements)
             elements.forEachIndexed { _, element ->

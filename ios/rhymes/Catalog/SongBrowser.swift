@@ -151,8 +151,9 @@ struct SongBrowser: View {
             if !Task.isCancelled { results = rows ?? [] }
         }
         .task(id: store.library) {
-            let history = store.library?.plays.filter { $0.profileId == player.id && $0.songId != nil } ?? []
-            plays = Dictionary(grouping: history) { $0.songId ?? "" }
+            guard let library = store.library else { plays = [:]; return }
+            let history = try? await store.bridge.songHistory(library: library, profile: player)
+            if !Task.isCancelled { plays = history ?? [:] }
         }
     }
 

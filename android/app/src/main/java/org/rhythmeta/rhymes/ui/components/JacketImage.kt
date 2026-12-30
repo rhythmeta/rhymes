@@ -54,9 +54,12 @@ internal fun JacketImage(
 ) {
     val context = LocalContext.current
     val dark = MochiTheme.colorScheme.isDark
-    // 列表、网格和详情使用相同的解码尺寸，避免从小卡片展开时重新请求大图。
-    val request = remember(context, model) {
-        ImageRequest.Builder(context).data(model).size(768).allowHardware(true).build()
+    // AsyncImage resolves list and grid thumbnails from their layout constraints.
+    val detail = onScheme != null
+    val request = remember(context, model, detail) {
+        ImageRequest.Builder(context).data(model).allowHardware(true).apply {
+            if (detail) size(768)
+        }.build()
     }
     key(model, dark) {
         val scope = rememberCoroutineScope()

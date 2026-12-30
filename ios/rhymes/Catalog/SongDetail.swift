@@ -1,6 +1,51 @@
 import SwiftUI
 import Shared
 
+// Only local files use this cache. Remote images keep their existing loaders.
+struct LocalThumbnail: View {
+    let path: String
+    let size: CGFloat
+    var revision = ""
+    var placeholder: Image? = nil
+    @Environment(\.displayScale) private var scale
+    @State private var loaded: (key: String, image: UIImage)?
+
+    private static let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 256
+        return cache
+    }()
+
+    var body: some View {
+        let pixels = max(1, Int(ceil(size * scale)))
+        let key = "\(pixels):\(revision):\(path)"
+        Color.clear.overlay {
+            if let loaded, loaded.key == key {
+                Image(uiImage: loaded.image).resizable().scaledToFill()
+            } else {
+                placeholder
+            }
+        }
+        .task(id: key) {
+            if let cached = Self.cache.object(forKey: key as NSString) {
+                loaded = (key, cached)
+                return
+            }
+            guard !Task.isCancelled,
+                  let image = await Task.detached(priority: .utility, operation: {
+                      UIImage(contentsOfFile: path)
+                  }).value, !Task.isCancelled else { return }
+            let target = CGSize(width: pixels, height: pixels)
+            let ready = await image.byPreparingThumbnail(ofSize: target) ?? image
+            guard !Task.isCancelled else { return }
+            let cost = ready.cgImage.map { $0.bytesPerRow * $0.height } ?? pixels * pixels * 4
+            Self.cache.setObject(ready, forKey: key as NSString, cost: cost)
+            loaded = (key, ready)
+        }
+    }
+}
+
 struct Jacket: View {
     @Environment(AppStore.self) private var store
     let song: CatalogSong
@@ -8,7 +53,6 @@ struct Jacket: View {
     let game: Game
     var size: CGFloat = 64
     var radius: CGFloat? = nil
-    @State private var local: UIImage?
 
     var body: some View {
         let _ = store.state(game).covers?.saved
@@ -16,8 +60,9 @@ struct Jacket: View {
         RoundedRectangle(cornerRadius: radius ?? size * 0.14).fill(game.color.opacity(0.12))
             .frame(width: size, height: size)
             .overlay {
-                if let local {
-                    Image(uiImage: local).resizable().scaledToFill()
+                if let path, path.hasPrefix("/") {
+                    LocalThumbnail(path: path, size: size, revision: catalog.manifest.digest ?? catalog.manifest.version,
+                                   placeholder: Image(systemName: "music.note")).foregroundStyle(game.color)
                 } else {
                     Image(systemName: "music.note").foregroundStyle(game.color)
                     if let path, path.hasPrefix("https://") {
@@ -26,12 +71,6 @@ struct Jacket: View {
                 }
             }
             .clipShape(.rect(cornerRadius: radius ?? size * 0.14)).accessibilityHidden(true)
-            .task(id: path) {
-                guard let path, path.hasPrefix("/") else { local = nil; return }
-                let image = await Task.detached { UIImage(contentsOfFile: path) }.value
-                let ready = await image?.byPreparingThumbnail(ofSize: CGSize(width: size * 3, height: size * 3))
-                if !Task.isCancelled { local = ready ?? image }
-            }
     }
 }
 

@@ -8,6 +8,8 @@ import SwiftUI
 /// one global z-order across sensors (`MaiTouchOrder`) before any petal is painted, so a touch that is
 /// closer to the centre covers the outer rings. `renderTouch` only registers work; `flush` paints.
 nonisolated final class MaiTouchPainter: MaiBasePainter {
+    private var lastKeys: [MaiTouchOrder.TouchSortNote] = []
+    private var lastOrder: [MaiTouchOrder.RankedPart] = []
     private var gradientPaint: MaiChartPaint = {
         var paint = MaiChartPaint()
         paint.style = .fill
@@ -193,7 +195,11 @@ nonisolated final class MaiTouchPainter: MaiBasePainter {
             // `associateBy` keeps the last command for a duplicated source index.
             commands[command.sort.sourceIndex] = command
         }
-        for ranked in MaiTouchOrder.resolve(queue.map(\.sort)) {
+        if !queue.elementsEqual(lastKeys, by: { $0.sort == $1 }) {
+            lastKeys = queue.map(\.sort)
+            lastOrder = MaiTouchOrder.resolve(lastKeys)
+        }
+        for ranked in lastOrder {
             commands[ranked.sourceIndex]?.draw(ranked.part)
         }
     }

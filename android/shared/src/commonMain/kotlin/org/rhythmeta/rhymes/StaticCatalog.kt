@@ -276,7 +276,9 @@ class CatalogSong(
     val versionOrder: Int?, val releaseDate: String?,
     val id: String, val category: String, val playable: Boolean, val available: Boolean, val bpm: Double? = null,
     val locked: Boolean = false,
-)
+) {
+    internal val searchFields by lazy { SongSearchFields(this) }
+}
 class InstalledCatalog(
     val manifest: BundleManifest,
     val versions: VersionIndex,
@@ -292,6 +294,9 @@ class InstalledCatalog(
     val collectibles: List<Collectible> = emptyList(),
 ) {
     // All regions share song IDs, titles and chart types. Only availability and levels vary.
+    // Snapshot caches compare this token without retaining an obsolete catalog.
+    internal val cacheKey = Any()
+    internal val maiCharts by lazy { songs.mapValues { (_, rows) -> lazy { MaiChartIndex(rows) } } }
     val aliasIndex = CatalogAliasIndex(songs.values.firstOrNull().orEmpty())
 }
 

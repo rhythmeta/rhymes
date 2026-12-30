@@ -455,7 +455,7 @@ nonisolated extension MaiScanMatcher {
             let cleaned = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !cleaned.isEmpty else { continue }
 
-            let variants = generateOCRVariants(cleaned, maxVariants: 6)
+            let variants = generateOCRVariants(cleaned, maxVariants: 6).map { ($0, Self.normalizedSongMatchTitle($0)) }
             for song in filteredSongs {
                 guard !seenIds.contains(song.songIdentifier) else { continue }
 
@@ -470,8 +470,8 @@ nonisolated extension MaiScanMatcher {
                     constraintBonus += 20
                 }
 
-                for searchCandidate in variants {
-                    let normalizedSearchTitle = Self.normalizedSongMatchTitle(searchCandidate)
+                var checkedDistance = false
+                for (searchCandidate, normalizedSearchTitle) in variants {
                     if normalizedSongTitle == normalizedSearchTitle { matchScore = 110; break }
                     if song.title.localizedCaseInsensitiveCompare(searchCandidate) == .orderedSame {
                         matchScore = 100; break
@@ -504,6 +504,8 @@ nonisolated extension MaiScanMatcher {
                         matchScore = max(matchScore, 60); continue
                     }
 
+                    guard !checkedDistance else { continue }
+                    checkedDistance = true
                     let dist = levenshteinDistance(cleaned, song.title)
                     let maxLen = max(cleaned.count, song.title.count)
                     if dist <= max(2, maxLen / 3) { matchScore = max(matchScore, 50 - dist); continue }
@@ -691,28 +693,17 @@ nonisolated extension MaiScanMatcher {
         if firstCharacters.isEmpty { return secondCharacters.count }
         if secondCharacters.isEmpty { return firstCharacters.count }
 
-        var distances = [[Int]](
-            repeating: [Int](repeating: 0, count: secondCharacters.count + 1),
-            count: firstCharacters.count + 1
-        )
-        for rowIndex in 0...firstCharacters.count {
-            distances[rowIndex][0] = rowIndex
-        }
-        for columnIndex in 0...secondCharacters.count {
-            distances[0][columnIndex] = columnIndex
-        }
-        for rowIndex in 1...firstCharacters.count {
-            for columnIndex in 1...secondCharacters.count {
-                distances[rowIndex][columnIndex] = firstCharacters[rowIndex - 1] == secondCharacters[columnIndex - 1]
-                    ? distances[rowIndex - 1][columnIndex - 1]
-                    : min(
-                        distances[rowIndex - 1][columnIndex] + 1,
-                        distances[rowIndex][columnIndex - 1] + 1,
-                        distances[rowIndex - 1][columnIndex - 1] + 1
-                    )
+        var row = Array(0...secondCharacters.count)
+        for (i, first) in firstCharacters.enumerated() {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for (j, second) in secondCharacters.enumerated() {
+                let above = row[j + 1]
+                row[j + 1] = first == second ? diagonal : 1 + min(row[j], above, diagonal)
+                diagonal = above
             }
         }
-        return distances[firstCharacters.count][secondCharacters.count]
+        return row[secondCharacters.count]
     }
     func fuzzyMatch(_ firstText: String, _ secondText: String) -> Bool {
         let normalizedFirstText = firstText.lowercased().filter { !$0.isWhitespace }

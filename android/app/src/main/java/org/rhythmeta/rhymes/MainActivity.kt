@@ -287,7 +287,7 @@ private fun RhymesTheme(settings: ThemeSettings, reveal: MochiThemeRevealState, 
 internal val LocalProfileBests = compositionLocalOf<Map<Profile, Best>> { emptyMap() }
 
 internal fun Library.resolvedFor(player: Profile, catalog: InstalledCatalog?): Library =
-    copy(activeId = player.id, plays = plays.filter { it.profileId == player.id })
+    copy(activeId = player.id, plays = playsFor(player.id))
         .resolveSongs(catalog?.songs?.get(player.server).orEmpty())
 
 internal enum class Page { HOME, TOUR, BEST, COLLECTIONS, FOLDER, COLLECTIBLES, COLLECTIBLE, UNLISTED, DAN, DAN_DETAIL, OVERPOWER, OP_LEVEL, SCORES, RECOMMEND, PLATE, CONSTANTS, RANDOM, ALIASES, PROFILES, CREATE, STATIC_DATA, SONG, PREVIEW, ACCOUNT, THEME, WIDGET, ABOUT, LICENSES, LICENSE_TEXT, FISH_IMPORT, LXNS_IMPORT, ARCHIVE, ASTRO_DX, OTOGAME, NET_IMPORT, SGWCMAID, SDGA }

@@ -14,7 +14,7 @@ class IosPlateProgress(
 object IosPlates {
     @Throws(Exception::class)
     suspend fun load(catalog: InstalledCatalog, profile: Profile, library: Library) =
-        withContext(Dispatchers.Default) { catalog.plateGroups(profile, library.plays) }
+        withContext(Dispatchers.Default) { catalog.plateGroups(profile, library.playsFor(profile.id)) }
 
     @Throws(Exception::class)
     suspend fun progress(catalog: InstalledCatalog, group: PlateGroup, goal: PlateGoal, difficulty: String, remaining: Boolean) =

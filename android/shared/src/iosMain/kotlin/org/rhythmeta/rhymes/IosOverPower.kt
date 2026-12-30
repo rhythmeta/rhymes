@@ -7,6 +7,6 @@ object IosOverPower {
     @Throws(Exception::class)
     suspend fun load(catalog: InstalledCatalog, profile: Profile, library: Library, latest: String) =
         withContext(Dispatchers.Default) {
-            catalog.overPowerReport(profile, library.plays.asReversed(), latest)
+            catalog.overPowerReport(profile, library.playsFor(profile.id).asReversed(), latest)
         }
 }

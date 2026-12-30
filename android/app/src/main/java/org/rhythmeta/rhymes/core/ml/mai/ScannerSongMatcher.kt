@@ -120,15 +120,15 @@ object ScannerSongMatcher {
         candidates.forEach { candidate ->
             val cleaned = candidate.trim()
             if (cleaned.isEmpty()) return@forEach
-            val variants = generateOcrVariants(cleaned)
+            val variants = generateOcrVariants(cleaned).map { it to normalizeMatchTitle(it) }
             filteredSongs.forEach { song ->
                 val aliases = catalog.aliasesBySong[song.id].orEmpty()
                 val blankTitleSong = isBlankTitleSong(song, catalog)
                 var score = 0
                 val normalizedSongTitle = normalizeMatchTitle(song.title)
                 if (!blankTitleSong) {
-                    variants.forEach { searchCandidate ->
-                        val normalizedSearch = normalizeMatchTitle(searchCandidate)
+                    var checkedDistance = false
+                    variants.forEach { (searchCandidate, normalizedSearch) ->
                         score = maxOf(score, when {
                             normalizedSongTitle == normalizedSearch -> 110
                             song.title.equals(searchCandidate, ignoreCase = true) -> 100
@@ -138,7 +138,9 @@ object ScannerSongMatcher {
                             song.title.contains(searchCandidate, ignoreCase = true) -> if (isUtage) 35 else 80
                             searchCandidate.contains(song.title, ignoreCase = true) -> if (isUtage) 30 else 75
                             aliases.any { it.contains(searchCandidate, ignoreCase = true) } -> 70
+                            checkedDistance -> 0
                             else -> {
+                                checkedDistance = true
                                 val titleDistance = levenshtein(cleaned, song.title)
                                 if (titleDistance <= maxOf(2, maxOf(cleaned.length, song.title.length) / 3)) {
                                     50 - titleDistance
@@ -606,22 +608,7 @@ object ScannerSongMatcher {
     private fun levenshtein(first: String, second: String): Int {
         val a = first.lowercase(Locale.ROOT)
         val b = second.lowercase(Locale.ROOT)
-        if (a.isEmpty()) return b.length
-        if (b.isEmpty()) return a.length
-        var previous = IntArray(b.length + 1) { it }
-        for (i in a.indices) {
-            val current = IntArray(b.length + 1)
-            current[0] = i + 1
-            for (j in b.indices) {
-                current[j + 1] = minOf(
-                    current[j] + 1,
-                    previous[j + 1] + 1,
-                    previous[j] + if (a[i] == b[j]) 0 else 1,
-                )
-            }
-            previous = current
-        }
-        return previous[b.length]
+        return org.rhythmeta.rhymes.editDistance(a, b)
     }
 
     private fun fuzzyMatch(first: String, second: String): Boolean {

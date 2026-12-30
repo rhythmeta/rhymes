@@ -4,7 +4,10 @@ import SwiftUI
 struct HomeProfileSwitcher<Content: View>: View {
     let player: Profile
     let profiles: [Profile]
-    let rating: (Profile) -> Double?
+    var rating: ((Profile) -> Double?)?
+    @Environment(AppStore.self) private var store
+    @State private var activeRating: RatingResult?
+    @State private var hoveredRating: RatingResult?
     var allowsEditing = false
     let selectProfile: (Profile) -> Void
     @ViewBuilder let content: (AnyView) -> Content
@@ -20,14 +23,63 @@ struct HomeProfileSwitcher<Content: View>: View {
     @State private var drag = HomeProfileSwitcherDrag()
     @GestureState private var isHolding = false
 
+    private struct RatingRequest: Equatable {
+        let archive: IosArchive
+        let profile: Profile
+        let catalog: InstalledCatalog?
+        let day = Calendar.current.startOfDay(for: .now)
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.archive === rhs.archive && lhs.profile == rhs.profile && lhs.catalog === rhs.catalog && lhs.day == rhs.day
+        }
+    }
+
+    private struct RatingResult {
+        let profile: Profile
+        let value: Double?
+    }
+
+    private func request(_ profile: Profile) -> RatingRequest? {
+        guard rating == nil, let archive = store.archive else { return nil }
+        return RatingRequest(archive: archive, profile: profile, catalog: store.state(profile.game).catalog)
+    }
+
+    private func load(_ request: RatingRequest) async -> RatingResult {
+        let profile = request.profile
+        let library = request.archive.library
+        if allowsEditing && !library.hasPlays { return RatingResult(profile: profile, value: 0) }
+        let version = store.state(profile.game).versions.current(profile.game, profile.server)
+        let best = try? await store.bridge.loadBest(library: library, profile: profile,
+                                                    catalog: request.catalog, automatic: version)
+        return RatingResult(profile: profile, value: best?.rating)
+    }
+
+    private func displayedRating(_ profile: Profile) -> Double? {
+        if let rating { return rating(profile) }
+        let result = profile == player ? activeRating : hoveredRating
+        return result?.profile == profile ? result?.value : nil
+    }
+
     var body: some View {
-        let playerCard = PlayerCard(profile: player, rating: rating(player), action: cardAction,
+        let active = request(player)
+        let hovered = selection.flatMap(request)
+        let playerCard = PlayerCard(profile: player, rating: displayedRating(player), action: cardAction,
                                     accessory: allowsEditing ? .disclosure : .none,
                                     switchAction: canSwitch ? { open() } : nil)
         let card = playerCard
             .simultaneousGesture(switcherGesture, isEnabled: canSwitch)
             .anchorPreference(key: HomeProfileCardAnchor.self, value: .bounds) { Optional($0) }
         return content(AnyView(card))
+            .task(id: active) {
+                guard let active else { return }
+                let result = await load(active)
+                if !Task.isCancelled { activeRating = result }
+            }
+            .task(id: hovered) {
+                guard let hovered else { return }
+                let result = await load(hovered)
+                if !Task.isCancelled { hoveredRating = result }
+            }
             .scrollDisabled(source != nil)
             .accessibilityHidden(source != nil)
             .overlayPreferenceValue(HomeProfileCardAnchor.self) { anchor in
@@ -37,7 +89,7 @@ struct HomeProfileSwitcher<Content: View>: View {
                             source: source,
                             sourceRating: sourceRating,
                             selection: selection,
-                            selectionRating: selection.flatMap(rating),
+                            selectionRating: selection.flatMap(displayedRating),
                             options: profiles.filter { $0.id != source.id },
                             cardFrame: proxy[anchor],
                             viewport: proxy.size,
@@ -97,7 +149,7 @@ struct HomeProfileSwitcher<Content: View>: View {
     private func open(playsHaptic: Bool = false) {
         guard source == nil, canSwitch else { return }
         presentation = UUID()
-        sourceRating = rating(player)
+        sourceRating = displayedRating(player)
         source = player
         if playsHaptic { longPressFeedback.toggle() }
     }

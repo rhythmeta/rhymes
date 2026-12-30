@@ -26,13 +26,17 @@ class IosLibrary {
     fun cover(catalog: InstalledCatalog, song: CatalogSong) = catalog.covers[song.imageName]?.model?.value
 
     @Throws(Exception::class)
+    suspend fun loadBest(library: Library, profile: Profile, catalog: InstalledCatalog?, automatic: String): Best? =
+        withContext(Dispatchers.Default) { library.best(profile, catalog, automatic) }
+
+    @Throws(Exception::class)
     suspend fun bestTable(
         library: Library, profile: Profile, catalog: InstalledCatalog?, automatic: String, settings: BestSettings,
     ): BestPoster? = withContext(Dispatchers.Default) {
         val best = if (settings == BestSettings.defaults(profile.game)) {
             library.best(profile, catalog, automatic)
         } else {
-            settings.calculate(profile, library.plays, catalog, automatic)
+            settings.calculate(profile, library.playsFor(profile.id), catalog, automatic)
         }
         best?.poster(profile, catalog)
     }
@@ -42,16 +46,21 @@ class IosLibrary {
         catalog: InstalledCatalog, profile: Profile, library: Library, automatic: String,
         oldSlots: Int, newSlots: Int,
     ): Recommendations = withContext(Dispatchers.Default) {
-        catalog.recommendations(profile, library.plays, automatic, oldSlots, newSlots)
+        catalog.recommendations(profile, library.playsFor(profile.id), automatic, oldSlots, newSlots)
     }
 
     fun randomPool(
         catalog: InstalledCatalog, profile: Profile, filters: CatalogFilters, favorites: Set<String>,
     ) = IosRandomPool(catalog.songs[profile.server].orEmpty(), filters, favorites)
 
+    suspend fun songHistory(library: Library, profile: Profile): Map<String, List<Play>> =
+        withContext(Dispatchers.Default) {
+            library.playsFor(profile.id).filter { it.songId != null }.groupBy { it.songId!! }
+        }
+
     suspend fun randomHistory(library: Library, profile: Profile, ids: Set<String>): List<Play> =
         withContext(Dispatchers.Default) {
-            library.plays.filter { it.profileId == profile.id && it.songId in ids }
+            library.playsFor(profile.id).filter { it.songId in ids }
         }
 
     suspend fun reelArtwork(catalog: InstalledCatalog, profile: Profile): List<String> = withContext(Dispatchers.Default) {
@@ -68,14 +77,25 @@ class IosLibrary {
         local.ifEmpty { remote }.toList()
     }
 
+    private class Search(catalog: InstalledCatalog, val server: Server, val community: IosAliasIndex?) {
+        val catalogKey = catalog.cacheKey
+        val index = CatalogSearchIndex(catalog.songs[server].orEmpty(),
+            catalog.aliases.toMutableMap().apply {
+                community?.names?.forEach { (id, names) -> this[id] = this[id].orEmpty() + names }
+            }, catalog.aliasIndex)
+    }
+    private val search = MutableStateFlow<Search?>(null)
+
     suspend fun browse(
         catalog: InstalledCatalog, profile: Profile, text: String, filters: CatalogFilters,
         favorites: Set<String>, sort: String, ascending: Boolean, community: IosAliasIndex?,
     ): List<CatalogSong> = withContext(Dispatchers.Default) {
         val query = CatalogSearch.prepare(text)
+        val index = if (query.normalized.isEmpty()) null else (search.value?.takeIf {
+            it.catalogKey === catalog.cacheKey && it.server == profile.server && it.community === community
+        } ?: Search(catalog, profile.server, community).also { search.value = it }).index
         val rows = catalog.songs[profile.server].orEmpty().filter {
-            filters.matches(it, favorites) &&
-                (query.normalized.isEmpty() || CatalogSearch.matches(it, aliases(catalog, it) + community?.aliases(catalog, it).orEmpty(), query))
+            filters.matches(it, favorites) && (index == null || index.matches(it, query))
         }
         rows.catalogOrder(profile.game, sort, ascending, { it }, { it.title },
             { song -> song.charts.mapNotNull { it.constant }.maxOrNull() })

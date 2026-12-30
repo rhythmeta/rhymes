@@ -7,12 +7,6 @@ struct Avatar: View {
     var preview: UIImage? = nil
     var size: CGFloat = 48
 
-    private var image: UIImage? {
-        if let preview { return preview }
-        guard let file, IosCloud.companion.isLocalAvatar(name: file) else { return nil }
-        return UIImage(contentsOfFile: AppStore.directory.appending(path: file).path(percentEncoded: false))
-    }
-
     private var preset: URL? {
         guard game == .maimai, let file, let id = MaiPresetAvatar.shared.fromFile(name: file)?.int32Value,
               file == MaiPresetAvatar.shared.reference(id: id) else { return nil }
@@ -21,8 +15,12 @@ struct Avatar: View {
 
     var body: some View {
         Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+            if let preview {
+                Image(uiImage: preview).resizable().scaledToFill()
+            } else if let file, IosCloud.companion.isLocalAvatar(name: file) {
+                placeholder.overlay {
+                    LocalThumbnail(path: AppStore.directory.appending(path: file).path(percentEncoded: false), size: size)
+                }
             } else if let preset {
                 CollectibleImage(url: preset, fill: true) { placeholder }.id(preset)
             } else {

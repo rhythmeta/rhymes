@@ -13,6 +13,7 @@ struct ProfileEditor: View {
     @State private var avatar: String?
     @State private var cropped: UIImage?
     @State private var loading = false
+    @State private var saving = false
     @State private var failure: String?
 
     private let importGame: Game?
@@ -83,6 +84,8 @@ struct ProfileEditor: View {
                         .labelStyle(.iconOnly).tint(.primary).disabled(trimmed.isEmpty || loading)
                 }
             }
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
             .alert("操作失败", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("好") {}
             } message: { Text(failure ?? "") }
@@ -90,7 +93,7 @@ struct ProfileEditor: View {
     }
 
     private func save() {
-        guard !trimmed.isEmpty, !loading else { return }
+        guard !trimmed.isEmpty, !loading, !saving else { return }
         let bytes = cropped?.jpegData(compressionQuality: 0.9)
         if cropped != nil && bytes == nil {
             failure = L10n.text("无法保存头像，请重新选择。")
@@ -100,10 +103,14 @@ struct ProfileEditor: View {
                               title: title.trimmingCharacters(in: .whitespacesAndNewlines), gameVersion: version,
                               avatarFile: bytes == nil ? avatar : UUID().uuidString, sourceId: original?.sourceId,
                               createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000), trophyId: nil, previewAppearance: nil)
-        do {
-            try store.commit(profile, original: original, image: bytes, prepare: prepare)
-            saved()
-            dismiss()
-        } catch { failure = L10n.text("请检查可用存储空间后重试。") }
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                try await store.commit(profile, original: original, image: bytes, prepare: prepare)
+                saved()
+                dismiss()
+            } catch { failure = L10n.text("请检查可用存储空间后重试。") }
+        }
     }
 }

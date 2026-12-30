@@ -7,7 +7,7 @@ class MaiCabinetBatch internal constructor(
 ) {
     fun merge(library: Library): Pair<Library, ImportSummary> {
         check(library.profiles.any { it.id == player.id && it.game == Game.MAIMAI && it.server == player.server })
-        val current = library.plays.filter { it.profileId == player.id }.groupBy { it.chart }
+        val current = library.playsFor(player.id).groupBy { it.chart }
         val updates = mutableMapOf<Triple<String, String, String>, Play>()
         for (score in scores) {
             val previous = current[score.chart]?.chartSummary()

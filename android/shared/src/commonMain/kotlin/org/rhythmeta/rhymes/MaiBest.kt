@@ -19,23 +19,14 @@ internal fun Library.maimaiBest(
     val rules = MaiVersionRules(profile, catalog, automaticVersion)
     val latest = rules.latest
     val afterCircle = rules.afterCircle
-    val songs = catalog.songs[profile.server].orEmpty()
-    val songsById = songs.associateBy { it.id }
-    val chartsByKey = HashMap<String, Pair<CatalogSong, CatalogChart>>()
-    val chartsBySong = HashMap<String, List<CatalogChart>>()
-    for (song in songs) {
-        chartsBySong[song.id] = song.charts
-        for (chart in song.charts) {
-            chartsByKey[chart.key(song.id, Game.MAIMAI).lowercase()] = song to chart
-        }
-    }
+    val index = catalog.maiCharts[profile.server]?.value ?: return Best(emptyList(), emptyList(), 0.0)
 
     data class ChartContext(val song: CatalogSong, val chart: CatalogChart)
     val contexts = LinkedHashMap<String, ChartContext>()
     val groups = HashMap<String, MutableList<Play>>()
-    for (play in plays) {
-        if (play.historyOnly || play.profileId != profile.id || play.result !is ResultValue.Mai) continue
-        val resolved = resolveMaiChart(play, songsById, chartsByKey, chartsBySong) ?: continue
+    for (play in playsFor(profile.id)) {
+        if (play.historyOnly || play.result !is ResultValue.Mai) continue
+        val resolved = index.resolve(play) ?: continue
         val (song, chart) = resolved
         val key = chart.key(song.id, Game.MAIMAI)
         if (key !in contexts) contexts[key] = ChartContext(song, chart)
@@ -124,35 +115,41 @@ internal class MaiVersionRules(profile: Profile, catalog: InstalledCatalog, auto
     }
 }
 
-private fun resolveMaiChart(
-    play: Play,
-    songsById: Map<String, CatalogSong>,
-    chartsByKey: Map<String, Pair<CatalogSong, CatalogChart>>,
-    chartsBySong: Map<String, List<CatalogChart>>,
-): Pair<CatalogSong, CatalogChart>? {
-    play.chartKey?.trim()?.lowercase()?.let { key ->
-        chartsByKey[key]?.let { return it }
-    }
-    val song = play.songId?.let(songsById::get) ?: return null
-    val difficulty = play.difficulty.trim().uppercase()
-    val type = when (play.chartType.trim().lowercase()) {
-        "dx" -> "dx"
-        "std", "standard", "标准" -> "std"
-        "utage", "宴" -> "utage"
-        else -> play.chartType.trim().lowercase()
-    }
-    val candidates = chartsBySong[song.id].orEmpty().filter { chart ->
-        val matchesDifficulty = difficulty.isEmpty() ||
-            chart.level().uppercase() == difficulty ||
-            chart.difficulty.uppercase() == difficulty
-        val chartType = when {
-            chart.type.equals("dx", ignoreCase = true) -> "dx"
-            chart.type.contains("utage", ignoreCase = true) -> "utage"
-            else -> "std"
+internal class MaiChartIndex(private val songs: List<CatalogSong>) {
+    private val songsById by lazy { songs.associateBy { it.id } }
+    private val chartsByKey by lazy {
+        buildMap {
+            for (song in songs) for (chart in song.charts) {
+                put(chart.key(song.id, Game.MAIMAI).lowercase(), song to chart)
+            }
         }
-        matchesDifficulty && (type.isEmpty() || chartType == type)
     }
-    return candidates.singleOrNull()?.let { song to it }
+
+    fun resolve(play: Play): Pair<CatalogSong, CatalogChart>? {
+        play.chartKey?.trim()?.lowercase()?.let { key ->
+            chartsByKey[key]?.let { return it }
+        }
+        val song = play.songId?.let(songsById::get) ?: return null
+        val difficulty = play.difficulty.trim().uppercase()
+        val type = when (play.chartType.trim().lowercase()) {
+            "dx" -> "dx"
+            "std", "standard", "标准" -> "std"
+            "utage", "宴" -> "utage"
+            else -> play.chartType.trim().lowercase()
+        }
+        val chart = song.charts.singleOrNull { chart ->
+            val matchesDifficulty = difficulty.isEmpty() ||
+                chart.level().uppercase() == difficulty ||
+                chart.difficulty.uppercase() == difficulty
+            val chartType = when {
+                chart.type.equals("dx", ignoreCase = true) -> "dx"
+                chart.type.contains("utage", ignoreCase = true) -> "utage"
+                else -> "std"
+            }
+            matchesDifficulty && (type.isEmpty() || chartType == type)
+        }
+        return chart?.let { song to it }
+    }
 }
 
 private fun strongestMaiCombo(plays: List<Play>): String? {
