@@ -16,19 +16,21 @@ struct ProfileEditor: View {
     @State private var failure: String?
 
     private let importGame: Game?
+    private let importServer: Server?
     private let prepare: (Shared.Library) -> Shared.Library
     private let saved: () -> Void
 
-    init(_ original: Profile? = nil, importGame: Game? = nil,
+    init(_ original: Profile? = nil, importGame: Game? = nil, importServer: Server? = nil,
          prepare: @escaping (Shared.Library) -> Shared.Library = { $0 }, saved: @escaping () -> Void = {}) {
         self.importGame = importGame
+        self.importServer = importServer
         self.prepare = prepare
         self.saved = saved
         self.original = original
         _name = State(initialValue: original?.name ?? "")
         _title = State(initialValue: original?.title ?? "")
         _game = State(initialValue: original?.game ?? importGame ?? .maimai)
-        _server = State(initialValue: original?.server ?? .cn)
+        _server = State(initialValue: original?.server ?? importServer ?? .cn)
         _version = State(initialValue: original?.gameVersion)
         _avatar = State(initialValue: original?.avatarFile)
     }
@@ -53,8 +55,12 @@ struct ProfileEditor: View {
                     } else {
                         LabeledContent("游戏", value: game.label)
                     }
-                    Picker("服务器", selection: $server) {
-                        ForEach([Server.jp, .intl, .cn], id: \.self) { Text($0.label).tag($0) }
+                    if let importServer {
+                        LabeledContent("服务器", value: importServer.label)
+                    } else {
+                        Picker("服务器", selection: $server) {
+                            ForEach([Server.jp, .intl, .cn], id: \.self) { Text($0.label).tag($0) }
+                        }
                     }
                     let index = store.state(game).versions
                     let options = index.options(game: game)

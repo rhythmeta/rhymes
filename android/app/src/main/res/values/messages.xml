@@ -1066,4 +1066,6 @@
     <string name="text_difficulty_and_constant">"难度与定数"</string>
     <string name="text_import_from_diving_fish">"从 Diving Fish 导入成绩"</string>
     <string name="text_import_from_lxns">"从 LXNS 导入成绩"</string>
+    <string name="import_profile_required">"此导入方式需要 %1$s 档案。"</string>
+    <string name="import_switch_card">"点击上方档案卡片切换。"</string>
 </resources>

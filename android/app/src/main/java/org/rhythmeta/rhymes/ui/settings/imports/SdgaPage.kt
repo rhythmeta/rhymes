@@ -19,7 +19,6 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.core.nfc.NfcCardRead
 import org.rhythmeta.rhymes.core.nfc.rememberNfcCardScanner
-import org.rhythmeta.rhymes.ui.components.PlayerAvatar
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.displayName
 import org.rhythmeta.rhymes.ui.home.HomeProfileCard
@@ -338,23 +337,5 @@ private fun sdgaError(error: Exception): String {
         code.startsWith("game_bad_json_") -> appString(R.string.text_unexpected_server_response_format)
         code.startsWith("game_http_") -> appString(R.string.text_server_error_try_again_later)
         else -> appString(R.string.text_check_your_connection_card_details_and_cabinet)
-    }
-}
-
-@Composable
-internal fun SdgaProfilePicker(
-    profiles: List<Profile>, activate: suspend (String) -> Boolean, back: () -> Unit, create: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var failed by remember { mutableStateOf(false) }
-    MochiLargeTitleScaffold(appString(R.string.text_import_through_sdga), navigationIcon = { MochiBackButton(onClick = back) }) {
-        MochiListSection(header = appString(R.string.text_select_an_international_maimai_profile), footer = if (failed) appString(R.string.text_could_not_switch_profiles_try_again) else null) {
-            profiles.forEach { profile ->
-                MochiListRow(profile.name, subtitle = profile.title.takeIf { it.isNotBlank() },
-                    leading = { PlayerAvatar(profile.avatarFile, 36.dp) },
-                    onClick = { scope.launch { failed = !activate(profile.id) } })
-            }
-            if (profiles.isEmpty()) MochiListRow(appString(R.string.text_create_profile), onClick = create, chevron = true)
-        }
     }
 }

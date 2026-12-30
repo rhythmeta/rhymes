@@ -35,7 +35,7 @@ object WahlapImportPolicy {
     fun isEligible(server: Server?) = server == Server.CN
 
     fun isEligible(profile: Profile?) =
-        profile != null && profile.game == Game.CHUNITHM && isEligible(profile.server)
+        profile != null && ImportTarget.WAHLAP.accepts(profile)
 
     fun decode(pages: Map<String, String>): WahlapPayload {
         val scores = PAGE_NAMES.flatMapIndexed { difficulty, name ->

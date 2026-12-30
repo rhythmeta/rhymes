@@ -30,7 +30,7 @@ struct ScoreImportPage: View {
     var body: some View {
         Group {
             if let data = store.library, let player = data.active {
-                let profiles = data.profiles.filter { eligible($0) }
+                let profiles = data.profiles.filter { target.accepts(profile: $0) }
                 HomeProfileSwitcher(player: player, profiles: profiles, rating: rating, selectProfile: store.select) { card in
                     ScrollViewReader { proxy in
                         List {
@@ -55,21 +55,21 @@ struct ScoreImportPage: View {
                                 Section { ImportResultCard(notice: notice, cabinet: session.source == .sgwcmaid) }
                             }
                             let state = store.state(player.game)
-                            if session.busy {
-                                progress
-                            } else if session.source == .astro && player.game != .maimai {
-                                Text("请切换至 maimai DX 档案。").foregroundStyle(.secondary)
-                            } else if session.source == .sgwcmaid && !eligible(player) {
-                                Section(cabinetText("choose")) {
-                                    ForEach(profiles, id: \.id) { profile in
-                                        Button(profile.name) { store.select(profile) }
-                                    }
+                            if !target.accepts(profile: player) {
+                                Section {
+                                    Text(requirement).foregroundStyle(.secondary)
                                     if profiles.isEmpty {
-                                        Button(cabinetText("create")) { creatingProfile = true }
+                                        Button(session.source == .sgwcmaid ? cabinetText("create") : "创建档案") {
+                                            creatingProfile = true
+                                        }
+                                    } else {
+                                        Text(session.source == .sgwcmaid ? cabinetText("switch") : "点击上方档案卡片切换。")
+                                            .font(.subheadline)
                                     }
                                 }
-                            } else if session.source == .otogame && player.server != .jp {
-                                Text("请切换至日服档案。").foregroundStyle(.secondary)
+                                if session.busy { progress }
+                            } else if session.busy {
+                                progress
                             } else if let catalog = state.catalog, catalog.songs[player.server]?.isEmpty == false {
                                 controls(player, catalog)
                             } else if state.status == nil || state.status?.stage == .restoring {
@@ -100,7 +100,7 @@ struct ScoreImportPage: View {
             if session.source == .sgwcmaid { session.cancel() }
             session.clearNotice()
         }
-        .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: .maimai) }
+        .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: target.game, importServer: target.server) }
         .navigationDestination(item: $loginGame) { game in
             if let otogame = session.otogame { OtogameLogin(session: otogame, game: game) }
         }
@@ -113,12 +113,19 @@ struct ScoreImportPage: View {
         } message: { Text("本机所有档案都需要重新授权，已导入的成绩不会被删除。") }
     }
 
-    private func eligible(_ profile: Profile) -> Bool {
+    private var target: ImportTarget {
         switch session.source {
-        case .otogame: profile.server == .jp
-        case .sgwcmaid: profile.game == .maimai && profile.server == .cn
-        default: true
+        case .astro: .astro
+        case .otogame: .otogame
+        case .sgwcmaid: .sgwcmaid
+        case .fish, .lxns: .any
         }
+    }
+
+    private var requirement: String {
+        if session.source == .sgwcmaid { return cabinetText("choose") }
+        let name = [target.game?.label, target.server?.label].compactMap { $0 }.joined(separator: " ")
+        return "此导入方式需要 \(name) 档案。"
     }
 
     private var headerTitle: String {

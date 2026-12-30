@@ -1087,4 +1087,6 @@
     <string name="text_difficulty_and_constant">"難度與定數"</string>
     <string name="text_import_from_diving_fish">"從 Diving Fish 匯入成績"</string>
     <string name="text_import_from_lxns">"從 LXNS 匯入成績"</string>
+    <string name="import_profile_required">"此匯入方式需要 %1$s 檔案。"</string>
+    <string name="import_switch_card">"點選上方檔案卡片切換。"</string>
 </resources>

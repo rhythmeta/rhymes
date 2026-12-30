@@ -64,7 +64,7 @@ struct HomeProfileSwitcher<Content: View>: View {
             .onDisappear { finish(presentation) }
     }
 
-    private var canSwitch: Bool { profiles.count > 1 }
+    private var canSwitch: Bool { profiles.contains { $0.id != player.id } }
 
     private var switcherGesture: some Gesture {
         LongPressGesture()

@@ -37,12 +37,13 @@ internal fun ProfileEditor(
     original: Profile?, avatars: AvatarFiles, busy: Boolean,
     cancel: () -> Unit, save: (Profile, Bitmap?) -> Unit,
     importGame: Game? = null,
+    importTarget: ImportTarget? = null,
 ) {
     val id = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
     var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
-    var game by rememberSaveable { mutableStateOf(original?.game ?: importGame ?: Game.MAIMAI) }
-    var server by rememberSaveable { mutableStateOf(original?.server ?: Server.CN) }
+    var game by rememberSaveable { mutableStateOf(original?.game ?: importTarget?.game ?: importGame ?: Game.MAIMAI) }
+    var server by rememberSaveable { mutableStateOf(original?.server ?: importTarget?.server ?: Server.CN) }
     val index = LocalCatalogs.current[game]?.versions ?: VersionIndex.bundled
     var version by rememberSaveable {
         mutableStateOf(original?.gameVersion?.takeIf { it.isNotBlank() }?.let { index.canonical(game, it) })
@@ -136,7 +137,7 @@ internal fun ProfileEditor(
             }
         }
         MochiListSection(header = appString(R.string.text_game_server_and_version)) {
-            if (original == null && importGame == null) {
+            if (original == null && importGame == null && importTarget?.game == null) {
                 OptionRow(appString(R.string.text_game), "gamepad-2", games, game.ordinal) {
                     if (game != Game.entries[it]) version = null
                     game = Game.entries[it]
@@ -144,8 +145,12 @@ internal fun ProfileEditor(
             } else {
                 MochiListRow(appString(R.string.text_game), value = games[game.ordinal], leading = { Symbol("gamepad-2") })
             }
-            OptionRow(appString(R.string.text_server), "globe", serverNames, serverOrder.indexOf(server)) {
-                server = serverOrder[it]
+            if (importTarget?.server == null) {
+                OptionRow(appString(R.string.text_server), "globe", serverNames, serverOrder.indexOf(server)) {
+                    server = serverOrder[it]
+                }
+            } else {
+                MochiListRow(appString(R.string.text_server), value = serverNames[serverOrder.indexOf(server)], leading = { Symbol("globe") })
             }
             OptionRow(appString(R.string.text_version), "history", versionLabels, versions.indexOf(version) + 1) {
                 version = versions.getOrNull(it - 1)

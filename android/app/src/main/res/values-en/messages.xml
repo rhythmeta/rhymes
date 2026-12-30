@@ -1087,4 +1087,6 @@
     <string name="text_difficulty_and_constant">"Difficulty and chart constant"</string>
     <string name="text_import_from_diving_fish">"Import scores from Diving Fish"</string>
     <string name="text_import_from_lxns">"Import scores from LXNS"</string>
+    <string name="import_profile_required">"This import requires a %1$s profile."</string>
+    <string name="import_switch_card">"Tap the profile card above to switch."</string>
 </resources>

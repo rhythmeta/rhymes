@@ -37,7 +37,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 internal fun AstroDxImportPage(
-    player: Profile?, best: Best?, profiles: List<Profile>, activate: suspend (String) -> Boolean,
+    player: Profile, best: Best?, profiles: List<Profile>, activate: suspend (String) -> Boolean,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit,
     openProfiles: () -> Unit, staticData: () -> Unit,
 ) {
@@ -51,7 +51,7 @@ internal fun AstroDxImportPage(
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf<Profile?>(null) }
     var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var notice by remember(player?.id) { mutableStateOf<ImportNotice?>(null) }
+    var notice by remember(player.id) { mutableStateOf<ImportNotice?>(null) }
     fun refresh() { authorized = runCatching { reader.isAuthorized() }.getOrDefault(false) }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refresh() }
@@ -132,12 +132,6 @@ internal fun AstroDxImportPage(
                 leading = { Symbol("download") })
         }
         MochiListSectionHeader(appString(R.string.text_target_profile))
-        if (player == null) {
-            MochiListSection {
-                MochiListRow(appString(R.string.text_create_a_maimai_profile_first), onClick = openProfiles, chevron = true)
-            }
-            return@MochiLargeTitleScaffold
-        }
         HomeProfileCard(player, best, profiles, activate, openProfiles)
         notice?.let { ImportResultCard(it) }
         if (busy) {

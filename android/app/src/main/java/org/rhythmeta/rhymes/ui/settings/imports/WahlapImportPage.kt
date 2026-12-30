@@ -22,8 +22,6 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
-import org.rhythmeta.rhymes.ui.components.displayName
-import org.rhythmeta.rhymes.ui.components.games
 import org.rhythmeta.rhymes.ui.home.HomeProfileCard
 import org.rhythmeta.rhymes.ui.profile.versionLabel
 import org.rhythmeta.rhymes.wahlap.NetLinks
@@ -37,7 +35,7 @@ import ui.feice.mochi.theme.MochiTheme
 @Composable
 internal fun WahlapImportPage(
     client: WahlapClient,
-    player: Profile?,
+    player: Profile,
     best: Best?,
     profiles: List<Profile>,
     activate: suspend (String) -> Boolean,
@@ -47,9 +45,6 @@ internal fun WahlapImportPage(
     staticData: () -> Unit,
 ) {
     val catalog = LocalCatalogs.current[Game.CHUNITHM]
-    val switchableProfiles = remember(profiles) {
-        profiles.filter { it.game == Game.CHUNITHM && it.server == Server.CN }
-    }
     MochiLargeTitleScaffold(title = appString(R.string.text_import_from_net), navigationIcon = { MochiBackButton(onClick = back) },
         contentSpacing = 12.dp) {
         MochiListSection {
@@ -60,20 +55,9 @@ internal fun WahlapImportPage(
             )
         }
         MochiListSectionHeader(appString(R.string.text_target_profile))
-        HomeProfileCard(player, best, switchableProfiles, activate, openProfiles)
-        if (!WahlapImportPolicy.isEligible(player)) {
-            MochiListSection(
-                header = appString(R.string.text_chunithm_china_profile_required),
-                footer = appString(R.string.text_current_profile, player?.let { "${it.name} · ${games[it.game.ordinal]} · ${it.server.displayName}" } ?: appString(R.string.text_not_selected)),
-            ) {
-                MochiListRow(appString(R.string.text_choose_or_create_profile), leading = { Symbol("users-round") },
-                    onClick = openProfiles, chevron = true)
-            }
-            return@MochiLargeTitleScaffold
-        }
-        val target = player ?: return@MochiLargeTitleScaffold
-        key(target.id) {
-            WahlapImportContent(client, target, catalog, save, staticData)
+        HomeProfileCard(player, best, profiles, activate, openProfiles)
+        key(player.id) {
+            WahlapImportContent(client, player, catalog, save, staticData)
         }
     }
 }

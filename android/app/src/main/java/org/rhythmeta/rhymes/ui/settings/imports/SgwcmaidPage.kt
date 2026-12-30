@@ -14,7 +14,6 @@ import kotlinx.coroutines.*
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
-import org.rhythmeta.rhymes.ui.components.PlayerAvatar
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.home.HomeProfileCard
 import org.rhythmeta.rhymes.ui.profile.OptionRow
@@ -167,22 +166,4 @@ internal fun SgwcmaidPage(
                 }
             },
         ))
-}
-
-@Composable
-internal fun SgwcmaidProfilePicker(
-    profiles: List<Profile>, activate: suspend (String) -> Boolean, back: () -> Unit, create: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var failed by remember { mutableStateOf(false) }
-    MochiLargeTitleScaffold(appString(R.string.text_import_through_sgwcmaid), navigationIcon = { MochiBackButton(onClick = back) }) {
-        MochiListSection(header = appString(R.string.text_choose_a_maimai_china_profile), footer = if (failed) appString(R.string.text_could_not_switch_profiles_try_again) else null) {
-            profiles.forEach { profile ->
-                MochiListRow(profile.name, subtitle = profile.title.takeIf { it.isNotBlank() },
-                    leading = { PlayerAvatar(profile.avatarFile, 36.dp) },
-                    onClick = { scope.launch { failed = !activate(profile.id) } })
-            }
-            if (profiles.isEmpty()) MochiListRow(appString(R.string.text_create_profile), onClick = create, chevron = true)
-        }
-    }
 }

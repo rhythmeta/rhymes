@@ -80,9 +80,8 @@ import org.rhythmeta.rhymes.ui.settings.imports.AstroDxImportPage
 import org.rhythmeta.rhymes.ui.settings.imports.OtogamePage
 import org.rhythmeta.rhymes.ui.settings.imports.ScoreImportPage
 import org.rhythmeta.rhymes.ui.settings.imports.SdgaPage
-import org.rhythmeta.rhymes.ui.settings.imports.SdgaProfilePicker
+import org.rhythmeta.rhymes.ui.settings.imports.ImportProfilePrompt
 import org.rhythmeta.rhymes.ui.settings.imports.SgwcmaidPage
-import org.rhythmeta.rhymes.ui.settings.imports.SgwcmaidProfilePicker
 import org.rhythmeta.rhymes.ui.settings.imports.WahlapImportPage
 import org.rhythmeta.rhymes.ui.song.SongDetailPage
 import org.rhythmeta.rhymes.ui.theme.ColorPreset
@@ -460,6 +459,17 @@ internal fun Rhymes(
         fun back() {
             if (nav.current == route) nav.pop()
         }
+        @Composable
+        fun WithImportProfile(target: ImportTarget, title: Int, content: @Composable (Profile, List<Profile>) -> Unit) {
+            val eligible = remember(library.profiles, target) { library.profiles.filter(target::accepts) }
+            if (profile != null && target.accepts(profile)) {
+                content(profile, eligible)
+            } else {
+                ImportProfilePrompt(appString(title), target, profile, best, eligible, activateSwitcherProfile, ::back) {
+                    if (nav.current == route) nav.push("CREATE:${target.name}")
+                }
+            }
+        }
         when (page) {
             Page.TOUR -> OnboardingPage(
                 firstRun = false, needsProfile = false,
@@ -498,7 +508,7 @@ internal fun Rhymes(
                 sdga = { open(Page.SDGA) },
                 otogame = { open(Page.OTOGAME) },
                 importNet = { open(Page.NET_IMPORT) },
-                archive = { if (profile?.game == Game.CHUNITHM) open(Page.ARCHIVE) },
+                archive = { open(Page.ARCHIVE) },
                 astroDx = { open(Page.ASTRO_DX) },
                 importScores = { open(if (it == ScoreSource.FISH) Page.FISH_IMPORT else Page.LXNS_IMPORT) },
                 account = { open(Page.ACCOUNT) }, favorites = favorites,
@@ -510,44 +520,34 @@ internal fun Rhymes(
             )
             Page.PROFILES, Page.CREATE -> ProfileScreen(
                 library, createRequested = page == Page.CREATE, back = ::back, save = save,
+                importTarget = ImportTarget.entries.find { it.name == route.substringAfter(':', "") },
             )
             Page.STATIC_DATA -> StaticDataPage(
                 (androidx.compose.ui.platform.LocalContext.current.applicationContext as RhymesApplication).updates, ::back, scan = route == "STATIC_DATA:scan",
             )
-            Page.SGWCMAID -> {
-                val eligible = library.profiles.filter { it.game == Game.MAIMAI && it.server == Server.CN }
-                if (profile == null || profile !in eligible) {
-                    SgwcmaidProfilePicker(eligible, activateSwitcherProfile, ::back) { open(Page.CREATE) }
-                } else SgwcmaidPage(app.sgwcmaid, profile, best, eligible, activateSwitcherProfile,
+            Page.SGWCMAID -> WithImportProfile(ImportTarget.SGWCMAID, R.string.text_import_through_sgwcmaid) { player, eligible ->
+                SgwcmaidPage(app.sgwcmaid, player, best, eligible, activateSwitcherProfile,
                     save, ::back, { open(Page.STATIC_DATA) }, cabinetCode, { cabinetCode = it })
             }
-            Page.SDGA -> {
-                val eligible = library.profiles.filter { it.game == Game.MAIMAI && it.server == Server.INTL }
-                if (profile == null || profile !in eligible) {
-                    SdgaProfilePicker(eligible, activateSwitcherProfile, ::back) { open(Page.CREATE) }
-                } else SdgaPage(app.sdga, profile, best, eligible, activateSwitcherProfile,
+            Page.SDGA -> WithImportProfile(ImportTarget.SDGA, R.string.text_import_through_sdga) { player, eligible ->
+                SdgaPage(app.sdga, player, best, eligible, activateSwitcherProfile,
                     save, ::back, { open(Page.STATIC_DATA) })
             }
-            Page.OTOGAME -> {
-                val jp = profile?.takeIf { it.server == Server.JP }
-                if (jp == null) LaunchedEffect(route) { back() }
-                else OtogamePage(app.otogame, jp, best, library.profiles.filter { it.server == Server.JP },
-                    activateSwitcherProfile, save, ::back, { open(Page.STATIC_DATA) })
+            Page.OTOGAME -> WithImportProfile(ImportTarget.OTOGAME, R.string.text_import_from_otogame) { player, eligible ->
+                OtogamePage(app.otogame, player, best, eligible, activateSwitcherProfile, save, ::back, { open(Page.STATIC_DATA) })
             }
-            Page.ARCHIVE -> {
-                if (profile?.game != Game.CHUNITHM) LaunchedEffect(route) { back() }
-                else ArchiveImportPage(profile, best, catalog, library.profiles.filter { it.game == Game.CHUNITHM },
-                    activateSwitcherProfile, save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
+            Page.ARCHIVE -> WithImportProfile(ImportTarget.ARCHIVE, R.string.text_import_save) { player, eligible ->
+                ArchiveImportPage(player, best, catalog, eligible, activateSwitcherProfile, save, ::back,
+                    { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
             }
-            Page.ASTRO_DX -> AstroDxImportPage(
-                profile?.takeIf { it.game == Game.MAIMAI }, best,
-                library.profiles.filter { it.game == Game.MAIMAI }, activateSwitcherProfile,
-                save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) },
-            )
-            Page.NET_IMPORT -> WahlapImportPage(
-                app.wahlapClient, profile, best, library.profiles, activateSwitcherProfile,
-                save, ::back, { open(Page.PROFILES) }, { open(Page.STATIC_DATA) },
-            )
+            Page.ASTRO_DX -> WithImportProfile(ImportTarget.ASTRO, R.string.text_import_from_astrodx) { player, eligible ->
+                AstroDxImportPage(player, best, eligible, activateSwitcherProfile, save, ::back,
+                    { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
+            }
+            Page.NET_IMPORT -> WithImportProfile(ImportTarget.WAHLAP, R.string.text_import_from_net) { player, eligible ->
+                WahlapImportPage(app.wahlapClient, player, best, eligible, activateSwitcherProfile, save, ::back,
+                    { open(Page.PROFILES) }, { open(Page.STATIC_DATA) })
+            }
             Page.FISH_IMPORT, Page.LXNS_IMPORT -> {
                 val source = if (page == Page.FISH_IMPORT) ScoreSource.FISH else ScoreSource.LXNS
                 ScoreImportPage(app.imports.getValue(source), profile, best, library.profiles,

@@ -48,6 +48,7 @@ internal suspend fun storeProfile(
 internal fun ProfileScreen(
     library: Library,
     createRequested: Boolean,
+    importTarget: ImportTarget? = null,
     back: () -> Unit,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
@@ -59,6 +60,7 @@ internal fun ProfileScreen(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val sheet = rememberMochiSheetState()
+    var initialTarget by rememberSaveable { mutableStateOf(importTarget) }
     var showEditor by rememberSaveable { mutableStateOf(createRequested) }
     LaunchedEffect(showEditor) { if (showEditor) sheet.show() }
 
@@ -121,9 +123,9 @@ internal fun ProfileScreen(
     }
 
     val editing = library.profiles.find { it.id == editingId }
-    MochiSheet(state = sheet, onDismiss = { showEditor = false; editingId = null }) {
+    MochiSheet(state = sheet, onDismiss = { showEditor = false; editingId = null; initialTarget = null }) {
         key(editingId) {
-            ProfileEditor(editing, avatars, busy, cancel = { sheet.hide() }, save = ::store)
+            ProfileEditor(editing, avatars, busy, cancel = { sheet.hide() }, save = ::store, importTarget = initialTarget)
         }
     }
     val deleting = library.profiles.find { it.id == deletingId }

@@ -1087,4 +1087,6 @@
     <string name="text_difficulty_and_constant">"難易度と譜面定数"</string>
     <string name="text_import_from_diving_fish">"Diving Fish からスコアをインポート"</string>
     <string name="text_import_from_lxns">"LXNS からスコアをインポート"</string>
+    <string name="import_profile_required">"このインポートには %1$s のプロフィールが必要です。"</string>
+    <string name="import_switch_card">"上のプロフィールカードをタップして切り替えてください。"</string>
 </resources>
