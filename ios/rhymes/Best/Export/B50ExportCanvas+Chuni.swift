@@ -33,9 +33,9 @@ nonisolated extension B50ExportCanvas {
         let options = document.options
         guard !options.difficulties.isEmpty else { return }
         line(from: CGPoint(x: 44, y: 228), to: CGPoint(x: 1416, y: 228), color: alpha(palette.accent, 0.17))
-        text("筛选成绩", x: 58, baseline: 251, size: 12, color: palette.primary, weight: 650)
-        text("难度", x: 58, baseline: 276, size: 9.5, color: palette.secondary, weight: 500)
-        var x = 66 + measure("难度", size: 9.5, weight: 500)
+        text(L10n.text("筛选成绩"), x: 58, baseline: 251, size: 12, color: palette.primary, weight: 650)
+        text(L10n.text("难度"), x: 58, baseline: 276, size: 9.5, color: palette.secondary, weight: 500)
+        var x = 66 + measure(L10n.text("难度"), size: 9.5, weight: 500)
         let levels = ["BAS", "ADV", "EXP", "MAS", "ULT"].filter(options.difficulties.contains)
         for (index, level) in levels.enumerated() {
             if index > 0 {
@@ -49,8 +49,8 @@ nonisolated extension B50ExportCanvas {
         }
         if options.lower > 1 || options.upper < CatalogFilters.companion.defaults(game: .chunithm).maxLevel {
             x += 20
-            text("定数", x: x, baseline: 276, size: 9.5, color: palette.secondary, weight: 500)
-            x += measure("定数", size: 9.5, weight: 500) + 8
+            text(L10n.text("定数"), x: x, baseline: 276, size: 9.5, color: palette.secondary, weight: 500)
+            x += measure(L10n.text("定数"), size: 9.5, weight: 500) + 8
             text(String(format: "%.1f – %.1f", options.lower, options.upper), x: x, baseline: 276,
                  size: 11, color: palette.primary, weight: 500)
         }
@@ -73,11 +73,11 @@ nonisolated extension B50ExportCanvas {
         guard let chain = entry.play.sync,
               let hex = ["彩 FC": "aa78cc", "铂 FC": "93a3b6", "金 FC": "b09155"][chain] else { return }
         let color = B50ExportPalette.color(hex)
-        let rect = CGRect(x: x + 0.5, y: baseline - 9.5, width: measure(chain, size: 8, weight: 700) + 9, height: 13)
+        let rect = CGRect(x: x + 0.5, y: baseline - 9.5, width: measure(L10n.gameLabel(chain), size: 8, weight: 700) + 9, height: 13)
         context.setLineWidth(0.8)
         context.setStrokeColor(alpha(color, 0.42))
         context.addPath(CGPath(roundedRect: rect, cornerWidth: 3, cornerHeight: 3, transform: nil))
         context.strokePath()
-        text(chain, x: x + 5, baseline: baseline, size: 8, color: color, weight: 700)
+        text(L10n.gameLabel(chain), x: x + 5, baseline: baseline, size: 8, color: color, weight: 700)
     }
 }

@@ -28,11 +28,11 @@ struct ScoreEntryView: View {
                         ScoreEntryStatusMenu(title: "SYNC", symbol: "link",
                             options: ["", "SYNC", "FS", "FS+", "FDX", "FDX+"], selection: $draft.sync)
                     } else {
-                        ScoreEntryStatusMenu(title: "CLEAR 状态", symbol: "flag",
+                        ScoreEntryStatusMenu(title: L10n.text("CLEAR 状态"), symbol: "flag",
                             options: ["CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"], selection: $draft.clear)
-                        ScoreEntryStatusMenu(title: "COMBO 状态", symbol: "sparkles",
+                        ScoreEntryStatusMenu(title: L10n.text("COMBO 状态"), symbol: "sparkles",
                             options: ["", "AJC", "AJ", "FC"], selection: $draft.combo)
-                        ScoreEntryStatusMenu(title: "CHAIN 状态", symbol: "link",
+                        ScoreEntryStatusMenu(title: L10n.text("CHAIN 状态"), symbol: "link",
                             options: ["", "彩 FC", "铂 FC", "金 FC"], selection: $draft.sync)
                     }
                 }

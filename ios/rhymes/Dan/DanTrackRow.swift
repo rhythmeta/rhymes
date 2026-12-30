@@ -49,7 +49,7 @@ struct DanTrackRow: View {
                             .padding(.horizontal, 7).padding(.vertical, 4)
                             .background(ink.base.opacity(0.13), in: .capsule)
                     } else {
-                        Text(song == nil ? "曲目缺失" : "暂无成绩").font(.caption2).foregroundStyle(.secondary)
+                        Text(song == nil ? L10n.text("曲目缺失") : L10n.text("暂无成绩")).font(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 if choices || song != nil {

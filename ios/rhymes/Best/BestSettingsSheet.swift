@@ -10,7 +10,7 @@ struct BestSettingsSheet: View {
     var body: some View {
         let defaults = BestOptions(game: game)
         let index = data.versions
-        FilterFormSheet(title: "Best 表设置", canReset: options != defaults, reset: { options = defaults }) {
+        FilterFormSheet(title: L10n.text("Best 表设置"), canReset: options != defaults, reset: { options = defaults }) {
             Section {
                 Toggle(isOn: $options.theoretical) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -27,18 +27,18 @@ struct BestSettingsSheet: View {
                 if game == .maimai {
                     Picker("计算定数", selection: $options.constant) {
                         ForEach([BestOptions.Constant.server, .fitted, .version], id: \.self) { mode in
-                            Text(mode == .server ? mode.rawValue : "使用" + mode.rawValue).tag(mode)
+                            Text(mode == .server ? L10n.text(mode.rawValue) : L10n.format("使用@1", L10n.text(mode.rawValue))).tag(mode)
                         }
                     }.tint(.secondary)
                 }
             }
             Section {
-                BestCapacitySlider(title: "旧曲", value: $options.old, standard: defaults.old)
-                BestCapacitySlider(title: "新曲", value: $options.recent, standard: defaults.recent)
+                BestCapacitySlider(title: L10n.text("旧曲"), value: $options.old, standard: defaults.old)
+                BestCapacitySlider(title: L10n.text("新曲"), value: $options.recent, standard: defaults.recent)
             } header: {
                 Text("容量设置")
             } footer: {
-                Text("当前总计 \(options.old + options.recent) 首")
+                Text(L10n.format("当前总计 @1 首", "\(options.old + options.recent)"))
             }
             BestFilters(game: game, categories: data.catalog?.filterCategories.filter {
                 !$0.localizedCaseInsensitiveContains("utage") && !$0.contains("宴")

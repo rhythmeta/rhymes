@@ -95,7 +95,7 @@ struct SongBrowser: View {
                     }
                 }
                 .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "搜索歌曲、艺术家、别名…")
+                            prompt: L10n.text("搜索歌曲、艺术家、别名…"))
                 .scrollDismissesKeyboard(.interactively)
                 .sheet(isPresented: $filtering) {
                     CatalogFilterSheet(filters: $filters, catalog: catalog, game: player.game)
@@ -112,7 +112,7 @@ struct SongBrowser: View {
             }
         }
         .background(.background)
-        .navigationTitle(folder?.name ?? "歌曲")
+        .navigationTitle(folder?.name ?? L10n.text("歌曲"))
         .modifier(FolderDialogs(actions: actions, game: player.game, inFolder: true))
         .navigationBarTitleDisplayMode(.large)
         .task { store.cloud.syncAliases() }
@@ -187,21 +187,21 @@ struct SongBrowser: View {
             Button {
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { grid.toggle() }
             } label: {
-                Label(grid ? "列表" : "网格", systemImage: grid ? "list.bullet" : "square.grid.2x2")
+                Label(grid ? L10n.text("列表") : L10n.text("网格"), systemImage: grid ? "list.bullet" : "square.grid.2x2")
                     .contentTransition(.symbolEffect(.replace))
             }.tint(.primary)
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Menu("排序", systemImage: "arrow.up.arrow.down") {
+            Menu(L10n.text("排序"), systemImage: "arrow.up.arrow.down") {
                 Picker("排序方式", selection: $sort) {
                     Text("默认顺序").tag("default")
                     Text("时间").tag("versionDate")
                     Text("曲名").tag("title")
-                    Text(folderID == nil ? "最高定数" : "定数").tag("difficulty")
+                    Text(folderID == nil ? L10n.text("最高定数") : L10n.text("定数")).tag("difficulty")
                 }
                 Divider()
                 Button { ascending.toggle() } label: {
-                    Label(ascending ? "升序" : "降序", systemImage: ascending ? "arrow.up" : "arrow.down")
+                    Label(ascending ? L10n.text("升序") : L10n.text("降序"), systemImage: ascending ? "arrow.up" : "arrow.down")
                 }
             }.tint(.primary)
             Button("筛选", systemImage: "line.3.horizontal.decrease.circle") { filtering = true }
@@ -212,7 +212,7 @@ struct SongBrowser: View {
 
     @ViewBuilder private var folderMenu: some View {
         if let folder {
-            Menu("管理收藏夹", systemImage: "ellipsis") {
+            Menu(L10n.text("管理收藏夹"), systemImage: "ellipsis") {
                 Button("分享链接", systemImage: "square.and.arrow.up") {
                     actions.export(folder, store: store, game: player.game, copy: false)
                 }
@@ -234,7 +234,7 @@ struct MissingCatalog: View {
     var body: some View {
         let status = store.state(game).status
         if status == nil || status?.stage == .restoring {
-            DelayedFeedback(active: true) { if $0 { ProgressView("正在读取曲库") } }
+            DelayedFeedback(active: true) { if $0 { ProgressView(L10n.text("正在读取曲库")) } }
         } else {
             ContentUnavailableView {
                 Label("尚未下载曲库", systemImage: "music.note.list")
@@ -243,7 +243,7 @@ struct MissingCatalog: View {
                     Text("曲库正在准备中")
                     ProgressView(value: status?.progress?.doubleValue)
                 } else {
-                    Text(status?.error ?? "请先下载当前游戏的曲库。")
+                    Text(status?.error ?? L10n.text("请先下载当前游戏的曲库。"))
                 }
             } actions: {
                 if game == .chunithm && status?.busy == false {
@@ -251,7 +251,7 @@ struct MissingCatalog: View {
                         store.updates.update(game: game, reinstall: false)
                     }.buttonStyle(.borderedProminent)
                 } else {
-                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
+                    NavigationLink(L10n.text("静态数据")) { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }

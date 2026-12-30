@@ -51,7 +51,7 @@ struct PartnerSection: View {
             }
         }
         if !voices.isEmpty {
-            VoiceSection(title: "搭档语音", voices: voices.map(CollectibleVoice.partner), audio: audio, page: $page)
+            VoiceSection(title: L10n.text("搭档语音"), voices: voices.map(CollectibleVoice.partner), audio: audio, page: $page)
         }
     }
 

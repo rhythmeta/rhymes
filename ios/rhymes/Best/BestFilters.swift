@@ -14,7 +14,7 @@ struct BestFilters: View {
                 level == "Re:M" ? "Re:MASTER" : BestPosterKt.posterDifficulty(value: level).uppercased()
             }, tint: { ChartInk.filter(BestPosterKt.posterDifficulty(value: $0)) })
             VStack {
-                LabeledContent("定数区间") {
+                LabeledContent(L10n.text("定数区间")) {
                     Text("\(options.lower, specifier: "%.1f") – \(options.upper, specifier: "%.1f")").monospacedDigit()
                 }
                 LevelRangeSlider(lower: $options.lower, upper: $options.upper, range: 1...BestOptions(game: game).upper)
@@ -36,7 +36,7 @@ struct BestFilters: View {
                     tint: { .filter($0 == "标准" ? "std" : "dx") })
             }
         }
-        Section(mai ? "评级" : "Rank") {
+        Section(mai ? L10n.text("评级") : "Rank") {
             FilterChoices(options: ChartDetailsKt.chartRanks.map(\.name), selection: $options.ranks,
                 tint: { ChartInk(level: $0, base: scoreRankColor($0)) })
         }

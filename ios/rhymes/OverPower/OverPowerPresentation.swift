@@ -21,16 +21,16 @@ extension OverPowerPoints {
     }
 
     var nextGoal: String {
-        guard pointsToNext > 0 else { return "已达理论值" }
+        guard pointsToNext > 0 else { return L10n.text("已达理论值") }
         let name: String
         switch nextTier {
-        case .silver: name = "银色"
-        case .gold: name = "金色"
-        case .platinum: name = "铂色"
-        case .rainbow: name = "虹色"
-        default: return "距 100.00% 还差 \(overPowerNumber(pointsToNext)) OP"
+        case .silver: name = L10n.text("银色")
+        case .gold: name = L10n.text("金色")
+        case .platinum: name = L10n.text("铂色")
+        case .rainbow: name = L10n.text("虹色")
+        default: return L10n.format("距 100.00% 还差 @1 OP", "\(overPowerNumber(pointsToNext))")
         }
         let target = (Double(nextPercent) / 100).formatted(.percent.precision(.fractionLength(2)))
-        return "距\(name) \(target) 还差 \(overPowerNumber(pointsToNext)) OP"
+        return L10n.format("距@1 @2 还差 @3 OP", "\(name)", "\(target)", "\(overPowerNumber(pointsToNext))")
     }
 }

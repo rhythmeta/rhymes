@@ -38,9 +38,9 @@ struct DanCourseCard<Rows: View>: View {
         let heal = Color(hex: scheme == .dark ? "68CE90" : "197746")
         if let amount = course.life {
             FilterFlowLayout(spacing: 5) {
-                ScoreTintBadge(text: "\(amount.intValue) 血", tint: life)
+                ScoreTintBadge(text: L10n.format("@1 血", "\(amount.intValue)"), tint: life)
                 if let recovery = course.recoveryLabel() { ScoreTintBadge(text: recovery, tint: heal) }
-                ScoreTintBadge(text: course.damageLabel() + " 扣血", tint: scoreRankColor("S"))
+                ScoreTintBadge(text: course.damageLabel() + L10n.text(" 扣血"), tint: scoreRankColor("S"))
             }
         } else if let raw = course.requirements, !raw.isEmpty {
             let parts = raw.components(separatedBy: "｜").map { $0.trimmingCharacters(in: .whitespaces) }

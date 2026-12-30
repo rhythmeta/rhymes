@@ -10,7 +10,7 @@ struct CommunityVoteButton: View {
     let action: () -> Void
     private var tint: Color { support ? .green : .red }
     private var title: String {
-        support ? (selected ? "取消支持" : "支持") : (selected ? "取消反对" : "反对")
+        support ? (selected ? L10n.text("取消支持") : L10n.text("支持")) : (selected ? L10n.text("取消反对") : L10n.text("反对"))
     }
 
     var body: some View {

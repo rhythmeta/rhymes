@@ -55,7 +55,7 @@ nonisolated struct ConstantPoster: Sendable {
         self.scores = scores
         self.special = special
         self.dark = dark
-        title = special ? (mai ? "宴谱定数表" : "WE 定数表") : "定数表"
+        title = special ? (mai ? L10n.text("宴谱定数表") : L10n.text("WE 定数表")) : L10n.text("定数表")
         let label = mai ? catalog.versions.current(player.game, player.server)
             : special ? "WORLD'S END" : catalog.filterVersions.last ?? ""
         version = [label, player.server.label].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -78,11 +78,11 @@ nonisolated struct ConstantPoster: Sendable {
             range = String(format: "%.1f–%.1f", locale: locale, lower, upper)
         }
         var parts: [(String, String)] = []
-        if filters.favorites { parts.append(("仅显示喜爱歌曲", "")) }
-        if filters.unavailable { parts.append(("显示不可玩歌曲", "")) }
-        if filters.hideDeleted { parts.append(("隐藏删除曲", "")) }
-        if !filters.categories.isEmpty { parts.append(("分类", filters.categories.sorted().joined(separator: " / "))) }
-        if !filters.versions.isEmpty { parts.append(("版本", filters.versions.sorted().joined(separator: " / "))) }
+        if filters.favorites { parts.append((L10n.text("仅显示喜爱歌曲"), "")) }
+        if filters.unavailable { parts.append((L10n.text("显示不可玩歌曲"), "")) }
+        if filters.hideDeleted { parts.append((L10n.text("隐藏删除曲"), "")) }
+        if !filters.categories.isEmpty { parts.append((L10n.text("分类"), filters.categories.sorted().joined(separator: " / "))) }
+        if !filters.versions.isEmpty { parts.append((L10n.text("版本"), filters.versions.sorted().joined(separator: " / "))) }
         self.filters = parts
         groups = sections.map { section in
             var charts = section.charts

@@ -337,9 +337,9 @@ private struct ChuniChartPreviewFailureView: View {
     private var message: String {
         switch failure {
         case .noChart:
-            return "该歌曲没有可预览的谱面"
+            return L10n.text("该歌曲没有可预览的谱面")
         case .loadFailed:
-            return "无法加载谱面预览"
+            return L10n.text("无法加载谱面预览")
         }
     }
 }

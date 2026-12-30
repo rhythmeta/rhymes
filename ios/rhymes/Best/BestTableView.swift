@@ -35,7 +35,7 @@ struct BestTableView: View {
             if data.catalog == nil && (game == .maimai || options.theoretical) {
                 MissingCatalog(game: game)
             } else if let error {
-                ContentUnavailableView("无法计算 Best 表", systemImage: "exclamationmark.circle", description: Text(error))
+                ContentUnavailableView(L10n.text("无法计算 Best 表"), systemImage: "exclamationmark.circle", description: Text(error))
             } else if let result {
                 let settings = request.options.settings
                 List {
@@ -51,7 +51,7 @@ struct BestTableView: View {
                 .listStyle(.insetGrouped)
                 .listSectionSpacing(PageTabLayout.spacing)
             } else {
-                ProgressView("正在计算 Best 表…")
+                ProgressView(L10n.text("正在计算 Best 表…"))
             }
         }
         .navigationTitle("Best 表")
@@ -66,7 +66,7 @@ struct BestTableView: View {
                 if exportAction != nil {
                     ProgressView().controlSize(.small).accessibilityLabel("正在导出图片")
                 } else {
-                    Menu("导出图片", systemImage: "square.and.arrow.up") {
+                    Menu(L10n.text("导出图片"), systemImage: "square.and.arrow.up") {
                         Button("保存到相册", systemImage: "arrow.down.to.line") { exportAction = .save }
                         Button("分享", systemImage: "square.and.arrow.up") { exportAction = .share }
                     }
@@ -104,13 +104,13 @@ struct BestTableView: View {
                 defer { try? FileManager.default.removeItem(at: url) }
                 do {
                     try await BestImageExport.saveToAlbum(url)
-                    toast.show("图片已保存到相册")
+                    toast.show(L10n.text("图片已保存到相册"))
                 } catch {
-                    if !Task.isCancelled { toast.show("保存失败") }
+                    if !Task.isCancelled { toast.show(L10n.text("保存失败")) }
                 }
             }
         } catch {
-            if !Task.isCancelled { toast.show("导出图片失败") }
+            if !Task.isCancelled { toast.show(L10n.text("导出图片失败")) }
         }
     }
 
@@ -119,7 +119,7 @@ struct BestTableView: View {
         loadedRequest = nil
         result = nil
         error = nil
-        guard let library = request.library else { error = "无法读取玩家档案"; return }
+        guard let library = request.library else { error = L10n.text("无法读取玩家档案"); return }
         if request.catalog == nil && (game == .maimai || request.options.theoretical) { return }
         do {
             if showingSettings { try await Task.sleep(for: .milliseconds(180)) }
@@ -128,7 +128,7 @@ struct BestTableView: View {
             try Task.checkCancellation()
             if table != nil { loadedRequest = request }
             result = table
-            if table == nil { error = "请检查曲库和游戏版本。" }
+            if table == nil { error = L10n.text("请检查曲库和游戏版本。") }
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
         }
@@ -137,7 +137,7 @@ struct BestTableView: View {
     private func ranking(_ title: String, entries: [BestPosterEntry], catalog: InstalledCatalog?) -> some View {
         Section {
             if entries.isEmpty {
-                Text("暂无可计入 \(title) 的成绩").foregroundStyle(.secondary)
+                Text(L10n.format("暂无可计入 @1 的成绩", "\(title)")).foregroundStyle(.secondary)
             }
             ForEach(entries, id: \.play.chart) { entry in
                 let row = BestRow(play: entry.play, song: entry.song, title: entry.title,

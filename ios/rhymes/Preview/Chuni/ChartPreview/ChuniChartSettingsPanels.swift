@@ -40,9 +40,9 @@ struct ChuniChartSpeedPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: "速度", systemImage: "speedometer", isExpanded: $isExpanded) {
+        ChuniChartSettingsCard(title: L10n.text("速度"), systemImage: "speedometer", isExpanded: $isExpanded) {
             ChuniChartSettingsSlider(
-                title: "流速",
+                title: L10n.text("流速"),
                 value: Double(settings.speedRow),
                 range: 0...Double(ChartMotion.companion.LAST_ROW),
                 format: { ChuniChartPreviewSettings.speedLabel(Int($0.rounded())) },
@@ -52,7 +52,7 @@ struct ChuniChartSpeedPanel: View {
             }
 
             ChuniChartSettingsSlider(
-                title: "播放速度",
+                title: L10n.text("播放速度"),
                 value: Double(settings.rate),
                 range: 0.1...2,
                 format: { ChuniChartSettingsNumberFormat.multiplier(ChuniChartSettingsNumberFormat.playbackRate($0)) },
@@ -63,7 +63,7 @@ struct ChuniChartSpeedPanel: View {
             }
 
             ChuniChartSettingsSlider(
-                title: "节奏解析速度",
+                title: L10n.text("节奏解析速度"),
                 value: Double(settings.rhythmSpeed),
                 range: 0.5...2,
                 format: { ChuniChartSettingsNumberFormat.multiplier($0) },
@@ -93,27 +93,27 @@ struct ChuniChartDisplayPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: "显示", systemImage: "square.grid.2x2", isExpanded: $isExpanded) {
+        ChuniChartSettingsCard(title: L10n.text("显示"), systemImage: "square.grid.2x2", isExpanded: $isExpanded) {
             Toggle("谱面镜像", isOn: binder.binding(\.mirror))
             Toggle("判定显示", isOn: binder.binding(\.showJudge))
             Toggle("打击特效显示", isOn: binder.binding(\.showHitEffects))
 
             ChuniChartSettingsChipRow(
-                title: "判定显示位置",
+                title: L10n.text("判定显示位置"),
                 selection: binder.binding(\.judgePosition),
                 options: [
-                    (label: "下", value: 0),
-                    (label: "中", value: 1),
-                    (label: "上", value: 2),
-                    (label: "天", value: 3)
+                    (label: L10n.text("下"), value: 0),
+                    (label: L10n.text("中"), value: 1),
+                    (label: L10n.text("上"), value: 2),
+                    (label: L10n.text("天"), value: 3)
                 ]
             )
 
             ChuniChartSettingsChipRow(
-                title: "轨道分割线",
+                title: L10n.text("轨道分割线"),
                 selection: binder.binding(\.divider),
                 options: [
-                    (label: "关闭", value: 0),
+                    (label: L10n.text("关闭"), value: 0),
                     (label: "2", value: 1),
                     (label: "4", value: 2),
                     (label: "8", value: 3),
@@ -122,7 +122,7 @@ struct ChuniChartDisplayPanel: View {
             )
 
             ChuniChartSettingsSlider(
-                title: "挡板位置",
+                title: L10n.text("挡板位置"),
                 value: Double(settings.wall),
                 range: 1...17,
                 format: { String(Int($0.rounded())) },
@@ -147,9 +147,9 @@ struct ChuniChartAudioPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: "音频", systemImage: "speaker.wave.2", isExpanded: $isExpanded) {
+        ChuniChartSettingsCard(title: L10n.text("音频"), systemImage: "speaker.wave.2", isExpanded: $isExpanded) {
             ChuniChartSettingsSlider(
-                title: "音乐音量",
+                title: L10n.text("音乐音量"),
                 value: Double(settings.music),
                 range: 0...1,
                 format: { ChuniChartSettingsNumberFormat.percent($0) },
@@ -159,7 +159,7 @@ struct ChuniChartAudioPanel: View {
             }
 
             ChuniChartSettingsSlider(
-                title: "音效音量",
+                title: L10n.text("音效音量"),
                 value: Double(settings.effects),
                 range: 0...1,
                 format: { ChuniChartSettingsNumberFormat.percent($0) },
@@ -183,7 +183,7 @@ struct ChuniChartMiscPanel: View {
     }
 
     var body: some View {
-        ChuniChartSettingsCard(title: "杂项", systemImage: "slider.horizontal.3", isExpanded: $isExpanded) {
+        ChuniChartSettingsCard(title: L10n.text("杂项"), systemImage: "slider.horizontal.3", isExpanded: $isExpanded) {
             Toggle("禁用全屏模式手势操作", isOn: binder.binding(\.disableFullscreenGestures))
         }
     }

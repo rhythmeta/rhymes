@@ -66,7 +66,7 @@ struct DetailFolderPicker: View {
                 FolderPreview(rows: summary.previews, catalog: sheet.context.catalog, game: sheet.context.profile.game)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(folder.name).foregroundStyle(.primary)
-                    Text("\(count) 张谱面").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.format("@1 张谱面", "\(count)")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.square.fill" : "square")

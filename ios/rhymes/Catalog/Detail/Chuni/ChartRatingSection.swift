@@ -21,11 +21,11 @@ struct ChartRatingSection: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
                 }
-                .accessibilityValue(expanded ? "已展开" : "已收起")
+                .accessibilityValue(expanded ? L10n.text("已展开") : L10n.text("已收起"))
                 if current != nil {
                     HStack(spacing: 0) {
-                        rangeButton("附近", all: false)
-                        rangeButton("全部", all: true)
+                        rangeButton(L10n.text("附近"), all: false)
+                        rangeButton(L10n.text("全部"), all: true)
                     }
                 }
                 Button(action: toggleExpanded) {

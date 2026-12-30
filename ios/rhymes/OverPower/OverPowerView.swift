@@ -29,7 +29,7 @@ struct OverPowerView: View {
                     Text("当前范围没有可统计的歌曲").foregroundStyle(.secondary)
                 } else {
                     Section {
-                        OverPowerSummaryView(points: scope.points, coverage: "已记录歌曲",
+                        OverPowerSummaryView(points: scope.points, coverage: L10n.text("已记录歌曲"),
                                              recorded: scope.recordedCount, total: scope.songs.count)
                     }
                     Section {
@@ -59,7 +59,7 @@ struct OverPowerView: View {
                                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                                         }
                                         ProgressView(value: level.points.percent, total: 100)
-                                        Text("已记录谱面 \(level.recordedCount) / \(level.charts.count)")
+                                        Text(L10n.format("已记录谱面 @1 / @2", "\(level.recordedCount)", "\(level.charts.count)"))
                                             .font(.caption).foregroundStyle(.secondary)
                                     }.padding(.vertical, 4).contentShape(.rect)
                                 }.buttonStyle(.plain)
@@ -76,9 +76,9 @@ struct OverPowerView: View {
             } else if store.state(player.game).catalog == nil {
                 MissingCatalog(game: player.game)
             } else if failed {
-                ContentUnavailableView("无法读取 OVER POWER", systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(L10n.text("无法读取 OVER POWER"), systemImage: "exclamationmark.triangle")
             } else {
-                ProgressView("正在加载…")
+                ProgressView(L10n.text("正在加载…"))
             }
         }
         .pageTabList()

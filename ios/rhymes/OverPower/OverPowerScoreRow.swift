@@ -16,9 +16,9 @@ struct OverPowerScoreRow: View {
         SongDetailLink(player: player, song: chart.song, catalog: catalog, preferredType: "STD") {
             ScoreEntryRow(game: player.game, catalog: catalog, song: chart.song,
                           title: chart.song.displayTitle(game: player.game), level: level,
-                          current: chart.best?.result, missingScore: "未记录") {
+                          current: chart.best?.result, missingScore: L10n.text("未记录")) {
                 FilterFlowLayout(spacing: 4) {
-                    ScoreTintBadge(text: songTotal && chart.recorded ? "\(difficulty) 计入" : difficulty,
+                    ScoreTintBadge(text: songTotal && chart.recorded ? L10n.format("@1 计入", "\(difficulty)") : difficulty,
                                    tint: tint, font: .caption2.bold())
                     if let combo = chart.best?.combo {
                         ScoreTintBadge(text: combo, tint: ScoreDimension.combo.color(combo, game: player.game),

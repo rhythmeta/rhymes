@@ -50,7 +50,7 @@ struct CollectionsPage: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("添加收藏夹", systemImage: "plus") {
+                    Menu(L10n.text("添加收藏夹"), systemImage: "plus") {
                         Button("从剪贴板导入", systemImage: "doc.on.clipboard", action: paste)
                         Button("新建收藏夹", systemImage: "plus") { actions.edit() }
                     }.tint(.primary).disabled(actions.busy)
@@ -79,7 +79,7 @@ struct CollectionsPage: View {
                 FolderPreview(rows: summary.previews, catalog: catalog, game: game)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(folder.name).font(.headline).lineLimit(2)
-                    Text("\(summary.count) 张谱面").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.format("@1 张谱面", "\(summary.count)")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
@@ -102,7 +102,7 @@ struct CollectionsPage: View {
 
     private func paste() {
         guard let text = UIPasteboard.general.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            actions.toast.show("剪贴板中没有收藏夹链接或分享码")
+            actions.toast.show(L10n.text("剪贴板中没有收藏夹链接或分享码"))
             return
         }
         guard !actions.busy else { return }
@@ -110,7 +110,7 @@ struct CollectionsPage: View {
         Task {
             defer { actions.busy = false }
             guard let source = try? await IosCollections.shared.decode(text: text), let data = store.library else {
-                actions.toast.show("导入失败，请检查收藏夹链接或分享码。")
+                actions.toast.show(L10n.text("导入失败，请检查收藏夹链接或分享码。"))
                 return
             }
             let transfer = Import(folder: source)
@@ -127,7 +127,7 @@ struct CollectionsPage: View {
         } else {
             NavigationStack {
                 List {
-                    Section("选择档案并导入「\(transfer.folder.name)」") {
+                    Section(L10n.format("选择档案并导入「@1」", "\(transfer.folder.name)")) {
                         ForEach(profiles, id: \.id) { profile in
                             Button {
                                 guard let data = store.library, data.profiles.contains(profile),
@@ -148,7 +148,7 @@ struct CollectionsPage: View {
                         }
                     }
                 }
-                .navigationTitle("切换到 \(game.label)")
+                .navigationTitle(L10n.format("切换到 @1", "\(game.label)"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { incoming = nil } }
                 }

@@ -15,7 +15,7 @@ struct CommunityCandidateRow: View {
                 Text(candidate.aliasText).font(.system(size: 16, weight: .semibold))
                     .accessibilityIdentifier("community-alias-" + candidate.candidateId)
                 Spacer()
-                Text("截止 \(deadline)").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                Text(L10n.format("截止 @1", "\(deadline)")).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
                 CommunityVoteButton(support: true, count: Int(candidate.supportCount), selected: candidate.myVote?.intValue == 1,

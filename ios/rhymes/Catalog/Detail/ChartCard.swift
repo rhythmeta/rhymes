@@ -56,7 +56,7 @@ struct ChartCard: View {
             .buttonStyle(.plain)
             .modifier(ChartCollectionGesture(expanded: expanded, showingCollections: $collections))
             .accessibilityIdentifier("chart-card-" + sheet.id)
-            .accessibilityValue(expanded ? "已展开" : "已收起")
+            .accessibilityValue(expanded ? L10n.text("已展开") : L10n.text("已收起"))
             if expanded {
                 VStack(spacing: 16) {
                     Rectangle().fill(color.opacity(0.12)).frame(height: 1).padding(.horizontal, 16)

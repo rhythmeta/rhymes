@@ -7,14 +7,14 @@ nonisolated struct B50ExportLabels {
     let version: String
     let noScores: String
     let emptyDescription: String
-    let filterTitle = "筛选成绩"
-    let configurationTitle = "计算配置"
-    let theoreticalTitle = "理论 B50"
-    let defaultConstant = "默认定数"
-    let fittedConstant = "拟合定数"
-    let versionConstant = "版本定数"
-    let filterGroupLabels = ["difficulty": "难度", "level": "定数", "genre": "分类", "type": "类型",
-                             "rank": "评级", "stars": "DX 星", "fc": "FC", "fs": "FS"]
+    let filterTitle = L10n.text("筛选成绩")
+    let configurationTitle = L10n.text("计算配置")
+    let theoreticalTitle = L10n.text("理论 B50")
+    let defaultConstant = L10n.text("默认定数")
+    let fittedConstant = L10n.text("拟合定数")
+    let versionConstant = L10n.text("版本定数")
+    let filterGroupLabels = ["difficulty": L10n.text("难度"), "level": L10n.text("定数"), "genre": L10n.text("分类"), "type": L10n.text("类型"),
+                             "rank": L10n.text("评级"), "stars": L10n.text("DX 星"), "fc": "FC", "fs": "FS"]
 }
 
 nonisolated struct PosterBucket {
@@ -76,10 +76,10 @@ nonisolated struct B50ExportDocument: @unchecked Sendable {
         paths = Dictionary(all.compactMap { entry in entry.jacketPath.map { (ObjectIdentifier(entry), $0) } },
                            uniquingKeysWith: { first, _ in first })
         let name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        labels = B50ExportLabels(player: name.isEmpty && mai ? "玩家" : name,
+        labels = B50ExportLabels(player: name.isEmpty && mai ? L10n.text("玩家") : name,
             version: [version, player.server.label].filter { !$0.isEmpty }.joined(separator: " · "),
-            noScores: mai ? "暂无成绩" : "暂无可用的成绩",
-            emptyDescription: mai ? "调整收录数量或记录成绩，生成你的 Best。" : "导入成绩或手动记录后再导出 Best 50")
+            noScores: mai ? L10n.text("暂无成绩") : L10n.text("暂无可用的成绩"),
+            emptyDescription: mai ? L10n.text("调整收录数量或记录成绩，生成你的 Best。") : L10n.text("导入成绩或手动记录后再导出 Best 50"))
         if let file = player.avatarFile, IosCloud.companion.isLocalAvatar(name: file) {
             avatarURL = AppStore.directory.appending(path: file)
         } else if mai, let file = player.avatarFile, let id = MaiPresetAvatar.shared.fromFile(name: file)?.int32Value {

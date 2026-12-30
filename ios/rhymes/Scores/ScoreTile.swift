@@ -21,7 +21,7 @@ struct ScoreTile: View {
                         Text(combo).foregroundStyle(ScoreDimension.combo.color(combo, game: game))
                     }
                     if let sync = play.sync {
-                        Text(sync).foregroundStyle(ScoreDimension.sync.color(sync, game: game))
+                        Text(L10n.gameLabel(sync)).foregroundStyle(ScoreDimension.sync.color(sync, game: game))
                     }
                     if game == .maimai, let count = play.playCount {
                         Text("PC: \(count.intValue)").foregroundStyle(.teal)

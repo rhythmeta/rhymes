@@ -35,7 +35,7 @@ nonisolated extension ConstantCanvas {
         text(cell.title, x: x, baseline: y + 110, size: 10.2, color: palette.primary, weight: 600, maxWidth: 94)
         guard document.scores else { return }
         guard let score = cell.score else {
-            text("未游玩", x: x, baseline: y + 129, size: 11, color: palette.subtle, weight: 500, maxWidth: 94)
+            text(L10n.text("未游玩"), x: x, baseline: y + 129, size: 11, color: palette.subtle, weight: 500, maxWidth: 94)
             return
         }
         tracked(score, x: x, baseline: y + 129, size: 13.3, color: palette.primary, weight: 750, tracking: -0.35)
@@ -53,7 +53,7 @@ nonisolated extension ConstantCanvas {
             if sync.hasPrefix("FDX") || sync == "金 FC" { tone = color(document.dark ? "e8a957" : "c6802e") }
             else if sync == "彩 FC" { tone = color(document.dark ? "c99cf2" : "ad78d4") }
             else { tone = color("879fbd") }
-            _ = badge(sync, x: cursor, baseline: y + 145, ink: tone)
+            _ = badge(L10n.gameLabel(sync), x: cursor, baseline: y + 145, ink: tone)
         }
     }
 

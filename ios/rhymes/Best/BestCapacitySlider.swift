@@ -8,14 +8,14 @@ struct BestCapacitySlider: View {
     var body: some View {
         VStack(spacing: 8) {
             LabeledContent(title) {
-                Text("\(value) 首").monospacedDigit()
+                Text(L10n.format("@1 首", "\(value)")).monospacedDigit()
             }
             Slider(value: Binding(get: { Double(value) }, set: { raw in
                 value = Int(raw.rounded())
             }), in: 1...99)
             .sensoryFeedback(.selection, trigger: value) { _, next in next == standard }
             .accessibilityLabel(title)
-            .accessibilityValue("\(value) 首")
+            .accessibilityValue(L10n.format("@1 首", "\(value)"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: value = min(99, value + 1)

@@ -88,7 +88,7 @@ struct HomeScores: View {
                 .navigationBarTitleDisplayMode(.large)
                 .toolbar { controls }
                 .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: "搜索歌曲、艺术家、别名…")
+                            prompt: L10n.text("搜索歌曲、艺术家、别名…"))
                 .sheet(isPresented: $filtering) {
                     CatalogFilterSheet(filters: $filters.songs, catalog: catalog, game: game,
                                        queryTypes: index?.types ?? [], scoreChoices: $filters.choices)
@@ -109,17 +109,17 @@ struct HomeScores: View {
 
     @ToolbarContentBuilder private var controls: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button(grid ? "列表视图" : "网格视图", systemImage: grid ? "list.bullet" : "square.grid.2x2") {
+            Button(grid ? L10n.text("列表视图") : L10n.text("网格视图"), systemImage: grid ? "list.bullet" : "square.grid.2x2") {
                 grid.toggle()
             }.tint(.primary)
-            Menu("排序", systemImage: "arrow.up.arrow.down") {
+            Menu(L10n.text("排序"), systemImage: "arrow.up.arrow.down") {
                 Picker("排序", selection: $order) {
                     Text("Rating").tag(0)
-                    Text(game == .maimai ? "达成率" : "分数").tag(1)
+                    Text(game == .maimai ? L10n.text("达成率") : L10n.text("分数")).tag(1)
                     Text("定数").tag(2)
                 }
                 Divider()
-                Button(ascending ? "升序" : "降序", systemImage: ascending ? "arrow.up" : "arrow.down") {
+                Button(ascending ? L10n.text("升序") : L10n.text("降序"), systemImage: ascending ? "arrow.up" : "arrow.down") {
                     ascending.toggle()
                 }
             }.tint(.primary)
@@ -130,7 +130,7 @@ struct HomeScores: View {
 
     @ViewBuilder private func content(_ catalog: InstalledCatalog) -> some View {
         if let failure {
-            ContentUnavailableView("无法查询成绩", systemImage: "exclamationmark.circle", description: Text(failure))
+            ContentUnavailableView(L10n.text("无法查询成绩"), systemImage: "exclamationmark.circle", description: Text(failure))
         } else if let results {
             let entries = results.entries
             let summary = ScoreStatistics(game: game, results: results.data, tab: $tab)
@@ -160,14 +160,14 @@ struct HomeScores: View {
                 }.listStyle(.insetGrouped).listSectionSpacing(8)
             }
         } else {
-            ProgressView("正在查询成绩…")
+            ProgressView(L10n.text("正在查询成绩…"))
         }
     }
 
     private var empty: some View {
         let active = !text.isEmpty || filters != defaults
         return ContentUnavailableView {
-            Label(active ? "没有符合条件的成绩" : "暂无成绩", systemImage: "list.bullet.rectangle")
+            Label(active ? L10n.text("没有符合条件的成绩") : L10n.text("暂无成绩"), systemImage: "list.bullet.rectangle")
         } actions: {
             if active { Button("清除筛选") { filters = defaults; text = "" } }
         }

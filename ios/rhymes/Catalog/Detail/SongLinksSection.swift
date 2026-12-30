@@ -12,15 +12,15 @@ struct SongLinksSection: View {
                     VStack(spacing: 3) {
                         Text(region == "jp" ? "🇯🇵" : region == "cn" ? "🇨🇳" : "🌏").font(.system(size: 22))
                             .opacity(available ? 1 : 0.55)
-                        Text(region == "jp" ? "日本" : region == "cn" ? "中国" : "国际").font(.system(size: 9, weight: .medium))
+                        Text(region == "jp" ? L10n.text("日本") : region == "cn" ? L10n.text("中国") : L10n.text("国际")).font(.system(size: 9, weight: .medium))
                             .foregroundStyle(available ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     }
                     .saturation(available ? 1 : 0)
-                    .accessibilityLabel("\(region == "jp" ? "日本" : region == "cn" ? "中国" : "国际")，\(available ? "可游玩" : "未收录")")
+                    .accessibilityLabel("\(L10n.text(region == "jp" ? "日本" : region == "cn" ? "中国" : "国际")), \(L10n.text(available ? "可游玩" : "未收录"))")
                 }
                 Spacer()
                 if song.context.profile.game == .maimai {
-                    Label(song.isLocked ? "需要解锁" : "无需解锁", systemImage: song.isLocked ? "lock.fill" : "lock.open.fill")
+                    Label(song.isLocked ? L10n.text("需要解锁") : L10n.text("无需解锁"), systemImage: song.isLocked ? "lock.fill" : "lock.open.fill")
                         .font(.caption.bold())
                         .foregroundStyle(song.isLocked ? Color.orange : .green)
                 }

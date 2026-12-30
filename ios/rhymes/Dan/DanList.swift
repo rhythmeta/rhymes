@@ -17,7 +17,7 @@ struct DanList: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(category.name).font(.headline).fontDesign(.rounded)
-                                        Text("\(category.courses.count) 个\(player.game == .maimai ? "段位" : "课程")")
+                                        Text(L10n.format("@1 个@2", "\(category.courses.count)", "\(player.game == .maimai ? L10n.text("段位") : L10n.text("课程"))"))
                                             .font(.caption).foregroundStyle(.secondary)
                                     }.padding(.vertical, 4)
                                 }
@@ -34,7 +34,7 @@ struct DanList: View {
                 } description: {
                     Text("请更新静态数据以加载段位曲目。")
                 } actions: {
-                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
+                    NavigationLink(L10n.text("静态数据")) { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }

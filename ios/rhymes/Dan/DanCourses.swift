@@ -45,7 +45,7 @@ struct DanCourses: View {
                             .font(.subheadline.bold()).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                     }
                     if let detail {
-                        if courses.isEmpty { ContentUnavailableView("暂无段位数据", systemImage: "medal") }
+                        if courses.isEmpty { ContentUnavailableView(L10n.text("暂无段位数据"), systemImage: "medal") }
                         ForEach(courses.indices, id: \.self) { i in
                             let course = courses[i]
                             DanCourseCard(course: course, category: category.name) {
@@ -55,7 +55,7 @@ struct DanCourses: View {
                             }
                         }
                     } else if let failure {
-                        ContentUnavailableView("无法读取段位数据", systemImage: "medal", description: Text(failure))
+                        ContentUnavailableView(L10n.text("无法读取段位数据"), systemImage: "medal", description: Text(failure))
                     } else {
                         ProgressView().frame(maxWidth: .infinity)
                     }
@@ -69,7 +69,7 @@ struct DanCourses: View {
         .toolbar {
             if mai {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("段位排序", systemImage: "arrow.up.arrow.down") {
+                    Menu(L10n.text("段位排序"), systemImage: "arrow.up.arrow.down") {
                         Picker("段位排序", selection: $hardestFirst) {
                             Text("由易到难").tag(false)
                             Text("由难到易").tag(true)
@@ -98,7 +98,7 @@ struct DanCourses: View {
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         if selection.tracks.isEmpty {
-                            ContentUnavailableView("没有符合条件的谱面", systemImage: "music.note.list")
+                            ContentUnavailableView(L10n.text("没有符合条件的谱面"), systemImage: "music.note.list")
                         } else if let detail {
                             ForEach(selection.tracks.indices, id: \.self) { i in
                                 row(selection.tracks[i], detail: detail, inSheet: true)

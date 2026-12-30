@@ -15,7 +15,7 @@ nonisolated struct ConstantFilterLayout {
         func width(_ value: String, _ weight: Int, _ size: CGFloat = 10) -> CGFloat {
             typography.measure(value, size: size, weight: weight, tracking: 0)
         }
-        let left = max(127, 68 + width("筛选谱面", 650, 11))
+        let left = max(127, 68 + width(L10n.text("筛选谱面"), 650, 11))
         var rows: [[Run]] = []
         if document.mai {
             var current = ""

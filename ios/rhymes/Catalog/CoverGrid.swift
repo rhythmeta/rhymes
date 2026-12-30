@@ -86,8 +86,8 @@ struct CoverGrid<Item, Header: View, Tile: View>: View {
                 scroll.scrollTo(y: targetOffset(geometry))
             }
         })
-        .accessibilityAction(named: "放大封面") { savedColumns = 3 }
-        .accessibilityAction(named: "缩小封面") { savedColumns = 5 }
+        .accessibilityAction(named: L10n.text("放大封面")) { savedColumns = 3 }
+        .accessibilityAction(named: L10n.text("缩小封面")) { savedColumns = 5 }
         .padding(.horizontal, 16)
     }
 

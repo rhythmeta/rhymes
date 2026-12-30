@@ -7,8 +7,8 @@ nonisolated extension B50ExportCanvas {
         drawHeaderBackground()
         drawHeaderPlayer()
         drawHeaderSummary()
-        drawDistribution(document.ranks, title: "RANK 分布", x: 558, stars: false, centerY: document.center)
-        drawDistribution(document.secondary, title: document.mai ? "DX 星级分布" : "定数 分布", x: 1001,
+        drawDistribution(document.ranks, title: L10n.text("RANK 分布"), x: 558, stars: false, centerY: document.center)
+        drawDistribution(document.secondary, title: document.mai ? L10n.text("DX 星级分布") : L10n.text("定数 分布"), x: 1001,
                          stars: document.mai, centerY: document.center)
     }
 
@@ -48,7 +48,7 @@ nonisolated extension B50ExportCanvas {
 
     private mutating func drawHeaderPlayer() {
         let width = B50ExportLayout.width
-        text(document.mai ? "DX RATING" : "玩家 Rating", x: width - 49, baseline: 58, size: 12, color: palette.accent,
+        text(document.mai ? "DX RATING" : L10n.text("玩家 Rating"), x: width - 49, baseline: 58, size: 12, color: palette.accent,
              weight: 600, alignment: .right, tracking: 2.5)
         drawHeaderAvatar()
         text(document.labels.player, x: 126, baseline: 86, size: 29, color: palette.primary,

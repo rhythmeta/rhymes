@@ -13,7 +13,7 @@ nonisolated extension B50ExportCanvas {
             size = 8
             items = legendItems(distribution, stars: stars, size: size, width: width)
         }
-        let emptyLabel = document.mai ? (stars ? "暂无数据" : document.labels.noScores) : "—"
+        let emptyLabel = document.mai ? (stars ? L10n.text("暂无数据") : document.labels.noScores) : "—"
         context.saveGState()
         defer { context.restoreGState() }
         if let centerY {

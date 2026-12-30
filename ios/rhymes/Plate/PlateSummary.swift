@@ -12,13 +12,13 @@ struct PlateSummary: View {
 
     private func title(_ version: String) -> String {
         let label = selection.goal.label
-        if player.game == .maimai { return group.prefix + label }
+        if player.game == .maimai { return group.prefix + L10n.gameLabel(label) }
         return selection.goal == .forever ? version + " " + label : label + " of " + version
     }
 
     private var subtitle: String {
         let difficulty = PlateSelection.label(selection.goal == .forever ? "" : selection.difficulty)
-        return [player.game == .maimai ? group.displayName : nil, difficulty, selection.goal.requirement]
+        return [player.game == .maimai ? group.displayName : nil, difficulty, selection.goal.localizedRequirement]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -47,9 +47,9 @@ struct PlateSummary: View {
             }
             ProgressView(value: fraction).tint(accent)
             layout {
-                metric("已完成", progress.completed, tint: accent)
-                metric("未完成", progress.total - progress.completed)
-                metric("总谱面", progress.total)
+                metric(L10n.text("已完成"), progress.completed, tint: accent)
+                metric(L10n.text("未完成"), progress.total - progress.completed)
+                metric(L10n.text("总谱面"), progress.total)
             }
         }
         .padding(16)

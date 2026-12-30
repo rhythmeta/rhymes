@@ -16,7 +16,7 @@ struct RecommendationRow: View {
                     let dx = entry.chart.scoreType(game: game) == "DX"
                     ScoreTintBadge(text: dx ? "DX" : "STD", tint: dx ? .orange : .blue, font: .caption2.bold())
                 }
-                ScoreRankBadge(rank: rank, label: "目标：\(rank)", font: .caption2.bold())
+                ScoreRankBadge(rank: rank, label: L10n.format("目标：@1", "\(rank)"), font: .caption2.bold())
             }
         }
     }

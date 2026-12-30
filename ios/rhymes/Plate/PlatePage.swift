@@ -55,14 +55,14 @@ private struct PlateContent: View {
             ScrollView {
                 LazyVStack(spacing: 20) {
                     if failed {
-                        ContentUnavailableView("无法读取牌子进度", systemImage: "exclamationmark.triangle")
+                        ContentUnavailableView(L10n.text("无法读取牌子进度"), systemImage: "exclamationmark.triangle")
                     } else if groups?.isEmpty == true {
-                        ContentUnavailableView("当前服务器暂无可用谱面", systemImage: "music.note.list")
+                        ContentUnavailableView(L10n.text("当前服务器暂无可用谱面"), systemImage: "music.note.list")
                     } else if let group, let progress {
                         PlateSummary(player: player, catalog: catalog, group: group, selection: selection, progress: progress)
                             .id("summary")
                         if progress.levels.isEmpty {
-                            ContentUnavailableView(progress.hasCharts ? "当前范围已全部完成" : "当前难度暂无谱面",
+                            ContentUnavailableView(progress.hasCharts ? L10n.text("当前范围已全部完成") : L10n.text("当前难度暂无谱面"),
                                                    systemImage: progress.hasCharts ? "checkmark.circle" : "music.note.list")
                         } else {
                             ForEach(progress.levels, id: \.level) { level in
@@ -70,7 +70,7 @@ private struct PlateContent: View {
                             }
                         }
                     } else {
-                        ProgressView("正在读取牌子进度").frame(maxWidth: .infinity, minHeight: 240)
+                        ProgressView(L10n.text("正在读取牌子进度")).frame(maxWidth: .infinity, minHeight: 240)
                     }
                 }.padding(16)
             }

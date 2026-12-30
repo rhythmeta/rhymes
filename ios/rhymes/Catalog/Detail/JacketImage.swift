@@ -28,7 +28,7 @@ struct JacketImage: View {
                     UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
                     toast.show(String(localized: "song.detail.save.image"))
                 }
-                ShareLink(item: Image(uiImage: image), preview: SharePreview("分享封面", image: Image(uiImage: image))) {
+                ShareLink(item: Image(uiImage: image), preview: SharePreview(L10n.text("分享封面"), image: Image(uiImage: image))) {
                     Label("分享封面", systemImage: "square.and.arrow.up")
                 }
             }

@@ -36,7 +36,7 @@ struct CatalogFilterSheet: View {
     private var rangeEnabled: Bool { filters.difficulties.contains { $0 != "world's end" } }
 
     var body: some View {
-        FilterFormSheet(title: "筛选", canReset: filters != defaults || scoreChoices?.wrappedValue.isEmpty == false,
+        FilterFormSheet(title: L10n.text("筛选"), canReset: filters != defaults || scoreChoices?.wrappedValue.isEmpty == false,
                         reset: { filters = defaults; scoreChoices?.wrappedValue = [:] }) {
             Section("快速筛选") {
                 Toggle("仅显示喜爱歌曲", isOn: $filters.favorites)
@@ -50,7 +50,7 @@ struct CatalogFilterSheet: View {
                                   displayValue: { $0 == "remaster" ? "Re:Master" : $0.uppercased() },
                                   tint: ChartInk.filter)
                     VStack(spacing: 0) {
-                        LabeledContent("定数区间") {
+                        LabeledContent(L10n.text("定数区间")) {
                             Text("\(filters.lower, specifier: "%.1f") – \(filters.upper, specifier: "%.1f")")
                                 .monospacedDigit().foregroundStyle(rangeEnabled ? Color.accentColor : .secondary)
                         }
@@ -70,7 +70,7 @@ struct CatalogFilterSheet: View {
                               selection: $filters.versions, displayValue: { catalog.versions.badge(game: game, version: $0) })
             }
             if includeChartFilters, queryTypes.map({ $0.count > 1 }) ?? mai {
-                Section(mai ? "类型" : "谱面类型") {
+                Section(mai ? L10n.text("类型") : L10n.text("谱面类型")) {
                     FilterChoices(options: queryTypes ?? ["dx", "std", "utage"], selection: $filters.types,
                                   displayValue: { $0.uppercased() }, tint: ChartInk.filter)
                 }

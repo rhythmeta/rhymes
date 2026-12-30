@@ -28,17 +28,17 @@ struct RecommendationPage: View {
             }
             Section {
                 if let error = model.error {
-                    ContentUnavailableView("无法加载推荐", systemImage: "exclamationmark.circle",
+                    ContentUnavailableView(L10n.text("无法加载推荐"), systemImage: "exclamationmark.circle",
                                            description: Text(error))
                         .listRowBackground(Color.clear)
                 } else if !model.ready(for: request) {
                     DelayedFeedback(active: true) { show in
-                        if show { ProgressView("正在加载…") }
+                        if show { ProgressView(L10n.text("正在加载…")) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 160)
                     .listRowBackground(Color.clear)
                 } else if entries.isEmpty {
-                    ContentUnavailableView("暂无推荐", systemImage: "sparkles",
+                    ContentUnavailableView(L10n.text("暂无推荐"), systemImage: "sparkles",
                         description: Text("你的 B50 数据不足，或当前没有明显的可吃分歌曲。"))
                         .frame(maxWidth: .infinity, minHeight: 320)
                         .listRowBackground(Color.clear)

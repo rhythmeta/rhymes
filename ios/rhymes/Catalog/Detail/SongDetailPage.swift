@@ -109,7 +109,7 @@ struct SongDetailPage: View {
 
     private func copy(_ text: String) {
         UIPasteboard.general.string = text
-        toast.show("已复制")
+        toast.show(L10n.text("已复制"))
     }
 
     // MARK: - Chart Type

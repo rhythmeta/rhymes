@@ -20,10 +20,10 @@ struct CollectibleDetail: View {
     private var owner: Profile? { store.library?.profiles.first { $0.id == player.id && $0.game == player.game } }
     private var field: String {
         switch item.kind {
-        case "characters": "预览角色"
-        case "namePlate": "预览姓名框"
-        case "icon": "头像"
-        default: "称号"
+        case "characters": L10n.text("预览角色")
+        case "namePlate": L10n.text("预览姓名框")
+        case "icon": L10n.text("头像")
+        default: L10n.text("称号")
         }
     }
 
@@ -41,13 +41,13 @@ struct CollectibleDetail: View {
         } label: {
             HStack {
                 if busy { ProgressView() }
-                Text((selected ? "当前" : "设为当前") + field)
+                Text(L10n.format(selected ? "当前@1" : "设为当前@1", field))
             }.frame(maxWidth: .infinity)
         }.disabled(selected || busy || owner == nil)
     }
 
     var body: some View {
-        let translation = item.translations["zh-Hans"]
+        let translation = item.translations[L10n.language]
         List {
             Section {
                 VStack(spacing: 12) {
@@ -67,7 +67,7 @@ struct CollectibleDetail: View {
             }
             if isTitle || ["icon", "characters", "namePlate"].contains(item.kind) { selection() }
             if let extra = item.chuni {
-                info("画师", extra.illustrator, nil)
+                info(L10n.text("画师"), extra.illustrator, nil)
                 ForEach(extra.variants, id: \.self) { variant in
                     if let path = variant.url, let url = URL(string: path) {
                         Section("Rank \(variant.rank) · \(variant.charaName)") {
@@ -84,18 +84,18 @@ struct CollectibleDetail: View {
                     }
                 }
                 if !extra.voices.isEmpty {
-                    VoiceSection(title: "系统语音", voices: extra.voices.map(CollectibleVoice.system),
+                    VoiceSection(title: L10n.text("系统语音"), voices: extra.voices.map(CollectibleVoice.system),
                                  labels: extra.labels, audio: audio, page: $voicePage)
                 }
             }
-            if isTitle { info("原文", item.name, translation?.name, allowBlank: true) }
-            info("说明", item.descriptionText(translation: nil), item.descriptionText(translation: translation))
-            info("获取条件", item.condition, translation?.condition)
-            associated("characters", "关联角色")
-            associated("systemVoice", "关联系统语音")
-            associated("mapIcon", "关联地图图标")
-            associated("partner", "关联搭档")
-            associated("chara", "关联旅行伙伴")
+            if isTitle { info(L10n.text("原文"), item.name, translation?.name, allowBlank: true) }
+            info(L10n.text("说明"), item.descriptionText(translation: nil), item.descriptionText(translation: translation))
+            info(L10n.text("获取条件"), item.condition, translation?.condition)
+            associated("characters", L10n.text("关联角色"))
+            associated("systemVoice", L10n.text("关联系统语音"))
+            associated("mapIcon", L10n.text("关联地图图标"))
+            associated("partner", L10n.text("关联搭档"))
+            associated("chara", L10n.text("关联旅行伙伴"))
             if !songs.isEmpty {
                 Section {
                     ForEach(songs.indices, id: \.self) { index in
@@ -184,7 +184,7 @@ struct CollectibleDetail: View {
 
     private func copy(_ value: String) {
         UIPasteboard.general.string = value
-        toast.show("已复制")
+        toast.show(L10n.text("已复制"))
     }
 
     private func apply(_ variant: ChuniIllustration?) async {
@@ -205,7 +205,7 @@ struct CollectibleDetail: View {
                 if let path, let url = URL(string: path) { _ = try await CollectibleImages.shared.file(url) }
             }
             try store.commit(updated, original: owner, image: bytes)
-            toast.show("已更新" + field)
-        } catch { toast.show("无法更新" + field) }
+            toast.show(L10n.format("已更新@1", field))
+        } catch { toast.show(L10n.format("无法更新@1", field)) }
     }
 }

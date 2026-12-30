@@ -53,7 +53,7 @@ enum CollectibleVoice: Equatable {
         } catch {
             if !Task.isCancelled {
                 play(nil)
-                toast.show("语音播放失败，请重试")
+                toast.show(L10n.text("语音播放失败，请重试"))
             }
         }
     }

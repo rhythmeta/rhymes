@@ -19,14 +19,14 @@ struct ScoreStatistics: View {
                         Text(tabs[i].title(game)).tag(i)
                     }
                 }.pickerStyle(.segmented)
-                Text("共 \(total) 条").font(.subheadline).foregroundStyle(.secondary)
+                Text(L10n.format("共 @1 条", "\(total)")).font(.subheadline).foregroundStyle(.secondary)
             }
             bar(buckets, total: total)
             HStack(alignment: .top, spacing: 2) {
                 ForEach(buckets.indices, id: \.self) { i in
                     VStack(spacing: 4) {
                         Circle().fill(color(i, buckets.count)).frame(width: 7, height: 7)
-                        Text(buckets[i].label).font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.gameLabel(buckets[i].label)).font(.caption).foregroundStyle(.secondary)
                         Text("\(buckets[i].count)").font(.body.bold().monospacedDigit())
                     }
                     .lineLimit(1).minimumScaleFactor(0.5)

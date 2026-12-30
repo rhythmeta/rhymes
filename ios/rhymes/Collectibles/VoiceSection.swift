@@ -19,7 +19,7 @@ struct VoiceSection: View {
     @Binding var page: Int
 
     var body: some View {
-        Section("\(title) · \(voices.count) 条") {
+        Section(L10n.format("@1 · @2 条", "\(title)", "\(voices.count)")) {
             let totalPages = (voices.count + Self.pageSize - 1) / Self.pageSize
             let pageVoices = voices.dropFirst((page - 1) * Self.pageSize).prefix(Self.pageSize)
             pagination(totalPages)
@@ -40,7 +40,7 @@ struct VoiceSection: View {
                         if active && audio.player == nil { ProgressView() }
                         else {
                             Image(systemName: active ? "stop.fill" : "play.fill")
-                                .accessibilityLabel(active ? "停止" : "播放")
+                                .accessibilityLabel(active ? L10n.text("停止") : L10n.text("播放"))
                         }
                     }.contentShape(.rect)
                 }.buttonStyle(.plain)
@@ -67,7 +67,7 @@ struct PartnerLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(asset.text)
-            if let translation = asset.translations["zh-Hans"], !translation.isEmpty, translation != asset.text {
+            if let translation = asset.translations[L10n.language], !translation.isEmpty, translation != asset.text {
                 Text(translation)
             }
         }.font(.subheadline)

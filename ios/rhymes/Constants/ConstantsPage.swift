@@ -77,14 +77,14 @@ private struct ConstantsContent: View {
             Section {
                 Toggle(isOn: $options.scores) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(mai ? "包含成绩" : "显示成绩徽标")
-                        Text(mai ? "显示达成率、评级、FC 和同步状态" : "在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN")
+                        Text(mai ? L10n.text("包含成绩") : L10n.text("显示成绩徽标"))
+                        Text(mai ? L10n.text("显示达成率、评级、FC 和同步状态") : L10n.text("在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Picker("谱面类型", selection: $options.special) {
                     Text("普通谱面").tag(false)
-                    Text(mai ? "宴谱面" : "WE 谱面").tag(true)
+                    Text(mai ? L10n.text("宴谱面") : L10n.text("WE 谱面")).tag(true)
                 }
                 .tint(.secondary)
             } header: {
@@ -94,18 +94,18 @@ private struct ConstantsContent: View {
             }
             Section {
                 HStack(spacing: 12) {
-                    exportButton(.save, "保存到相册", "arrow.down.to.line").buttonStyle(.bordered)
-                    exportButton(.share, "分享", "square.and.arrow.up").buttonStyle(.borderedProminent)
+                    exportButton(.save, L10n.text("保存到相册"), "arrow.down.to.line").buttonStyle(.bordered)
+                    exportButton(.share, L10n.text("分享"), "square.and.arrow.up").buttonStyle(.borderedProminent)
                 }
                 .controlSize(.large)
                 .disabled(updating || action != nil || sections.isEmpty)
                 .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             if failed {
-                ContentUnavailableView("无法读取定数表", systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(L10n.text("无法读取定数表"), systemImage: "exclamationmark.triangle")
             } else if sections.isEmpty {
                 if updating { ProgressView().frame(maxWidth: .infinity) }
-                else { ContentUnavailableView("当前范围暂无谱面", systemImage: "music.note.list") }
+                else { ContentUnavailableView(L10n.text("当前范围暂无谱面"), systemImage: "music.note.list") }
             } else {
                 ForEach(sections.enumerated(), id: \.element.tick) { index, section in
                     ConstantGroup(section: section, index: index, player: player, catalog: catalog, scores: options.scores)
@@ -153,11 +153,11 @@ private struct ConstantsContent: View {
     }
 
     private var summary: String {
-        if updating { return "正在更新定数表…" }
+        if updating { return L10n.text("正在更新定数表…") }
         let total = sections.reduce(0) { $0 + $1.charts.count }
-        let text = !mai && options.special ? "\(total) 张 WE 谱面 · \(sections.count) 个星级组"
-            : "\(total) 张谱面 · \(sections.count) 个定数"
-        return text + (filtered ? " · 已筛选" : "")
+        let text = !mai && options.special ? L10n.format("@1 张 WE 谱面 · @2 个星级组", "\(total)", "\(sections.count)")
+            : L10n.format("@1 张谱面 · @2 个定数", "\(total)", "\(sections.count)")
+        return text + (filtered ? L10n.text(" · 已筛选") : "")
     }
 
     private func range(_ low: Double, _ high: Double) -> CatalogFilters {
@@ -229,12 +229,12 @@ private struct ConstantsContent: View {
             case .save:
                 defer { try? FileManager.default.removeItem(at: url) }
                 try await BestImageExport.saveToAlbum(url)
-                toast.show("图片已保存到相册")
+                toast.show(L10n.text("图片已保存到相册"))
             case .share:
                 share = BestShare(url: url)
             }
         } catch {
-            if !Task.isCancelled { toast.show(mode == .save ? "保存失败" : "分享失败") }
+            if !Task.isCancelled { toast.show(mode == .save ? L10n.text("保存失败") : L10n.text("分享失败")) }
         }
     }
 }

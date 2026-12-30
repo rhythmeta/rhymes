@@ -100,14 +100,14 @@ struct ArtworkActions: ViewModifier {
         if let artwork, let image = UIImage(contentsOfFile: artwork.path(percentEncoded: false)) {
             Button("复制图片", systemImage: "doc.on.doc") {
                 UIPasteboard.general.image = image
-                toast.show("已复制")
+                toast.show(L10n.text("已复制"))
             }
             Button("保存图片", systemImage: "square.and.arrow.down") {
                 Task {
                     do {
                         try await BestImageExport.saveToAlbum(artwork)
-                        toast.show("已保存到相册")
-                    } catch { toast.show("无法保存图片") }
+                        toast.show(L10n.text("已保存到相册"))
+                    } catch { toast.show(L10n.text("无法保存图片")) }
                 }
             }
             ShareLink(item: artwork) { Label("分享图片", systemImage: "square.and.arrow.up") }

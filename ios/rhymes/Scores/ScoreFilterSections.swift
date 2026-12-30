@@ -7,11 +7,11 @@ extension ScoreDimension {
     }
 
     func title(_ game: Game, filter: Bool = false) -> String {
-        if self == .rank { return "评级" }
-        if self == .stars { return filter ? "DX 星" : "星数" }
+        if self == .rank { return L10n.text("评级") }
+        if self == .stars { return filter ? L10n.text("DX 星") : L10n.text("星数") }
         if self == .clear { return "CLEAR" }
         if game == .maimai {
-            return self == .combo ? (filter ? "FC" : "连击") : (filter ? "FS" : "同步")
+            return self == .combo ? (filter ? "FC" : L10n.text("连击")) : (filter ? "FS" : L10n.text("同步"))
         }
         return self == .combo ? "Full Combo" : "Full Chain"
     }

@@ -74,7 +74,7 @@ nonisolated struct ConstantCanvas: PosterDrawing {
             context.translateBy(x: frame.minX, y: 0)
             mark(CGRect(x: 44, y: top + 23, width: 3, height: 36), radius: 1.5)
             tracked(group.label, x: 57, baseline: top + 53, size: 35, color: palette.primary, weight: 750, tracking: -1.4)
-            text("\(group.cells.count) 张谱面", x: 58, baseline: top + 76, size: 10, color: palette.secondary,
+            text(L10n.format("@1 张谱面", "\(group.cells.count)"), x: 58, baseline: top + 76, size: 10, color: palette.secondary,
                  weight: baseWeight, maxWidth: 100)
             if document.scores { ranks(group.cells, top: top, height: frame.height) }
             for (i, cell) in group.cells.enumerated() {
@@ -123,23 +123,23 @@ nonisolated struct ConstantCanvas: PosterDrawing {
              alignment: .right, tracking: isMai ? -3 : -6)
         separator(44, 165, 1416, 165)
         mark(CGRect(x: 45.5, y: 194.5, width: 7, height: 7), radius: 3.5)
-        metric(String(entries.count), "谱面总数", x: 62, width: 135)
+        metric(String(entries.count), L10n.text("谱面总数"), x: 62, width: 135)
         separator(200, 187, 200, 227)
-        metric(String(format: "%02d", document.groups.count), we ? "星级组" : "定数组", x: 231, width: 105)
+        metric(String(format: "%02d", document.groups.count), we ? L10n.text("星级组") : L10n.text("定数组"), x: 231, width: 105)
         separator(340, 187, 340, 227)
         if document.scores {
             let percentage = number(Double(played) * 100 / Double(max(1, entries.count)), decimals: 1)
-            metric(percentage + "%", "已游玩 \(played) / \(entries.count)", x: 372, width: 195)
+            metric(percentage + "%", L10n.format("已游玩 @1 / @2", "\(played)", "\(entries.count)"), x: 372, width: 195)
         } else {
-            metric(String(Set(entries.map(\.id)).count), "收录歌曲", x: 372, width: 195)
+            metric(String(Set(entries.map(\.id)).count), L10n.text("收录歌曲"), x: 372, width: 195)
             separator(514, 187, 514, 227)
             tracked(document.date, x: 546, baseline: 206, size: 30, color: palette.primary, weight: 750, tracking: -0.8)
-            text("生成日期", x: 546, baseline: 226, size: 9, color: palette.secondary, weight: baseWeight)
+            text(L10n.text("生成日期"), x: 546, baseline: 226, size: 9, color: palette.secondary, weight: baseWeight)
         }
         distributions(entries)
         if !layout.lines.isEmpty {
             separator(44, 248, 1416, 248)
-            text("筛选谱面", x: 44, baseline: 280, size: 11, color: palette.primary, weight: 650, maxWidth: 150)
+            text(L10n.text("筛选谱面"), x: 44, baseline: 280, size: 11, color: palette.primary, weight: 650, maxWidth: 150)
             for (i, row) in layout.lines.enumerated() {
                 for run in row {
                     text(run.text, x: run.x, baseline: 280 + CGFloat(i) * 19, size: 10,

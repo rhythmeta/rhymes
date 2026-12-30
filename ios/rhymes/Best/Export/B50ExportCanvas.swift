@@ -15,11 +15,11 @@ nonisolated struct B50ExportCanvas {
         drawHeaderRings()
         var top = document.sectionTop
         if !document.recent.isEmpty {
-            drawSection(document.recent, title: "新曲", isNew: true, top: top)
+            drawSection(document.recent, title: L10n.text("新曲"), isNew: true, top: top)
             top += B50ExportLayout.sectionHeight(document.recent.count)
         }
         if !document.old.isEmpty {
-            drawSection(document.old, title: "旧曲", isNew: false, top: top)
+            drawSection(document.old, title: L10n.text("旧曲"), isNew: false, top: top)
         }
         if document.entries.isEmpty {
             text(document.labels.noScores, x: 730, baseline: top + 90, size: 25, color: palette.secondary,

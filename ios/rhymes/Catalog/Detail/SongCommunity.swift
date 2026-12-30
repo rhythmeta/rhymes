@@ -44,7 +44,7 @@ import SwiftUI
             await load(song, cloud: cloud)
             return true
         } catch {
-            self.error = "投稿失败，请稍后重试。"
+            self.error = L10n.text("投稿失败，请稍后重试。")
             return false
         }
     }

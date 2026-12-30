@@ -26,7 +26,7 @@ struct FolderContents: View {
                         Button("清除筛选", action: reset)
                     }
                 } else {
-                    ContentUnavailableView("还没有收藏谱面", systemImage: "rectangle.stack",
+                    ContentUnavailableView(L10n.text("还没有收藏谱面"), systemImage: "rectangle.stack",
                                            description: Text("在歌曲详情中选择谱面并加入收藏夹。"))
                 }
             } else if grid {
@@ -62,7 +62,7 @@ struct FolderContents: View {
                 Button { actions.delete(folder, item: entry.item) } label: {
                     VStack(alignment: .leading) {
                         Text(entry.item.songId).font(.headline).lineLimit(1)
-                        Text("未找到谱面 · \(entry.item.chartType.uppercased()) \(entry.item.difficulty.uppercased())")
+                        Text(L10n.format("未找到谱面 · @1 @2", L10n.gameLabel(entry.item.chartType.uppercased()), "\(entry.item.difficulty.uppercased())"))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                     .frame(width: size, height: size ?? 76)

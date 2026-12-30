@@ -3,7 +3,7 @@ import SwiftUI
 
 extension Collectible {
     var displayName: String {
-        !isTitle && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名" : name
+        !isTitle && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? L10n.text("未命名") : name
     }
 }
 
@@ -28,20 +28,20 @@ struct CollectibleBrowser: View {
         _ascending = AppStorage(wrappedValue: false, key + "ascending")
     }
 
-    private static let chuniCategories = [("trophy", "称号"), ("namePlate", "姓名框"), ("characters", "角色"),
-                                          ("avatarAccessory", "虚拟形象配饰"), ("mapIcon", "地图图标"),
-                                          ("systemVoice", "系统语音"), ("uiframe", "界面边框")]
-    private static let chuniTiers = [("", "全部"), ("normal", "普通"), ("aj", "AJ"),
-                                     ("character", "角色"), ("version", "版本"), ("other", "其他")]
+    private static let chuniCategories = [("trophy", L10n.text("称号")), ("namePlate", L10n.text("姓名框")), ("characters", L10n.text("角色")),
+                                          ("avatarAccessory", L10n.text("虚拟形象配饰")), ("mapIcon", L10n.text("地图图标")),
+                                          ("systemVoice", L10n.text("系统语音")), ("uiframe", L10n.text("界面边框"))]
+    private static let chuniTiers = [("", L10n.text("全部")), ("normal", L10n.text("普通")), ("aj", "AJ"),
+                                     ("character", L10n.text("角色")), ("version", L10n.text("版本")), ("other", L10n.text("其他"))]
     private var categories: [(String, String)] { chuni ? Self.chuniCategories : Self.categories }
     @State private var loaded = false
     @State private var results: [Collectible]?
-    private static let categories = [("title", "称号"), ("icon", "头像"), ("plate", "姓名框"),
-                                     ("frame", "背景"), ("chara", "旅行伙伴"), ("partner", "搭档")]
-    private static let tiers = [("", "全部"), ("Normal", "普通"), ("Bronze", "铜"),
-                                ("Silver", "银"), ("Gold", "金"), ("Rainbow", "彩虹")]
+    private static let categories = [("title", L10n.text("称号")), ("icon", L10n.text("头像")), ("plate", L10n.text("姓名框")),
+                                     ("frame", L10n.text("背景")), ("chara", L10n.text("旅行伙伴")), ("partner", L10n.text("搭档"))]
+    private static let tiers = [("", L10n.text("全部")), ("Normal", L10n.text("普通")), ("Bronze", L10n.text("铜")),
+                                ("Silver", L10n.text("银")), ("Gold", L10n.text("金")), ("Rainbow", L10n.text("彩虹"))]
     static func tier(_ rarity: String?) -> String {
-        tiers.first { $0.0 == rarity }?.1 ?? "普通"
+        tiers.first { $0.0 == rarity }?.1 ?? L10n.text("普通")
     }
 
     var body: some View {
@@ -51,17 +51,17 @@ struct CollectibleBrowser: View {
                 if let index = store.chuniCollection.index {
                     browser(data.catalog, index: index).id(ObjectIdentifier(index))
                 } else {
-                    ProgressView("正在读取收藏品")
+                    ProgressView(L10n.text("正在读取收藏品"))
                 }
             } else if let catalog = data.catalog, IosCollectibles.shared.hasItems(catalog: catalog) {
                 browser(catalog).id(ObjectIdentifier(catalog))
             } else if data.status?.busy == true {
-                ProgressView("正在读取曲库")
+                ProgressView(L10n.text("正在读取曲库"))
             } else {
                 ContentUnavailableView {
                     Label("请先下载或更新 maimai 曲库", systemImage: "square.stack")
                 } actions: {
-                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
+                    NavigationLink(L10n.text("静态数据")) { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -75,17 +75,17 @@ struct CollectibleBrowser: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Menu("排序", systemImage: "arrow.up.arrow.down") {
+                Menu(L10n.text("排序"), systemImage: "arrow.up.arrow.down") {
                     Picker("排序方式", selection: $byName) {
                         Text("ID").tag(false)
                         Text("名称").tag(true)
                     }
                     Divider()
-                    Button(ascending ? "升序" : "降序", systemImage: ascending ? "arrow.up" : "arrow.down") {
+                    Button(ascending ? L10n.text("升序") : L10n.text("降序"), systemImage: ascending ? "arrow.up" : "arrow.down") {
                         ascending.toggle()
                     }
                 }.tint(.primary)
-                Menu("收藏品分类", systemImage: "square.3.layers.3d") {
+                Menu(L10n.text("收藏品分类"), systemImage: "square.3.layers.3d") {
                     Picker("收藏品分类", selection: $kind) {
                         ForEach(categories, id: \.0) { Text($0.1).tag($0.0) }
                     }
@@ -109,7 +109,7 @@ struct CollectibleBrowser: View {
                         }.font(.subheadline)
                     }
                     if kind == "trophy" || kind == "title" {
-                        Picker(chuni ? "称号分类" : "稀有度", selection: $rarity) {
+                        Picker(chuni ? L10n.text("称号分类") : L10n.text("稀有度"), selection: $rarity) {
                             ForEach(chuni ? Self.chuniTiers : Self.tiers, id: \.0) { tier in
                                 Text(tier.1).tag(tier.0)
                             }
@@ -117,9 +117,9 @@ struct CollectibleBrowser: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         if let results {
-                            Text("\(category) · 共 \(results.count) 件").font(.footnote).foregroundStyle(.secondary)
+                            Text(L10n.format("@1 · 共 @2 件", "\(category)", "\(results.count)")).font(.footnote).foregroundStyle(.secondary)
                             if results.isEmpty {
-                                ContentUnavailableView("没有匹配的收藏品", systemImage: "magnifyingglass")
+                                ContentUnavailableView(L10n.text("没有匹配的收藏品"), systemImage: "magnifyingglass")
                             } else {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 300 : 98), spacing: 10)], spacing: 10) {
                                     ForEach(results, id: \.key) { item in
@@ -160,6 +160,6 @@ struct CollectibleBrowser: View {
                 results = matches
             }
         }
-        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索名称、说明、获取条件或 ID")
+        .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.text("搜索名称、说明、获取条件或 ID"))
     }
 }

@@ -27,16 +27,16 @@ struct BestSummary: View {
         VStack(spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mai ? "DX Rating" : "玩家 Rating").font(.subheadline).foregroundStyle(.secondary)
+                    Text(mai ? "DX Rating" : L10n.text("玩家 Rating")).font(.subheadline).foregroundStyle(.secondary)
                     RatingValue(game: game, value: table.rating, size: 38)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(mai ? "旧曲：\(Int(oldSum))" : "\(oldLabel)  " + groupRating(oldSum, slots: settings.old))
+                    Text(mai ? L10n.format("旧曲：@1", "\(Int(oldSum))") : "\(oldLabel)  " + groupRating(oldSum, slots: settings.old))
                         .foregroundStyle(oldAccent)
-                    Text(mai ? "新曲：\(Int(newSum))" : "\(newLabel)  " + groupRating(newSum, slots: settings.recent))
+                    Text(mai ? L10n.format("新曲：@1", "\(Int(newSum))") : "\(newLabel)  " + groupRating(newSum, slots: settings.recent))
                         .foregroundStyle(recentAccent)
-                    Text(String(format: mai ? "平均单曲：%.1f" : "平均 %.2f", average))
+                    Text(String(format: mai ? L10n.text("平均单曲：%.1f") : L10n.text("平均 %.2f"), average))
                         .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .font(.subheadline.monospacedDigit())
@@ -49,14 +49,14 @@ struct BestSummary: View {
             }
             .frame(height: 8).clipShape(.capsule)
             HStack {
-                Text((mai ? "新曲" : "\(newLabel) 占比") + String(format: " %.1f%%", fraction * 100))
+                Text((mai ? L10n.text("新曲") : L10n.format("@1 占比", "\(newLabel)")) + String(format: " %.1f%%", fraction * 100))
                     .foregroundStyle(recentAccent)
                 Spacer()
-                Text((mai ? "旧曲" : "\(oldLabel) 占比") + String(format: " %.1f%%", oldFraction * 100))
+                Text((mai ? L10n.text("旧曲") : L10n.format("@1 占比", "\(oldLabel)")) + String(format: " %.1f%%", oldFraction * 100))
                     .foregroundStyle(oldAccent)
             }.font(.footnote)
             VStack(spacing: 4) {
-                columns("", score: mai ? "平均达成率" : "平均分数", dx: "DX 分数达成率", stars: "DX 星")
+                columns("", score: mai ? L10n.text("平均达成率") : L10n.text("平均分数"), dx: L10n.text("DX 分数达成率"), stars: L10n.text("DX 星"))
                     .foregroundStyle(.secondary)
                 stats("B", all, .primary)
                 if mai { stats("B", recent, recentAccent) }

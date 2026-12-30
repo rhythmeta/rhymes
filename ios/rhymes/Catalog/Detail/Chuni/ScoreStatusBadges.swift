@@ -27,7 +27,7 @@ struct ScoreStatusBadges: View {
                 ChuniTintBadge(text: name, tint: tint, font: font)
             }
             if let comboName { ChuniTintBadge(text: comboName, tint: AnyShapeStyle(argbColor(0xFFFFB300)), font: font) }
-            if let chainName { ChuniTintBadge(text: chainName, tint: AnyShapeStyle(Self.chainColor(chainName)), font: font) }
+            if let chainName { ChuniTintBadge(text: L10n.gameLabel(chainName), tint: AnyShapeStyle(Self.chainColor(chainName)), font: font) }
         }
     }
 

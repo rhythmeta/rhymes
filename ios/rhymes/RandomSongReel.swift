@@ -59,7 +59,7 @@ struct RandomSongReel: View {
         .background(.primary.opacity(0.03))
         .clipShape(.rect(cornerRadius: compact ? 14 : 20))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(fillers.isEmpty ? (target?.displayTitle(game: game) ?? "准备好了吗？") : "随机歌曲")
+        .accessibilityLabel(fillers.isEmpty ? (target?.displayTitle(game: game) ?? L10n.text("准备好了吗？")) : L10n.text("随机歌曲"))
     }
 
     @concurrent static func thumbnail(_ path: String) async -> UIImage? {

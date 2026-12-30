@@ -48,11 +48,11 @@ private struct LevelSummary: View {
             : AnyLayout(HStackLayout(spacing: 12))
         return VStack(alignment: .leading, spacing: 14) {
             layout {
-                Text(hot ? "HOT · 新曲" : "全曲")
+                Text(hot ? L10n.text("HOT · 新曲") : L10n.text("全曲"))
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.quaternary, in: .capsule)
-                Text("已记录谱面 \(recorded) / \(total)").font(.subheadline).foregroundStyle(.secondary)
+                Text(L10n.format("已记录谱面 @1 / @2", "\(recorded)", "\(total)")).font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -68,8 +68,8 @@ private struct LevelSummary: View {
                 }.frame(height: 7)
             }.accessibilityElement(children: .combine)
             layout {
-                metric("已获得 OP", overPowerNumber(points.earned))
-                metric("理论 OP", overPowerNumber(points.maximum))
+                metric(L10n.text("已获得 OP"), overPowerNumber(points.earned))
+                metric(L10n.text("理论 OP"), overPowerNumber(points.maximum))
             }
             Divider()
             Label(points.nextGoal, systemImage: points.pointsToNext > 0 ? "target" : "checkmark.seal.fill")

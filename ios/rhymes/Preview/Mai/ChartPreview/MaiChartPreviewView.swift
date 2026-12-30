@@ -221,7 +221,7 @@ struct MaiChartPreviewView: View {
     private var shareMenu: some View {
         Menu {
             ForEach(MaiPackage.allCases, id: \.self) { format in
-                Button("分享 .\(format.rawValue) 谱面包") { exportChart(format) }
+                Button(L10n.format("分享 .@1 谱面包", "\(format.rawValue)")) { exportChart(format) }
             }
         } label: {
             Label("chart.preview.action.save", systemImage: "square.and.arrow.up")

@@ -31,12 +31,12 @@ import SwiftUI
             defer { busy = false }
             guard let code = try? await IosCollections.shared.share(data: data, game: game, folder: folder),
                   let url = URL(string: "https://dash.rhythmeta.org/collection/" + code) else {
-                toast.show("分享失败，请检查收藏夹大小后重试。")
+                toast.show(L10n.text("分享失败，请检查收藏夹大小后重试。"))
                 return
             }
             if copy {
                 UIPasteboard.general.string = code
-                toast.show("已复制分享码")
+                toast.show(L10n.text("已复制分享码"))
             } else {
                 share = BestShare(url: url)
             }
@@ -60,21 +60,21 @@ struct FolderDialogs: ViewModifier {
         content
             .modifier(DetailToastModifier(toast: actions.toast))
             .sheet(item: $actions.share) { $0 }
-            .alert(actions.original == nil ? "新建收藏夹" : "重命名收藏夹", isPresented: $actions.editing) {
-                TextField("收藏夹名称", text: $actions.draft)
+            .alert(actions.original == nil ? L10n.text("新建收藏夹") : L10n.text("重命名收藏夹"), isPresented: $actions.editing) {
+                TextField(L10n.text("收藏夹名称"), text: $actions.draft)
                 Button("取消", role: .cancel) {}
-                Button(initialChart == nil ? "完成" : "新建并加入") {
+                Button(initialChart == nil ? L10n.text("完成") : L10n.text("新建并加入")) {
                     guard let data = store.library else { return }
                     if let initialChart {
                         let folder = SharedFolder(game: game, name: name, entries: [initialChart])
                         let next = IosCollections.shared.add(data: data, source: folder, folderId: UUID().uuidString)
-                        if store.save(next) { actions.toast.show("已新建收藏夹并加入谱面") }
-                        else { actions.toast.show("无法保存收藏夹，请稍后重试。") }
+                        if store.save(next) { actions.toast.show(L10n.text("已新建收藏夹并加入谱面")) }
+                        else { actions.toast.show(L10n.text("无法保存收藏夹，请稍后重试。")) }
                         return
                     }
                     guard let next = try? IosCollections.shared.name(data: data, game: game,
                               folderId: actions.original?.id, text: name) else {
-                        actions.toast.show("无法保存收藏夹，请检查名称。")
+                        actions.toast.show(L10n.text("无法保存收藏夹，请检查名称。"))
                         return
                     }
                     store.save(next)
@@ -83,9 +83,9 @@ struct FolderDialogs: ViewModifier {
                 if duplicate { Text("该名称已被使用") }
                 else if name.utf16.count > 200 { Text("名称不能超过 200 字") }
             }
-            .alert(actions.removal == nil ? "删除收藏夹？" : "移出收藏夹？", isPresented: $actions.deleting) {
+            .alert(actions.removal == nil ? L10n.text("删除收藏夹？") : L10n.text("移出收藏夹？"), isPresented: $actions.deleting) {
                 Button("取消", role: .cancel) {}
-                Button(actions.removal == nil ? "删除" : "移出", role: .destructive) {
+                Button(actions.removal == nil ? L10n.text("删除") : L10n.text("移出"), role: .destructive) {
                     guard let data = store.library, let target = actions.target else { return }
                     let next = IosCollections.shared.remove(data: data, game: game, folderId: target.id,
                                                             itemId: actions.removal?.id)
@@ -93,8 +93,8 @@ struct FolderDialogs: ViewModifier {
                 }
             } message: {
                 let name = actions.target?.name ?? ""
-                if actions.removal == nil { Text("将删除「\(name)」及其中的全部收藏记录。") }
-                else { Text("将这张谱面从「\(name)」中移出。") }
+                if actions.removal == nil { Text(L10n.format("将删除「@1」及其中的全部收藏记录。", "\(name)")) }
+                else { Text(L10n.format("将这张谱面从「@1」中移出。", "\(name)")) }
             }
     }
 }

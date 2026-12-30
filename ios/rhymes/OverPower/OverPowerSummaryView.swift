@@ -36,8 +36,8 @@ struct OverPowerSummaryView: View {
 
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 6) {
-            metric("已获得 OP", overPowerNumber(points.earned))
-            metric("理论 OP", overPowerNumber(points.maximum))
+            metric(L10n.text("已获得 OP"), overPowerNumber(points.earned))
+            metric(L10n.text("理论 OP"), overPowerNumber(points.maximum))
             metric(coverage, "\(recorded) / \(total)")
         }
     }

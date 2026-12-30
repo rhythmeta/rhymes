@@ -20,7 +20,7 @@ struct FilterFormSheet<Content: View>: View {
             .toolbar {
                 if let reset {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(resetLabel ?? "重置", systemImage: "arrow.counterclockwise", action: reset)
+                        Button(resetLabel ?? L10n.text("重置"), systemImage: "arrow.counterclockwise", action: reset)
                             .labelStyle(.iconOnly)
                             .tint(.primary)
                             .disabled(!canReset)

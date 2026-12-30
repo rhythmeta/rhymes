@@ -35,7 +35,7 @@ struct ChuniChartPreviewStageOverlay: View {
                 .tint(.white)
                 .frame(width: 64, height: 64)
                 .background(.black.opacity(0.45), in: .circle)
-            Text(chart ? "正在加载谱面…" : "正在加载音乐…")
+            Text(chart ? L10n.text("正在加载谱面…") : L10n.text("正在加载音乐…"))
                 .font(.footnote)
                 .foregroundStyle(.white)
         }
@@ -107,7 +107,7 @@ struct ChuniChartFullscreenButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(expanded ? "退出全屏" : "全屏播放"))
+        .accessibilityLabel(Text(expanded ? L10n.text("退出全屏") : L10n.text("全屏播放")))
         .accessibilityIdentifier(expanded ? "chart-preview-fullscreen-exit" : "chart-preview-fullscreen")
     }
 }

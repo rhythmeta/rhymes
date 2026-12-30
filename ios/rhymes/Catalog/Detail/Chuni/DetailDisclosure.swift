@@ -27,7 +27,7 @@ struct DetailDisclosure<Content: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(title)
-            .accessibilityValue(expanded ? "已展开" : "已收起")
+            .accessibilityValue(expanded ? L10n.text("已展开") : L10n.text("已收起"))
             if expanded {
                 content.padding(.top, 8).transition(.opacity.combined(with: .move(edge: .top)))
             }

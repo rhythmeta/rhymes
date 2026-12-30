@@ -10,7 +10,7 @@ struct ChartNotesSection: View {
         let entries = shares.map { NoteCountBreakdown(label: $0.name, count: $0.count, fraction: Double($0.count) / Double(sum)) }
         if !entries.isEmpty {
             let total = (notes.total?.intValue).flatMap { $0 > 0 ? $0 : nil } ?? entries.reduce(0) { $0 + Int($1.count) }
-            DetailDisclosure(title: "音符统计", trailingValue: total.formatted(),
+            DetailDisclosure(title: L10n.text("音符统计"), trailingValue: total.formatted(),
                              trailingPreview: AnyView(noteBar(entries))) {
                 ViewThatFits(in: .horizontal) {
                     legend(entries)

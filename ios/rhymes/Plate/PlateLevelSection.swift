@@ -15,7 +15,7 @@ struct PlateLevelSection: View {
             HStack {
                 Text("Lv. " + level.level).font(.headline)
                 Spacer()
-                Text("\(level.completed) / \(level.total) 已完成")
+                Text(L10n.format("@1 / @2 已完成", "\(level.completed)", "\(level.total)"))
                     .font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }
             ProgressView(value: Double(level.completed), total: Double(level.total)).tint(goal.accent)
@@ -67,7 +67,7 @@ struct PlateLevelSection: View {
             .overlay(alignment: .bottomTrailing) {
                 if let marker {
                     let color = markerColor(marker)
-                    Text(marker).font(.system(size: 7, weight: mai ? .bold : .black))
+                    Text(L10n.gameLabel(marker)).font(.system(size: 7, weight: mai ? .bold : .black))
                         .lineLimit(1).fixedSize()
                         .foregroundStyle(color).brightness(scheme == .light ? -0.28 : 0)
                         .frame(height: 9)
@@ -79,7 +79,7 @@ struct PlateLevelSection: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(outline, lineWidth: marker != nil ? 2 : mai ? 1 : 0) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([title, PlateSelection.label(entry.difficulty), marker ?? "未完成"].joined(separator: "，"))
+            .accessibilityLabel([title, PlateSelection.label(entry.difficulty), marker.map(L10n.gameLabel) ?? L10n.text("未完成")].joined(separator: "，"))
     }
 
     private func markerColor(_ marker: String) -> Color {

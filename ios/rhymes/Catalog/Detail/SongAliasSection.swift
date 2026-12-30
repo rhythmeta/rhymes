@@ -39,7 +39,7 @@ struct SongAliasSection: View {
         } else if communityAliasDailyUsedCount >= communityAliasDailyQuotaLimit {
             triggerCommunityQuotaLimitFeedback()
         } else {
-            toast.show(song.community.error ?? song.community.message ?? "投稿失败")
+            toast.show(song.community.error ?? song.community.message ?? L10n.text("投稿失败"))
         }
     }
 

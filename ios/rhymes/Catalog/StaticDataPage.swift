@@ -89,15 +89,15 @@ struct DownloadCards: View {
             } else {
                 Section {
                     DownloadRow(game: game, data: data, compact: false)
-                    detail("本地 Bundle", data.catalog?.manifest.version ?? "未安装")
+                    detail(L10n.text("本地 Bundle"), data.catalog?.manifest.version ?? L10n.text("未安装"))
                     let covers = data.covers
-                    let count = "\(covers?.saved ?? 0) / \(covers?.total ?? 0) 张"
+                    let count = L10n.format("@1 / @2 张", "\(covers?.saved ?? 0)", "\(covers?.total ?? 0)")
                     if let covers, covers.active {
-                        TransferRow(detail: "本地封面 " + count, rate: covers.bytesPerSecond,
+                        TransferRow(detail: L10n.text("本地封面 ") + count, rate: covers.bytesPerSecond,
                                     progress: Double(covers.fraction))
                     } else {
                         HStack {
-                            detail("本地封面", data.catalog == nil ? "未安装" : count)
+                            detail(L10n.text("本地封面"), data.catalog == nil ? L10n.text("未安装") : count)
                             if let covers, covers.failed > 0 {
                                 Spacer()
                                 Button("重试") { store.updates.retryCovers(game: game) }
@@ -108,7 +108,7 @@ struct DownloadCards: View {
                     }
                     if let remote = data.status?.remote {
                         HStack {
-                            detail("最新 Bundle", remote.version)
+                            detail(L10n.text("最新 Bundle"), remote.version)
                             if let bytes = remote.bytes {
                                 Spacer()
                                 Text(fileSize(bytes.int64Value)).foregroundStyle(.secondary)
@@ -136,18 +136,18 @@ private struct DownloadRow: View {
 
     private func message(_ status: BundleStatus) -> String {
         switch status.stage {
-        case .restoring: "正在读取本地曲库"
-        case .checking: "正在检查版本"
+        case .restoring: L10n.text("正在读取本地曲库")
+        case .checking: L10n.text("正在检查版本")
         case .available:
-            (data.catalog == nil ? "可下载" : "发现新版本") +
+            (data.catalog == nil ? L10n.text("可下载") : L10n.text("发现新版本")) +
                 (compact ? status.remote?.bytes.map { " · " + fileSize($0.int64Value) } ?? "" : "")
-        case .downloading: "正在下载"
-        case .verifying: "正在校验和解析曲库"
-        case .applying: "正在应用更新"
-        case .ready: "已是最新"
-        case .failed: status.error ?? "更新失败"
-        case .cancelled: "已取消下载"
-        default: "等待检查"
+        case .downloading: L10n.text("正在下载")
+        case .verifying: L10n.text("正在校验和解析曲库")
+        case .applying: L10n.text("正在应用更新")
+        case .ready: L10n.text("已是最新")
+        case .failed: status.error ?? L10n.text("更新失败")
+        case .cancelled: L10n.text("已取消下载")
+        default: L10n.text("等待检查")
         }
     }
 
@@ -156,7 +156,7 @@ private struct DownloadRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(game.label).font(.body)
-                    Text(data.status.map(message) ?? "正在读取本地曲库")
+                    Text(data.status.map(message) ?? L10n.text("正在读取本地曲库"))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -189,13 +189,13 @@ private struct DownloadRow: View {
                         .stroke(.tint, lineWidth: 2).rotationEffect(.degrees(-90))
                     Image(systemName: "stop.fill").font(.caption)
                 }.frame(width: 26, height: 26).frame(width: 44, height: 44).contentShape(.rect)
-            }.buttonStyle(.borderless).accessibilityLabel("取消下载 " + game.label)
+            }.buttonStyle(.borderless).accessibilityLabel(L10n.text("取消下载 ") + game.label)
         } else if status.busy {
             DelayedFeedback(active: true) { if $0 { ProgressView() } }
         } else {
             let retry = status.stage == .failed || status.stage == .cancelled
             let reinstall = status.stage == .ready
-            let action = retry ? "重试" : reinstall ? "重新下载" : data.catalog == nil ? "下载" : "更新"
+            let action = retry ? L10n.text("重试") : reinstall ? L10n.text("重新下载") : data.catalog == nil ? L10n.text("下载") : L10n.text("更新")
             Button {
                 store.updates.update(game: game, reinstall: reinstall)
             } label: {

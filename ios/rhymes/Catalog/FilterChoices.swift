@@ -21,7 +21,7 @@ struct FilterChoices: View {
                     else if selected { selection.remove(option) }
                     else { selection.insert(option) }
                 } label: {
-                    Text(displayValue(option))
+                    Text(L10n.gameLabel(displayValue(option)))
                         .font(.system(size: 13, weight: .semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))

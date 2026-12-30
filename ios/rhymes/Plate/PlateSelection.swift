@@ -35,7 +35,7 @@ struct PlateSelection: Codable, Equatable {
 
     static func label(_ difficulty: String) -> String {
         switch difficulty {
-        case "": "全部难度"
+        case "": L10n.text("全部难度")
         case "BAS": "BASIC"
         case "ADV": "ADVANCED"
         case "EXP": "EXPERT"

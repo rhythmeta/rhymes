@@ -20,7 +20,7 @@ struct PlateFilterSheet: View {
     }
 
     var body: some View {
-        FilterFormSheet(title: "筛选牌子", canReset: selection != defaults, reset: { selection = defaults }) {
+        FilterFormSheet(title: L10n.text("筛选牌子"), canReset: selection != defaults, reset: { selection = defaults }) {
             Section("快速筛选") {
                 Toggle("只看未完成", isOn: $selection.remaining)
                 Picker("版本排序", selection: $selection.ranked) {
@@ -60,7 +60,7 @@ struct PlateFilterSheet: View {
                 } header: {
                     Text("牌子类型")
                 } footer: {
-                    Text(selection.goal.requirement)
+                    Text(selection.goal.localizedRequirement)
                 }
             }
         }

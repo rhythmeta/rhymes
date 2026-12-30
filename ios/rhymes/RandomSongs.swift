@@ -80,7 +80,7 @@ struct RandomSongs: View {
                     .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
 
                     Button(action: draw) {
-                        Label(spinning ? "直接跳过" : "立刻随机抽取", systemImage: spinning ? "forward.end.fill" : "dice.fill")
+                        Label(spinning ? L10n.text("直接跳过") : L10n.text("立刻随机抽取"), systemImage: spinning ? "forward.end.fill" : "dice.fill")
                             .font(.headline.bold()).frame(maxWidth: .infinity).padding(.vertical, 8)
                     }
                     .buttonStyle(.borderedProminent).padding(.horizontal, 24)

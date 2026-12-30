@@ -6,8 +6,8 @@ struct UnlistedSongLabel: View {
     var body: some View {
         let id = ref.id.map { "ID \($0)" }
         VStack(alignment: .leading, spacing: 4) {
-            Text(ref.title.isEmpty ? id ?? "未命名" : ref.title)
-            Text([id, "当前曲库暂未收录"].compactMap { $0 }.joined(separator: " · "))
+            Text(ref.title.isEmpty ? id ?? L10n.text("未命名") : ref.title)
+            Text([id, L10n.text("当前曲库暂未收录")].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -59,7 +59,7 @@ struct UnlistedSong: View {
                                 Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
                                 if item.kind != "trophy", let text = item.condition, !text.isEmpty {
                                     Text(text)
-                                    if let translated = item.translations["zh-Hans"]?.condition,
+                                    if let translated = item.translations[L10n.language]?.condition,
                                        translated != text, !translated.isEmpty {
                                         Text(translated).foregroundStyle(.secondary)
                                     }

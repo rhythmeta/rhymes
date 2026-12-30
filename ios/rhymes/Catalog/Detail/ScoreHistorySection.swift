@@ -25,7 +25,7 @@ struct ScoreHistorySection: View {
                 Button(action: toggle) {
                     Text("历史成绩").font(.subheadline.bold()).foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                }.accessibilityValue(expanded ? "已展开" : "已收起")
+                }.accessibilityValue(expanded ? L10n.text("已展开") : L10n.text("已收起"))
                 ChartOption(title: "song.detail.sort.time", selected: sort == .time, tint: tint) {
                     sort = .time
                     page = 1
@@ -36,7 +36,7 @@ struct ScoreHistorySection: View {
                     page = 1
                 }
                 Button(action: toggle) {
-                    Label(expanded ? "收起历史成绩" : "展开历史成绩", systemImage: "chevron.right")
+                    Label(expanded ? L10n.text("收起历史成绩") : L10n.text("展开历史成绩"), systemImage: "chevron.right")
                         .labelStyle(.iconOnly).font(.caption.bold()).foregroundStyle(.secondary.opacity(0.4))
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }

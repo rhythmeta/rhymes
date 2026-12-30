@@ -9,7 +9,7 @@ struct ScoreEntryStatusMenu: View {
     var body: some View {
         Picker(selection: $selection) {
             ForEach(options, id: \.self) { value in
-                Text(value.isEmpty ? "无" : value == "SYNC" ? "Sync" : value).tag(value)
+                Text(value.isEmpty ? L10n.text("无") : value == "SYNC" ? "Sync" : L10n.gameLabel(value)).tag(value)
             }
         } label: {
             Label(title, systemImage: symbol)

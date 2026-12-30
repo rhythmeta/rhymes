@@ -25,7 +25,7 @@ struct ConstantGroup: View {
             HStack {
                 Text(section.label).font(.title3.bold()).foregroundStyle(tint)
                 Spacer()
-                Text("\(charts.count) 张谱面").font(.footnote).foregroundStyle(.secondary)
+                Text(L10n.format("@1 张谱面", "\(charts.count)")).font(.footnote).foregroundStyle(.secondary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
                 ForEach(charts, id: \.self) { entry in
@@ -63,7 +63,7 @@ struct ConstantGroup: View {
             .overlay(alignment: .topLeading) { badge(entry.marker, ink.base) }
             .overlay(alignment: .topTrailing) {
                 if let sync = best?.sync {
-                    badge(sync, scoreRankColor(["金 FC", "FDX", "FDX+"].contains(sync) ? "S" : sync == "彩 FC" ? "AAA" : "AA"))
+                    badge(L10n.gameLabel(sync), scoreRankColor(["金 FC", "FDX", "FDX+"].contains(sync) ? "S" : sync == "彩 FC" ? "AAA" : "AA"))
                 }
             }
             .overlay(alignment: .bottomLeading) {
