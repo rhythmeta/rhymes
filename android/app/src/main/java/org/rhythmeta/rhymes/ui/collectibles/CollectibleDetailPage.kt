@@ -25,7 +25,6 @@ import org.rhythmeta.rhymes.ui.catalog.SongCard
 import org.rhythmeta.rhymes.ui.catalog.asRow
 import org.rhythmeta.rhymes.ui.components.AvatarFiles
 import org.rhythmeta.rhymes.ui.components.activeArtworkSource
-import org.rhythmeta.rhymes.ui.components.TitleRibbon
 import org.rhythmeta.rhymes.ui.components.displayName
 import org.rhythmeta.rhymes.ui.song.jacketMenuItems
 import ui.feice.mochi.basic.*
@@ -36,7 +35,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 internal fun CollectibleDetailPage(
-    entry: Collectible, catalog: InstalledCatalog, profile: Profile, history: List<Play>,
+    entry: Collectible, records: List<Collectible>, catalog: InstalledCatalog?, profile: Profile, history: List<Play>,
     save: suspend ((Library) -> Library) -> Unit, back: () -> Unit, showItem: (Collectible, String?) -> Unit,
     artworkSource: String?, showSong: (String, String, String?) -> Unit, unlisted: (CollectibleSong) -> Unit,
 ) {
@@ -46,16 +45,16 @@ internal fun CollectibleDetailPage(
     val colors = MochiTheme.colorScheme
     val translation = entry.translations["zh-Hans"]
     val description = remember(entry) { entry.descriptionText() }
-    val associated = remember(entry, catalog) { entry.relatedItems(catalog.collectibles).groupBy { it.kind } }
+    val associated = remember(entry, records) { entry.relatedItems(records).groupBy { it.kind } }
     val refs = remember(entry) { entry.relatedSongs() }
     val songs by produceState<List<Pair<CollectibleSong, Pair<CatalogSong, String?>?>>>(emptyList(), refs, catalog, profile.server) {
         if (refs.isNotEmpty()) value = withContext(Dispatchers.Default) {
-            val lookup = CollectibleSongLookup(catalog.songs[profile.server].orEmpty())
+            val lookup = CollectibleSongLookup(catalog?.songs?.get(profile.server).orEmpty())
             refs.map { it to lookup.resolve(it) }
         }
     }
-    val scores = remember(history, refs) {
-        if (refs.isEmpty()) emptyMap() else history.filterNot { it.historyOnly }.groupBy { it.chart }
+    val scores = remember(history, refs, profile.id) {
+        if (refs.isEmpty()) emptyMap() else history.filter { !it.historyOnly && it.profileId == profile.id }.groupBy { it.chart }
             .mapValues { (_, plays) -> plays.maxBy { it.result.pointsValue }.result }
     }
     fun copy(value: String) {
@@ -63,9 +62,42 @@ internal fun CollectibleDetailPage(
         toast.show(appString(R.string.text_copied))
     }
     var busy by remember { mutableStateOf(false) }
-    val title = entry.kind == "title"
-    val selected = if (title) profile.title == entry.name else profile.avatarFile?.startsWith("icon-${entry.id}-") == true
-    val field = if (title) appString(R.string.text_titles) else appString(R.string.text_icons)
+    val title = entry.isTitle
+    val appearance = profile.previewAppearance ?: ChuniPreviewAppearance()
+    val previewItem = entry.kind == "namePlate" || entry.kind == "characters"
+    val field = appString(when (entry.kind) {
+        "namePlate" -> R.string.chuni_preview_plate
+        "characters" -> R.string.chuni_preview_character
+        "icon" -> R.string.text_icons
+        else -> R.string.text_titles
+    })
+    @Composable
+    fun selectionButton(variant: ChuniIllustration? = null) {
+        val selected = when {
+            previewItem -> appearance.withItem(entry, variant) == appearance
+            entry.kind == "trophy" -> profile.trophyId == entry.id && profile.title == entry.name
+            title -> profile.title == entry.name
+            else -> profile.avatarFile?.startsWith("icon-${entry.id}-") == true
+        }
+        MochiButton(onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    applyCollectible(context, profile.id, entry, variant, save)
+                    toast.show(appString(R.string.text_updated, field))
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    toast.show(appString(R.string.text_could_not_update, field))
+                } finally {
+                    busy = false
+                }
+            }
+        }, modifier = Modifier.fillMaxWidth(), enabled = !selected && !busy) {
+            if (busy) MochiActivityIndicator(size = 18.dp)
+            Text(if (selected) appString(R.string.text_current, field) else appString(R.string.text_set_as_current, field))
+        }
+    }
     val list = rememberLazyListState()
     val activeArtwork = activeArtworkSource(artworkSource, list, rememberMochiNavSettled())
     MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_details), listState = list,
@@ -75,7 +107,7 @@ internal fun CollectibleDetailPage(
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val nameModifier = Modifier.clickable { copy(entry.displayName) }
-                    if (title) TitleRibbon(entry.displayName, entry.rare, nameModifier)
+                    if (title) CollectibleTitle(entry, nameModifier)
                     else {
                         MochiContextMenu(
                             items = jacketMenuItems(entry.imageUrl, entry.displayName) { toast.show(it) },
@@ -88,33 +120,36 @@ internal fun CollectibleDetailPage(
                 }
             }
         }
-        if (entry.kind == "partner") item("partner:${entry.id}") { PartnerSection(entry.id, toast) }
-        if (title || entry.kind == "icon") item {
-            MochiButton(onClick = {
-                busy = true
-                scope.launch {
-                    try {
-                        applyCollectible(context, profile.id, entry, save)
-                        toast.show(appString(R.string.text_updated, field))
-                    } catch (cancel: CancellationException) {
-                        throw cancel
-                    } catch (_: Exception) {
-                        toast.show(appString(R.string.text_could_not_update, field))
-                    } finally {
-                        busy = false
+        if (title || entry.kind == "icon" || previewItem) item { selectionButton() }
+        entry.chuni?.let { extra ->
+            extra.illustrator?.takeIf { it.isNotBlank() }?.let { name ->
+                item { CollectibleInfo(appString(R.string.chuni_illustrator), name, null, ::copy) }
+            }
+            items(extra.variants) { variant ->
+                variant.url?.let {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ChuniArtwork(it, "Rank ${variant.rank} · ${variant.charaName}", toast)
+                        selectionButton(variant)
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !selected && !busy) {
-                if (busy) MochiActivityIndicator(size = 18.dp)
-                Text(if (selected) appString(R.string.text_current, field) else appString(R.string.text_set_as_current, field))
+            }
+            extra.texture?.let { url ->
+                item { ChuniArtwork(url, appString(R.string.chuni_texture), toast) }
             }
         }
+        if (entry.kind == "partner") item("partner:${entry.id}") { PartnerSection(entry.id, toast) }
         if (title) item { CollectibleInfo(appString(R.string.text_original_text), entry.name, translation?.name, ::copy) }
         if (description.isNotBlank()) item { CollectibleInfo(appString(R.string.text_description), description, entry.descriptionText(translation), ::copy) }
         entry.condition?.takeIf { it.isNotBlank() }?.let { condition ->
             item { CollectibleInfo(appString(R.string.text_how_to_unlock), condition, translation?.condition, ::copy) }
         }
-        listOf("partner" to appString(R.string.text_related_partners), "chara" to appString(R.string.text_related_travel_companions)).forEach { (kind, label) ->
+        listOf(
+            "characters" to appString(R.string.chuni_related_characters),
+            "systemVoice" to appString(R.string.chuni_related_voices),
+            "mapIcon" to appString(R.string.chuni_related_map_icons),
+            "partner" to appString(R.string.text_related_partners),
+            "chara" to appString(R.string.text_related_travel_companions),
+        ).forEach { (kind, label) ->
             val related = associated[kind].orEmpty()
             if (related.isNotEmpty()) item {
                 MochiListSection(header = label) {
@@ -131,9 +166,12 @@ internal fun CollectibleDetailPage(
                 }
             }
         }
+        entry.chuni?.takeIf { it.voices.isNotEmpty() }?.let { extra ->
+            item { SystemVoices(extra, toast) }
+        }
         if (songs.isNotEmpty()) item { MochiListSectionHeader(appString(R.string.text_related_songs)) }
         itemsIndexed(songs) { index, (ref, match) ->
-            if (match == null) {
+            if (match == null || catalog == null) {
                 MochiListSection {
                     MochiListRow(ref.title.ifBlank { "ID ${ref.id}" }, chevron = true, onClick = { unlisted(ref) },
                         subtitle = listOfNotNull(ref.id?.let { "ID $it" }, appString(R.string.text_not_in_the_current_catalog)).joinToString(" · "))
@@ -141,7 +179,7 @@ internal fun CollectibleDetailPage(
             } else {
                 val row = remember(match, profile, catalog) { match.first.asRow(profile, catalog) }
                 val from = "collectible-song:${entry.key}:$index"
-                SongCard(row, Game.MAIMAI, scores, from) { showSong(row.source, from, match.second) }
+                SongCard(row, profile.game, scores, from) { showSong(row.source, from, match.second) }
             }
         }
     }
@@ -149,10 +187,26 @@ internal fun CollectibleDetailPage(
 }
 
 private suspend fun applyCollectible(
-    context: Context, profileId: String, entry: Collectible, save: suspend ((Library) -> Library) -> Unit,
+    context: Context, profileId: String, entry: Collectible, variant: ChuniIllustration?,
+    save: suspend ((Library) -> Library) -> Unit,
 ) {
-    if (entry.kind == "title") {
-        save { library -> library.edit(library.profiles.first { it.id == profileId }.copy(title = entry.name)) }
+    if (entry.kind == "characters" || entry.kind == "namePlate") {
+        val selected = ChuniPreviewAppearance().withItem(entry, variant)
+        val url = if (entry.kind == "characters") selected.characterUrl else selected.namePlateUrl
+        if (url != null) requireNotNull(CollectibleImages.resolve(context, url))
+        save { library ->
+            val owner = library.profiles.first { it.id == profileId }
+            require(owner.game == Game.CHUNITHM)
+            val current = owner.previewAppearance ?: ChuniPreviewAppearance()
+            library.edit(owner.copy(previewAppearance = current.withItem(entry, variant)))
+        }
+        return
+    }
+    if (entry.isTitle) {
+        save { library ->
+            val owner = library.profiles.first { it.id == profileId }
+            library.edit(owner.copy(title = entry.name, trophyId = entry.id.takeIf { entry.kind == "trophy" }))
+        }
         return
     }
     val artwork = requireNotNull(CollectibleImages.resolve(context, requireNotNull(entry.imageUrl)))
@@ -209,15 +263,29 @@ internal fun UnlistedSongPage(
             MochiSurface(Modifier.fillMaxWidth().mochiNavSource(from, 16.dp, surface),
                 shape = RoundedCornerShape(16.dp), color = surface, onClick = { show(item, from) }) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (item.kind == "title") TitleRibbon(item.displayName, item.rare) else Text(item.displayName)
+                    if (item.isTitle) CollectibleTitle(item) else Text(item.displayName)
                     Text("ID ${item.id}", style = MochiTheme.textStyles.footnote)
-                    item.condition?.takeIf { it.isNotBlank() }?.let { condition ->
+                    item.condition?.takeIf { item.kind != "trophy" && it.isNotBlank() }?.let { condition ->
                         Text(condition)
                         item.translations["zh-Hans"]?.condition?.takeIf { it.isNotBlank() && it != condition }?.let {
                             Text(it, color = MochiTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChuniArtwork(url: String, name: String, toast: MochiToastState) {
+    MochiListSection(header = name) {
+        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+            MochiContextMenu(items = jacketMenuItems(url, name) { toast.show(it) },
+                shape = RoundedCornerShape(12.dp), cornerRadius = 12.dp) {
+                var failed by remember(url) { mutableStateOf(false) }
+                if (failed) Text(appString(R.string.text_image_unavailable))
+                else CollectibleImage(url, name, Modifier.size(240.dp)) { failed = true }
             }
         }
     }

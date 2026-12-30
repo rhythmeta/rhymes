@@ -42,6 +42,8 @@ data class BackupProfile(
     @ProtoNumber(17) val title: String = "",
     @ProtoNumber(18) val sgwcmaidBinding: ByteArray = byteArrayOf(),
     @ProtoNumber(19) val gameVersion: String = "",
+    @ProtoNumber(20) val trophyId: Int? = null,
+    @ProtoNumber(21) val previewAppearance: ChuniPreviewAppearance? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -67,7 +69,7 @@ data class BackupProfile(
         if (dfUsername != other.dfUsername) return false
         if (plate != other.plate) return false
         if (gameVersion != other.gameVersion) return false
-        if (title != other.title) return false
+        if (title != other.title || trophyId != other.trophyId || previewAppearance != other.previewAppearance) return false
 
         return true
     }
@@ -91,6 +93,8 @@ data class BackupProfile(
         result = 31 * result + dfUsername.hashCode()
         result = 31 * result + plate.hashCode()
         result = 31 * result + title.hashCode()
+        result = 31 * result + trophyId.hashCode()
+        result = 31 * result + previewAppearance.hashCode()
         result = 31 * result + gameVersion.hashCode()
         return result
     }

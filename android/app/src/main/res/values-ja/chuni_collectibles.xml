@@ -1,0 +1,18 @@
+<resources>
+    <string name="chuni_collectible_hint">名前やIDで称号・キャラクター・ネームプレートなどを検索</string>
+    <string name="chuni_characters">キャラクター</string>
+    <string name="chuni_accessories">アバターアクセサリー</string>
+    <string name="chuni_map_icons">マップアイコン</string>
+    <string name="chuni_system_voices">システムボイス</string>
+    <string name="chuni_ui_frames">フレーム</string>
+    <string name="chuni_versions">バージョン達成</string>
+    <string name="chuni_load_error">コレクションを読み込めませんでした</string>
+    <string name="chuni_cached">更新できないため保存済みのデータを表示しています</string>
+    <string name="chuni_related_characters">関連キャラクター</string>
+    <string name="chuni_illustrator">イラストレーター</string>
+    <string name="chuni_texture">アクセサリーテクスチャ</string>
+    <string name="chuni_related_voices">関連システムボイス</string>
+    <string name="chuni_preview_plate">譜面プレビューのネームプレート</string>
+    <string name="chuni_preview_character">譜面プレビューのキャラクター</string>
+    <string name="chuni_related_map_icons">関連マップアイコン</string>
+</resources>

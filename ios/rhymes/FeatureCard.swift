@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct FeatureCard: View {
+    static let height: CGFloat = 128
+
     let title: String
     let subtitle: String
     let symbol: String
@@ -25,8 +27,9 @@ struct FeatureCard: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.height, alignment: .topLeading)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.05)) }
         .shadow(color: .black.opacity(0.02), radius: 8, y: 4)

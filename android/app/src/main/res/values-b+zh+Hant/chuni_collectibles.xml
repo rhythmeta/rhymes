@@ -1,0 +1,18 @@
+<resources>
+    <string name="chuni_collectible_hint">按名稱或 ID 尋找稱號、角色、姓名框等</string>
+    <string name="chuni_characters">角色</string>
+    <string name="chuni_accessories">虛擬形象配件</string>
+    <string name="chuni_map_icons">地圖圖示</string>
+    <string name="chuni_system_voices">系統語音</string>
+    <string name="chuni_ui_frames">介面邊框</string>
+    <string name="chuni_versions">版本達成</string>
+    <string name="chuni_load_error">收藏品資料載入失敗</string>
+    <string name="chuni_cached">更新失敗，正在顯示本機收藏品資料</string>
+    <string name="chuni_related_characters">關聯角色</string>
+    <string name="chuni_illustrator">繪師</string>
+    <string name="chuni_texture">配件貼圖</string>
+    <string name="chuni_related_voices">關聯系統語音</string>
+    <string name="chuni_preview_plate">譜面預覽姓名框</string>
+    <string name="chuni_preview_character">譜面預覽角色</string>
+    <string name="chuni_related_map_icons">關聯地圖圖示</string>
+</resources>

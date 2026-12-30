@@ -9,6 +9,8 @@ import Shared
 /// still be preparing behind the stage overlay. The fullscreen player is drawn in place (rotating
 /// the logical layout in portrait) so the page, controller and audio session stay alive beneath it.
 struct ChuniChartPreviewView: View {
+    @Environment(AppStore.self) private var store
+    @State private var playerArt = ChuniPlayerArt()
     @State private var model: ChuniChartPreviewViewModel
     @State private var sfxMuted = false
     @State private var boostActive = false
@@ -39,6 +41,17 @@ struct ChuniChartPreviewView: View {
         .statusBarHidden(fullscreen)
         .persistentSystemOverlays(fullscreen ? .hidden : .automatic)
         .task { model.load() }
+        .task {
+            let profile = model.source.profile
+            playerArt.trophy = try? await IosCollectibles.shared.previewTrophy(
+                store: store.updates.chuniCollectibles, profile: profile)
+        }
+        .task {
+            playerArt.plate = await ChuniPlayerArt.image(model.source.profile.previewAppearance?.namePlateUrl)
+        }
+        .task {
+            playerArt.character = await ChuniPlayerArt.image(model.source.profile.previewAppearance?.characterUrl)
+        }
         .onAppear {
             // A chart preview is watched for minutes; the system idle timer must not cut it off.
             UIApplication.shared.isIdleTimerDisabled = true
@@ -170,7 +183,7 @@ struct ChuniChartPreviewView: View {
             settings: model.settings,
             controller: controller,
             playerName: model.playerName,
-            playerTitle: model.source.playerTitle,
+            playerTitle: model.source.playerTitle, playerArt: playerArt,
             playerRating: model.playerRating,
             active: stageVisible && !fullscreen
         )
@@ -220,7 +233,7 @@ struct ChuniChartPreviewView: View {
                 settings: model.settings,
                 controller: controller,
                 playerName: model.playerName,
-                playerTitle: model.source.playerTitle,
+                playerTitle: model.source.playerTitle, playerArt: playerArt,
                 playerRating: model.playerRating,
                 audioPending: model.audioPending,
                 downloadProgress: model.downloadProgress,
@@ -371,5 +384,17 @@ private struct ChuniPreviewTimelines: View {
             ChuniChartRhythmTimeline(data: rhythm, positionMs: position,
                                      speedScale: speedScale, isPlaying: playing)
         }
+    }
+}
+
+struct ChuniPlayerArt {
+    var trophy: Collectible?
+    var plate: CGImage?
+    var character: CGImage?
+
+    nonisolated static func image(_ path: String?) async -> CGImage? {
+        guard let path, let url = URL(string: path),
+              let file = try? await CollectibleImages.shared.file(url) else { return nil }
+        return UIImage(contentsOfFile: file.path(percentEncoded: false))?.cgImage
     }
 }

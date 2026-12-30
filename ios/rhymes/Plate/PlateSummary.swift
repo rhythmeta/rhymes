@@ -2,6 +2,7 @@ import Shared
 import SwiftUI
 
 struct PlateSummary: View {
+    @Environment(AppStore.self) private var store
     let player: Profile
     let catalog: InstalledCatalog
     let group: PlateGroup
@@ -9,9 +10,10 @@ struct PlateSummary: View {
     let progress: IosPlateProgress
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var title: String {
+    private func title(_ version: String) -> String {
         let label = selection.goal.label
-        return player.game == .maimai ? group.prefix + label : "\(label) of \(group.displayName)"
+        if player.game == .maimai { return group.prefix + label }
+        return selection.goal == .forever ? version + " " + label : label + " of " + version
     }
 
     private var subtitle: String {
@@ -28,18 +30,19 @@ struct PlateSummary: View {
         VStack(alignment: .leading, spacing: 14) {
             layout {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.title3.bold())
+                    Text(title(group.displayName)).font(.title3.bold())
                     Text(subtitle).font(.footnote).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(Int(fraction * 100))%").font(.headline.monospacedDigit()).foregroundStyle(accent)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(accent.opacity(0.12), in: .capsule).fixedSize()
             }
-            if let plate = progress.plate {
+            if let plate = player.game == .maimai ? progress.plate : store.chuniCollection.index?.trophy(name: title(group.name)) {
                 NavigationLink {
                     CollectibleDetail(player: player, catalog: catalog, item: plate)
                 } label: {
-                    CollectibleArtwork(item: plate).clipShape(.rect(cornerRadius: 9))
+                    if plate.isTitle { TitleRibbon(item: plate) }
+                    else { CollectibleArtwork(item: plate).clipShape(.rect(cornerRadius: 9)) }
                 }.buttonStyle(.plain).accessibilityLabel(plate.name)
             }
             ProgressView(value: fraction).tint(accent)

@@ -12,39 +12,12 @@ struct ScoreSummaryRow<Badges: View>: View {
     let constant: Double
     var gain: Double? = nil
     @ViewBuilder let badges: () -> Badges
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let ink = ChartInk.chart(level, game: game, scheme: scheme, detail: true)
-        HStack(spacing: 12) {
-            ink.bar.frame(width: 4, height: 40)
-            if let song, let catalog {
-                Jacket(song: song, catalog: catalog, game: game, size: 56, radius: 10)
-            } else {
-                Image(systemName: "music.note").frame(width: 56, height: 56)
-                    .background(.quaternary, in: .rect(cornerRadius: 10))
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                if reduceMotion {
-                    Text(title).font(.subheadline.bold()).lineLimit(1)
-                } else {
-                    MarqueeText(text: title, font: .system(size: 15), fontWeight: .bold).frame(height: 20)
-                }
-                HStack(spacing: 6) {
-                    Text(current?.scoreText ?? "未游玩")
-                        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                    if let current { ScoreRankBadge(rank: ChartDetailsKt.rank(current).name) }
-                }.lineLimit(1).minimumScaleFactor(0.75)
-                badges()
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 2) {
-                RatingValue(game: game, value: rating, size: 18, single: true, gain: gain)
-                Text("定数 \(constant, specifier: "%.1f")").font(.system(size: 11)).foregroundStyle(.secondary)
-            }.fixedSize()
+        ScoreEntryRow(game: game, catalog: catalog, song: song, title: title, level: level,
+                      current: current, missingScore: "未游玩", badges: badges) {
+            RatingValue(game: game, value: rating, size: 18, single: true, gain: gain)
+            Text("定数 \(constant, specifier: "%.1f")").font(.system(size: 11)).foregroundStyle(.secondary)
         }
-        .padding(.vertical, 6).contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(BestPosterKt.posterDifficulty(value: level).uppercased())
     }
 }

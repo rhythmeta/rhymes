@@ -87,7 +87,7 @@ internal object BestTableImageExporter {
         private val userName: String,
         private val avatarPath: String?,
         private val date: LocalDate,
-        darkTheme: Boolean,
+        private val darkTheme: Boolean,
         private val appIcon: Drawable?,
         assets: AssetManager,
     ) : PosterPainter(assets, darkTheme) {
@@ -235,12 +235,13 @@ internal object BestTableImageExporter {
             val width = measure(text, size, weight, tracking)
             val left = LOGICAL_WIDTH - 42f - width
             applyText(size, Color.WHITE, weight)
+            val gradient = RatingBadgeColors.chunithmPoster(rating, darkTheme)
             paint.shader = LinearGradient(
                 left,
                 baseline - size * 0.9f,
-                left + max(width, 1f),
+                if (gradient.vertical) left else left + max(width, 1f),
                 baseline,
-                ratingGradientColors(rating),
+                gradient.colors.toIntArray(),
                 null,
                 Shader.TileMode.CLAMP,
             )
@@ -608,22 +609,6 @@ internal object BestTableImageExporter {
         private fun difficultyOrder(value: String): Int = DIFFICULTY_ORDER.indexOf(value)
 
         private fun difficultyColor(value: String): Int = DIFFICULTY_COLORS[value] ?: DIFFICULTY_COLORS.getValue("master")
-
-        private fun ratingTierColor(value: Double): Int = when {
-            value >= 13.25 -> 0xFFA8ADB2.toInt()
-            value >= 12.0 -> 0xFFB08356.toInt()
-            value >= 10.0 -> 0xFFA98AC4.toInt()
-            value >= 7.0 -> 0xFFC2837F.toInt()
-            value >= 4.0 -> 0xFFC69552.toInt()
-            else -> 0xFF85A878.toInt()
-        }
-
-        private fun ratingGradientColors(value: Double): IntArray = when {
-            value >= 16.0 -> intArrayOf(0xFFD4808D.toInt(), 0xFFC5A76B.toInt(), 0xFF91AF70.toInt(), 0xFF71AAA0.toInt(), 0xFF7F9DB9.toInt(), 0xFFAB8EAE.toInt())
-            value >= 15.25 -> intArrayOf(0xFF9DAFBB.toInt(), 0xFFDFE7EC.toInt(), 0xFF8E9DAA.toInt())
-            value >= 14.5 -> intArrayOf(0xFFB7944C.toInt(), 0xFFD2B478.toInt(), 0xFFAE8B41.toInt())
-            else -> intArrayOf(ratingTierColor(value), ratingTierColor(value))
-        }
 
         private fun lampTone(type: String): Pair<Int, Int>? = when (type) {
             "CATASTROPHY" -> 0xFFA97CC4.toInt() to 0xFFB48CCB.toInt()

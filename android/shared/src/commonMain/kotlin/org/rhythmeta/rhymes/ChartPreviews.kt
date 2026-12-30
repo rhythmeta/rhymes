@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import org.rhythmeta.rhymes.preview.chuni.*
 import org.rhythmeta.rhymes.preview.mai.*
 
-private const val CHUNI_ASSETS = "https://chusandump.rhythmeta.org"
+internal const val CHUNI_ASSETS = "https://chusandump.rhythmeta.org"
 
 fun Profile.chuniPreviewTitle(): String =
     title.trim().replace('\r', ' ').replace('\n', ' ').ifBlank { "NEW COMER" }

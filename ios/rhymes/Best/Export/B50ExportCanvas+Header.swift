@@ -55,8 +55,11 @@ nonisolated extension B50ExportCanvas {
              weight: 700, maxWidth: 430)
         text(document.labels.version, x: 126, baseline: 108, size: 11, color: palette.secondary,
              weight: 500, maxWidth: 540)
+        let chuni = document.mai ? nil : RatingBadgeColors.shared.chunithmPoster(rating: document.rating, darkTheme: palette.dark)
+        let colors = chuni?.colors.map { B50ExportPalette.color(rgb: $0.uint32Value) }
+            ?? palette.ratingColors(Int(document.rating))
         text(document.ratingLabel, x: width - 42, baseline: 145, size: 94, color: palette.primary,
-             weight: 800, alignment: .right, tracking: -5, gradient: document.mai ? palette.ratingColors(Int(document.rating)) : B50ExportPalette.chuniColors(document.rating))
+             weight: 800, alignment: .right, tracking: -5, gradient: colors, vertical: chuni?.vertical ?? false)
         line(from: CGPoint(x: 44, y: 165), to: CGPoint(x: width - 44, y: 165), color: alpha(palette.accent, 0.17))
     }
 

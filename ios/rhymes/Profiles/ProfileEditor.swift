@@ -99,7 +99,7 @@ struct ProfileEditor: View {
         let profile = Profile(id: original?.id ?? UUID().uuidString, name: trimmed, game: game, server: server,
                               title: title.trimmingCharacters(in: .whitespacesAndNewlines), gameVersion: version,
                               avatarFile: bytes == nil ? avatar : UUID().uuidString, sourceId: original?.sourceId,
-                              createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000))
+                              createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000), trophyId: nil, previewAppearance: nil)
         do {
             try store.commit(profile, original: original, image: bytes, prepare: prepare)
             saved()

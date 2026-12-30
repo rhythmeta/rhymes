@@ -1,0 +1,18 @@
+<resources>
+    <string name="chuni_collectible_hint">Find titles, characters and nameplates by name or ID</string>
+    <string name="chuni_characters">Characters</string>
+    <string name="chuni_accessories">Avatar accessories</string>
+    <string name="chuni_map_icons">Map icons</string>
+    <string name="chuni_system_voices">System voices</string>
+    <string name="chuni_ui_frames">UI frames</string>
+    <string name="chuni_versions">Version goals</string>
+    <string name="chuni_load_error">Could not load collectibles</string>
+    <string name="chuni_cached">Update failed. Showing cached collectibles.</string>
+    <string name="chuni_related_characters">Related characters</string>
+    <string name="chuni_illustrator">Illustrator</string>
+    <string name="chuni_texture">Accessory texture</string>
+    <string name="chuni_related_voices">Related system voices</string>
+    <string name="chuni_preview_plate">preview nameplate</string>
+    <string name="chuni_preview_character">preview character</string>
+    <string name="chuni_related_map_icons">Related map icons</string>
+</resources>

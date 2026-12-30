@@ -7,7 +7,12 @@ actor CollectibleImages {
 
     func file(_ url: URL) async throws -> URL {
         if let task = pending[url] { return try await task.value }
-        let folder = URL.applicationSupportDirectory.appending(path: "rhymes/catalogs/maimai/collectible-images")
+        if url.absoluteString == "asset:///collectibles/114514.png" {
+            guard let file = Bundle.main.url(forResource: "114514", withExtension: "png") else { throw URLError(.fileDoesNotExist) }
+            return file
+        }
+        let game = url.host == "chusandump.rhythmeta.org" ? "chunithm" : "maimai"
+        let folder = URL.applicationSupportDirectory.appending(path: "rhymes/catalogs/\(game)/collectible-images")
             .appending(path: url.deletingLastPathComponent().lastPathComponent)
         let file = folder.appending(path: url.lastPathComponent)
         if UIImage(contentsOfFile: file.path(percentEncoded: false)) != nil { return file }
@@ -58,6 +63,8 @@ struct CollectibleArtwork: View {
     let item: Collectible
     private var ratio: CGFloat {
         switch item.kind {
+        case "uiframe": 764 / 140
+        case "namePlate": 576 / 228
         case "plate": 720 / 116
         case "frame": 1080 / 452
         default: 1
@@ -71,5 +78,39 @@ struct CollectibleArtwork: View {
                 CollectibleImage(url: url) { missing }
             } else { missing }
         }.accessibilityHidden(true)
+    }
+}
+
+struct ArtworkActions: ViewModifier {
+    let path: String?
+    let toast: DetailToast
+    @State private var artwork: URL?
+
+    func body(content: Content) -> some View {
+        content.contextMenu { imageMenu }
+            .task(id: path) {
+                artwork = nil
+                guard let path, let url = URL(string: path) else { return }
+                let file = try? await CollectibleImages.shared.file(url)
+                if !Task.isCancelled { artwork = file }
+            }
+    }
+
+    @ViewBuilder private var imageMenu: some View {
+        if let artwork, let image = UIImage(contentsOfFile: artwork.path(percentEncoded: false)) {
+            Button("复制图片", systemImage: "doc.on.doc") {
+                UIPasteboard.general.image = image
+                toast.show("已复制")
+            }
+            Button("保存图片", systemImage: "square.and.arrow.down") {
+                Task {
+                    do {
+                        try await BestImageExport.saveToAlbum(artwork)
+                        toast.show("已保存到相册")
+                    } catch { toast.show("无法保存图片") }
+                }
+            }
+            ShareLink(item: artwork) { Label("分享图片", systemImage: "square.and.arrow.up") }
+        }
     }
 }

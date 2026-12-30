@@ -33,10 +33,20 @@ class Collectible(
     val kind: String, val id: Int, val name: String = "", val rare: String? = null,
     val image: String? = null, val condition: String? = null, val genre: String? = null,
     val description: String? = null, val translations: Map<String, CollectibleTranslation> = emptyMap(),
-    val songs: List<CollectibleSong> = emptyList(),
+    val songs: List<CollectibleSong> = emptyList(), val chuni: ChuniExtras? = null,
 ) {
+    val isTitle get() = kind == "title" || kind == "trophy"
+    val filterTier get() = if (kind != "trophy") rare else when {
+        condition?.contains("ALL JUSTICE") == true && rare in setOf("1", "2", "4", "6", "8") -> "aj"
+        rare in setOf("13", "14", "15", "16", "17") -> "character"
+        rare in setOf("18", "19", "20", "23") -> "version"
+        rare in setOf("0", "1", "2", "3", "5", "7") -> "normal"
+        else -> "other"
+    }
     val key get() = "$kind/$id"
     val imageUrl: String? get() {
+        if (kind == "characters" && id == PREVIEW_PENGUIN_ID) return PREVIEW_PENGUIN_IMAGE
+        if (kind in chuniCollectibleKinds) return chuniImageUrl(kind, image)
         val extension = if (kind == "icon") "png" else "webp"
         return if (image == "$key.$extension" && kind in collectibleKinds) "$MAI_ASSETS/collections/$image" else null
     }
@@ -49,7 +59,7 @@ class Collectible(
             .distinct().joinToString("\n")
 
     fun relatedSongs(): List<CollectibleSong> {
-        if (songs.isNotEmpty()) return songs
+        if (kind == "trophy" || songs.isNotEmpty()) return songs
         val source = condition ?: return emptyList()
         var start = 0
         return chartMarker.findAll(source).mapNotNull { marker ->
@@ -61,6 +71,38 @@ class Collectible(
     }
 
     fun relatedItems(all: List<Collectible>): List<Collectible> {
+        if (kind == "characters" || kind == "systemVoice" || kind == "mapIcon") {
+            // Icons and voices have independent IDs. Match complete names, including
+            // rank aliases, without merging unrelated editions of the same group.
+            val characters = all.filter { it.kind == "characters" }
+            val aliases = characters.asSequence().filter { !it.chuni?.variants.isNullOrEmpty() }
+                .groupBy { it.name.substringBefore('／') }
+
+            fun matches(character: Collectible, item: Collectible): Boolean {
+                if (item.id == 99996 || item.name.isBlank()) return false
+                if (item.kind == "mapIcon") {
+                    if (item.id == 1) return false
+                    // The anniversary icons have no corresponding anniversary portraits.
+                    if (item.name.endsWith("／10周年")) {
+                        return character.name == item.name || character.name == item.name.removeSuffix("／10周年")
+                    }
+                }
+                val base = character.name.substringBefore('／')
+                return item.name == character.name || item.name == base ||
+                    aliases[base].orEmpty().any { source ->
+                        source.chuni?.variants?.any { it.charaName == item.name } == true
+                    }
+            }
+            return if (kind == "characters") {
+                all.filter { (it.kind == "systemVoice" || it.kind == "mapIcon") && matches(this, it) }
+            } else {
+                characters.filter { matches(it, this) }.sortedByDescending { it.name == name }
+            }
+        }
+        if (kind == "trophy") {
+            val names = chuni?.characters ?: return emptyList()
+            return all.filter { it.kind == "characters" && it.name in names }
+        }
         if (kind != "title" || condition.isNullOrBlank()) return emptyList()
         return all.filter { item ->
             item.name.isNotEmpty() && item.name in condition && (item.kind == "partner" ||
@@ -92,11 +134,13 @@ data class CollectibleQuery(
         val exact = term.toIntOrNull()
         fun matches(value: String?) = value != null && term in SearchTextNormalizer.normalize(value)
         val filtered = items.filter { item ->
-            if (item.kind != kind || kind == "title" && rarity != null && item.rare != rarity) return@filter false
+            if (item.kind != kind || item.isTitle && rarity != null && item.filterTier != rarity) return@filter false
             if (term.isEmpty()) return@filter text.isEmpty() || item.name.isNotEmpty() && item.name.isBlank()
             item.id == exact || term in item.id.toString() || matches(item.name) ||
                 item.name.isBlank() && blankNames.any(::matches) || matches(item.condition) ||
-                matches(item.description) || matches(item.genre) || item.translations.values.any {
+                matches(item.description) || matches(item.genre) || matches(item.chuni?.illustrator) ||
+                item.chuni?.variants?.any { matches(it.charaName) } == true ||
+                item.chuni?.characters?.any(::matches) == true || item.translations.values.any {
                     matches(it.name) || matches(it.condition) || matches(it.description) || matches(it.genre)
                 }
         }

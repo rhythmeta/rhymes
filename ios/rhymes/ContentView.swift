@@ -19,7 +19,7 @@ struct ContentView: View {
                 let key = PreparedSongs.Key(catalog: store.state(player.game).catalog, player: player)
                 TabView {
                     Tab("主页", systemImage: "house") {
-                        NavigationStack { Home(player: player) }
+                        HomeStack(player: player)
                     }
                     Tab("扫描", systemImage: "viewfinder") {
                         NavigationStack {

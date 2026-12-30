@@ -191,6 +191,8 @@ nonisolated final class ChuniHudArt: @unchecked Sendable {
     nonisolated struct Sprite {
         let image: CGImage
         let dst: CGRect
+        var atlasIndex = -1
+        var isTitle: Bool { atlasIndex == 4 && image.width == 608 && image.height == 72 }
     }
 
     nonisolated struct Digits {
@@ -266,6 +268,7 @@ nonisolated final class ChuniHudArt: @unchecked Sendable {
     }
 
     let fixed: [Sprite]
+    var titleBounds: CGRect? { fixed.first(where: \.isTitle)?.dst }
     let difficulty: [[Sprite]]
     let mirror: [[Sprite]]
     let speed: [[Sprite]]
@@ -340,14 +343,15 @@ nonisolated final class ChuniHudArt: @unchecked Sendable {
                             y: CGFloat(dstTop),
                             width: CGFloat(dstRight - dstLeft),
                             height: CGFloat(dstBottom - dstTop)
-                        )
+                        ), atlasIndex: imageIndex
                     )
                 )
             }
             return sprites
         }
 
-        fixed = try readGroup()
+        // HudRating supplies the matching label alongside the digits.
+        fixed = try readGroup().filter { !($0.atlasIndex == 5 && $0.dst == CGRect(x: 148, y: 144, width: 68, height: 28)) }
 
         func readGroupList() throws -> [[Sprite]] {
             let count = Int(try reader.readInt32())

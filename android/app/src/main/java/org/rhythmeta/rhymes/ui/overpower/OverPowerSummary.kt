@@ -21,7 +21,9 @@ import java.util.Locale
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.ui.components.Symbol
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.shape.MochiCapsule
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -32,12 +34,10 @@ internal fun OverPowerSummaryCard(
     coverageLabel: String,
     recordedCount: Int,
     totalCount: Int,
-    scopeName: String? = null,
 ) {
     MochiSurface(Modifier.fillMaxWidth(), shape = MochiRoundedRectangle(18.dp),
         color = MochiDefaults.groupedContainer()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (scopeName != null) Text(scopeName, style = MochiTheme.textStyles.footnote)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -53,6 +53,52 @@ internal fun OverPowerSummaryCard(
             }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(MochiTheme.colorScheme.onSurface.copy(alpha = .08f)))
             Text(nextGoal(points), style = MochiTheme.textStyles.subhead)
+        }
+    }
+}
+
+@Composable
+internal fun OverPowerLevelSummaryCard(group: OverPowerLevel, scopeName: String) {
+    val points = group.points
+    val colors = MochiTheme.colorScheme
+    val type = MochiTheme.textStyles
+    val track = colors.onSurface.copy(alpha = .10f)
+    val fraction = (points.percent / 100).toFloat().coerceIn(0f, 1f)
+    val minMetricWidth = with(LocalDensity.current) { 128.sp.toDp() }
+    MochiSurface(Modifier.fillMaxWidth(), shape = MochiRoundedRectangle(18.dp),
+        color = MochiDefaults.groupedContainer()) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(scopeName, style = type.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.padding(end = 12.dp).background(track, MochiCapsule)
+                        .padding(horizontal = 10.dp, vertical = 5.dp))
+                Text("${appString(R.string.op_chart_count)} ${group.recordedCount} / ${group.charts.size}",
+                    style = type.subhead, color = colors.onSurfaceVariant)
+            }
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(overPowerPercent(points.percent),
+                        style = type.navTitle.copy(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold))
+                    Text(appString(R.string.op_rate), style = type.subhead, color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Box(Modifier.fillMaxWidth().height(7.dp).background(track, MochiCapsule)) {
+                    Spacer(Modifier.fillMaxWidth(fraction).fillMaxHeight()
+                        .background(overPowerTierBrush(points.tier), MochiCapsule))
+                }
+            }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val metric = Modifier.weight(1f).widthIn(min = minMetricWidth)
+                SummaryMetric(appString(R.string.op_earned), overPowerNumber(points.earned), metric)
+                SummaryMetric(appString(R.string.op_maximum), overPowerNumber(points.maximum), metric)
+            }
+            Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.onSurface.copy(alpha = .08f)))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Symbol(if (points.pointsToNext > 0) "target" else "circle-check", colors.onSurfaceVariant, 16)
+                Text(nextGoal(points), style = type.subhead, color = colors.onSurfaceVariant)
+            }
         }
     }
 }
@@ -81,8 +127,8 @@ private fun RateRing(points: OverPowerPoints) {
 }
 
 @Composable
-private fun SummaryMetric(label: String, value: String) {
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
+private fun SummaryMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
         Text(label, style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MochiTheme.textStyles.body.copy(fontWeight = FontWeight.SemiBold))
     }

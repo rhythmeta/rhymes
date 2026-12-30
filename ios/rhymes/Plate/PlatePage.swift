@@ -13,6 +13,9 @@ struct PlatePage: View {
                 MissingCatalog(game: player.game)
             }
         }
+        .task {
+            if player.game == .chunithm { await store.chuniCollection.load(store.updates.chuniCollectibles) }
+        }
         .navigationTitle("牌子进度")
         .navigationBarTitleDisplayMode(.large)
     }

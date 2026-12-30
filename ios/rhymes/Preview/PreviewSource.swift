@@ -8,6 +8,7 @@ nonisolated struct PreviewSource: @unchecked Sendable {
     let game: Game
     let type: String
     let jacket: URL?
+    let profile: Profile
     let player: String
     let playerTitle: String
     let rating: Double
@@ -20,6 +21,7 @@ nonisolated struct PreviewSource: @unchecked Sendable {
         game = profile.game
         self.type = type
         jacket = detail.url
+        self.profile = profile
         player = profile.name
         playerTitle = profile.chuniPreviewTitle()
         rating = store.library?.best(profile: profile, catalog: data.catalog,

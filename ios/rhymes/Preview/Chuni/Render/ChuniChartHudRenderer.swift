@@ -1,10 +1,11 @@
 import CoreGraphics
 import Foundation
+import Shared
 import SwiftUI
 
 // HUD overlay drawn with SwiftUI GraphicsContext from the decoded CHA4 HUD sprites and
 // ImageIO atlases. Port of the Android ChartHud (sprite groups, digit layout, cover quads,
-// WE tag gradient, player name, rating tier gradient, title/artist, clipped slots).
+// WE tag gradient, player name, rating sprites, title/artist, clipped slots).
 
 nonisolated struct ChuniChartHudState: Equatable, Sendable {
     var version = ""
@@ -19,65 +20,11 @@ nonisolated struct ChuniChartHudState: Equatable, Sendable {
     var score: Int = 0
     var playerName: String = ""
     var playerRating: Double = 0
+    var plate: CGImage?
+    var character: CGImage?
 }
 
-/// Rating tier colors shared with the Android `PlayerRatingColors.kt` HUD material.
-nonisolated enum ChuniChartHudPalette {
-    /// 0xRRGGBB tier color for the CHUNITHM 0-17 rating scale.
-    static func tierColor(_ rating: Double) -> UInt32 {
-        if rating >= 16.0 { return 0xFF6100 }
-        if rating >= 15.25 { return 0xE5E4E2 }
-        if rating >= 14.50 { return 0xFFD700 }
-        if rating >= 13.25 { return 0xC0C0C0 }
-        if rating >= 12.00 { return 0xCD7F32 }
-        if rating >= 10.00 { return 0xD084FF }
-        if rating >= 7.00 { return 0xFF5E5E }
-        if rating >= 4.00 { return 0xFF9500 }
-        return 0x46D246
-    }
-
-    private static func themed(_ rgb: UInt32, darkTheme: Bool) -> UInt32 {
-        if darkTheme { return rgb }
-        let red = (rgb >> 16) & 0xFF
-        let green = (rgb >> 8) & 0xFF
-        let blue = rgb & 0xFF
-        let r = UInt32((Double(red) * 0.72).rounded())
-        let g = UInt32((Double(green) * 0.72).rounded())
-        let b = UInt32((Double(blue) * 0.72).rounded())
-        return (min(r, 255) << 16) | (min(g, 255) << 8) | min(b, 255)
-    }
-
-    /// Returns the gradient stop colors and whether they run vertically.
-    static func gradient(_ rating: Double, darkTheme: Bool) -> (colors: [UInt32], vertical: Bool) {
-        let raw: [UInt32]
-        let vertical: Bool
-        if rating >= 16.0 {
-            raw = [0xFF5E5E, 0xFFBA5E, 0xFFF75E, 0x5EFF5E, 0x5EBAFF, 0xBA5EFF, 0xFF5EBA]
-            vertical = false
-        } else if rating >= 15.25 {
-            raw = [0xD3D3D3, 0xFFFFFF, 0xD3D3D3]
-            vertical = false
-        } else if rating >= 14.50 {
-            raw = [0xFFD700, 0xFFA500]
-            vertical = true
-        } else {
-            let color = tierColor(rating)
-            raw = [color, color]
-            vertical = false
-        }
-        return (raw.map { themed($0, darkTheme: darkTheme) }, vertical)
-    }
-
-    static func color(_ rgb: UInt32) -> Color {
-        Color(
-            red: Double((rgb >> 16) & 0xFF) / 255.0,
-            green: Double((rgb >> 8) & 0xFF) / 255.0,
-            blue: Double(rgb & 0xFF) / 255.0
-        )
-    }
-}
-
-/// Draws one HUD frame into a SwiftUI canvas. Holds only immutable decoded art + caches.
+/// Draws one HUD frame into a SwiftUI canvas. Caches decoded art and player rating glyphs.
 @MainActor
 final class ChuniChartHudRenderer {
     private enum TextAlignment {
@@ -91,6 +38,8 @@ final class ChuniChartHudRenderer {
     private let digitImages: [[CGImage]]
     private let justiceGlyphs: [CGImage]
     private let weTile: CGImage?
+    private var cachedRating: Double?
+    private var ratingSprites: [ChuniHudArt.Sprite] = []
 
     private static let justiceCriticalColor = (r: UInt8(0xF0), g: UInt8(0xCA), b: UInt8(0x22))
     static let inkDark = Color(red: 23.0 / 255.0, green: 23.0 / 255.0, blue: 23.0 / 255.0)
@@ -137,7 +86,7 @@ final class ChuniChartHudRenderer {
             drawGroup(hud.difficulty[state.difficulty], in: context, sx: sx, sy: sy)
         }
         context.draw(Image(decorative: hud.frame(for: state.version), scale: 1), in: rect(578, 36, 1342, 176))
-        drawGroup(hud.fixed, in: context, sx: sx, sy: sy)
+        drawGroup(hud.fixed, in: context, sx: sx, sy: sy, player: state)
         if let jacket {
             context.draw(Image(decorative: jacket, scale: 1), in: rect(1373, 51, 1489, 167))
         }
@@ -207,15 +156,22 @@ final class ChuniChartHudRenderer {
         }
     }
 
-    private func drawGroup(_ sprites: [ChuniHudArt.Sprite], in context: GraphicsContext, sx: CGFloat, sy: CGFloat) {
+    private func drawGroup(_ sprites: [ChuniHudArt.Sprite], in context: GraphicsContext, sx: CGFloat, sy: CGFloat,
+                           player: ChuniChartHudState? = nil) {
         for sprite in sprites {
+            var image = sprite.image
+            if let player {
+                if sprite.isTitle { continue }
+                if sprite.atlasIndex == 2 { image = player.plate ?? image }
+                if sprite.atlasIndex == 6 { image = player.character ?? image }
+            }
             let dst = sprite.dst
             guard dst.width > 0, dst.height > 0 else { continue }
             let target = CGRect(
                 x: dst.minX * sx, y: dst.minY * sy,
                 width: dst.width * sx, height: dst.height * sy
             )
-            context.draw(Image(decorative: sprite.image, scale: 1), in: target)
+            context.draw(Image(decorative: image, scale: 1), in: target)
         }
     }
 
@@ -298,35 +254,24 @@ final class ChuniChartHudRenderer {
         return Int(base)
     }
 
-    /// Player rating with the tier material (0.72-scaled colors, gold->orange vertical gradient
-    /// for the 14.50..15.24 tier, horizontal for the others).
     private func drawRating(_ rating: Double, in context: GraphicsContext, sx: CGFloat, sy: CGFloat) {
-        let text = String(format: "%.2f", rating)
-        let fontText = Text(text).font(.system(size: 20 * sy, weight: .bold))
-        let probe = context.resolve(fontText)
-        let measured = probe.measure(in: CGSize(width: 10000, height: 10000))
-        let ascent = probe.firstBaseline(in: measured)
-        let descent = max(measured.height - ascent, 0)
-        let baselineY = 163 * sy
-        let gradient = ChuniChartHudPalette.gradient(rating, darkTheme: false)
-        let colors = gradient.colors.map { ChuniChartHudPalette.color($0) }
-        let shading: GraphicsContext.Shading
-        if gradient.vertical {
-            shading = .linearGradient(
-                Gradient(colors: colors),
-                startPoint: CGPoint(x: 0, y: baselineY - ascent),
-                endPoint: CGPoint(x: 0, y: baselineY + descent)
-            )
-        } else {
-            shading = .linearGradient(
-                Gradient(colors: colors),
-                startPoint: CGPoint(x: 220 * sx, y: 0),
-                endPoint: CGPoint(x: 220 * sx + measured.width, y: 0)
-            )
+        guard hud.images.indices.contains(5) else { return }
+        if cachedRating != rating {
+            let layout = HudRating(value: rating)
+            let tint = layout.tint
+            ratingSprites = layout.glyphs.compactMap { glyph in
+                let crop = CGRect(x: Int(glyph.left), y: Int(glyph.top), width: Int(glyph.width), height: 28)
+                guard var image = hud.images[5].cropping(to: crop) else { return nil }
+                if tint != 0xFFFFFF {
+                    image = Self.tintedImage(image, red: UInt8(tint >> 16), green: UInt8((tint >> 8) & 255),
+                                             blue: UInt8(tint & 255), multiply: true) ?? image
+                }
+                let dst = CGRect(x: Int(glyph.x), y: Int(glyph.y), width: Int(glyph.width), height: 28)
+                return ChuniHudArt.Sprite(image: image, dst: dst)
+            }
+            cachedRating = rating
         }
-        var resolved = context.resolve(fontText)
-        resolved.shading = shading
-        context.draw(resolved, at: CGPoint(x: 220 * sx, y: baselineY - ascent), anchor: .topLeading)
+        drawGroup(ratingSprites, in: context, sx: sx, sy: sy)
     }
 
     /// WORLD'S END level tag: bold 40pt text filled with the 40x40 four-corner gradient tile the
@@ -347,7 +292,7 @@ final class ChuniChartHudRenderer {
                 scale: sy
             )
         } else {
-            resolved.shading = .color(ChuniChartHudPalette.color(0xC20E7E))
+            resolved.shading = .color(Color(red: 194 / 255, green: 14 / 255, blue: 126 / 255))
         }
         // Android: baseline = 73 + 20 - (ascent + descent) / 2 with ascent negative and descent
         // positive, i.e. the line box is centred on the 40-unit tile.
@@ -364,8 +309,8 @@ final class ChuniChartHudRenderer {
 
     // MARK: Offscreen helpers
 
-    /// Porter-Duff SRC_IN tint: keep glyph alpha, replace color (JUSTICE CRITICAL digits).
-    private static func tintedImage(_ image: CGImage, red: UInt8, green: UInt8, blue: UInt8) -> CGImage? {
+    /// Replace the combo digit color or multiply the neutral rating face to preserve its outline.
+    private static func tintedImage(_ image: CGImage, red: UInt8, green: UInt8, blue: UInt8, multiply: Bool = false) -> CGImage? {
         let width = image.width
         let height = image.height
         guard width > 0, height > 0 else { return nil }
@@ -379,6 +324,14 @@ final class ChuniChartHudRenderer {
                       bytesPerRow: width * 4, space: colorSpace, bitmapInfo: info
                   ) else { return false }
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            if multiply {
+                for i in stride(from: 0, to: raw.count, by: 4) {
+                    raw[i] = UInt8(Int(raw[i]) * Int(red) / 255)
+                    raw[i + 1] = UInt8(Int(raw[i + 1]) * Int(green) / 255)
+                    raw[i + 2] = UInt8(Int(raw[i + 2]) * Int(blue) / 255)
+                }
+                return true
+            }
             context.setBlendMode(.sourceIn)
             context.setFillColor(
                 red: CGFloat(red) / 255.0, green: CGFloat(green) / 255.0, blue: CGFloat(blue) / 255.0, alpha: 1

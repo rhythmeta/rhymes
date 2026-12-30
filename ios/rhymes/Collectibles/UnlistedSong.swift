@@ -13,9 +13,35 @@ struct UnlistedSongLabel: View {
     }
 }
 
+struct UnlistedSongCard: View {
+    let ref: CollectibleSong
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "music.note")
+                .font(.title2).foregroundStyle(.secondary)
+                .frame(width: 52, height: 52)
+                .background(.quaternary, in: .rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            UnlistedSongLabel(ref: ref)
+                .font(.system(size: 15, weight: .semibold))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.footnote.bold()).foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 12).padding(.horizontal, 14)
+        .background(.ultraThinMaterial, in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.secondary.opacity(0.12)) }
+        .contentShape(.rect)
+    }
+}
+
 struct UnlistedSong: View {
     let player: Profile
-    let catalog: InstalledCatalog
+    @Environment(AppStore.self) private var store
+    let catalog: InstalledCatalog?
     let ref: CollectibleSong
     @State private var linked: [Collectible] = []
 
@@ -29,9 +55,9 @@ struct UnlistedSong: View {
                             CollectibleDetail(player: player, catalog: catalog, item: item)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                if item.kind == "title" { TitleRibbon(item: item) } else { Text(item.displayName) }
+                                if item.isTitle { TitleRibbon(item: item) } else { Text(item.displayName) }
                                 Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
-                                if let text = item.condition, !text.isEmpty {
+                                if item.kind != "trophy", let text = item.condition, !text.isEmpty {
                                     Text(text)
                                     if let translated = item.translations["zh-Hans"]?.condition,
                                        translated != text, !translated.isEmpty {
@@ -46,6 +72,6 @@ struct UnlistedSong: View {
         }
         .navigationTitle("歌曲详情")
         .navigationBarTitleDisplayMode(.large)
-        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, ref: ref)) ?? [] }
+        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, index: player.game == .maimai ? nil : store.chuniCollection.index, ref: ref)) ?? [] }
     }
 }

@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -12,11 +11,31 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import androidx.compose.ui.graphics.toArgb
 import java.io.DataInputStream
-import java.util.Locale
 import org.rhythmeta.rhymes.preview.chuni.PreviewChart
-import org.rhythmeta.rhymes.RatingBadgeColors
+
+// The bundled title atlas has 72-pixel strips on a 75-pixel pitch. Special
+// titles use the same visible rectangle, with effect masks below it.
+internal class HudTitle(rarity: String?, val artwork: Bitmap?, val showText: Boolean) {
+    private val row = if (artwork != null) 0 else when (rarity?.toIntOrNull()) {
+        1 -> 1
+        2 -> 2
+        3, 4 -> 3
+        5, 6, 13 -> 4
+        7, 14 -> 5
+        9 -> 6
+        10 -> 7
+        11 -> 8
+        15 -> 9
+        16 -> 10
+        17 -> 11
+        8 -> 12
+        else -> 0
+    }
+    val src = Rect(0, row * 75, 608, row * 75 + 72)
+}
+
+internal class HudPlayerArt(val title: HudTitle?, val namePlate: Bitmap?, val character: Bitmap?)
 
 internal class HudArt(data: DataInputStream, private val frames: Map<Int, Bitmap>) {
     fun frameFor(version: String): Bitmap {
@@ -88,7 +107,18 @@ internal class HudArt(data: DataInputStream, private val frames: Map<Int, Bitmap
         Sprite(images[0], Rect(1590, 57, 1590 + width, 73), RectF(1765f, 44f, 1765f + width, 60f))
     }
 
-    val fixed = data.group()
+    private val ratingAtlas = images[5]
+    val fixed = data.group().filterNot { it.image === ratingAtlas && it.src == Rect(480, 112, 548, 140) }
+
+    fun ratingSprites(rating: HudRating) = rating.glyphs.map { glyph ->
+        val src = Rect(glyph.left, glyph.top, glyph.left + glyph.width, glyph.top + 28)
+        val dst = RectF(glyph.x.toFloat(), glyph.y.toFloat(), (glyph.x + glyph.width).toFloat(), glyph.y + 28f)
+        Sprite(ratingAtlas, src, dst)
+    }
+
+    val namePlate = fixed.single { it.image === images[2] }
+    val character = fixed.single { it.image === images[6] }
+    val titleStrip = fixed.single { it.image === images[4] && it.src == Rect(0, 0, 608, 72) }
     val difficulty = List(data.readInt()) { data.group() }
     val mirror = List(data.readInt()) { data.group() }
     val speed = List(data.readInt()) { data.group() }
@@ -105,11 +135,16 @@ internal class ChartHud(
     private val camera: PlayCamera,
     private val jacket: Bitmap?,
     private val playerName: String = "",
-    private val playerRating: Double = 0.0,
+    playerRating: Double = 0.0,
 ) {
     // hud/scene primitive 298 occupies the same rectangle as fallback 297.
     private val jacketBounds = RectF(1373f, 51f, 1489f, 167f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val rating = HudRating(playerRating)
+    private val ratingSprites = art.ratingSprites(rating)
+    private val ratingPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
+        if (rating.tint != 0xFFFFFF) colorFilter = PorterDuffColorFilter(rating.tint or 0xFF000000.toInt(), PorterDuff.Mode.MULTIPLY)
+    }
     private val frame = art.frameFor(chart.version)
     private val frameBounds = RectF(578f, 36f, 1342f, 176f)
     private val dst = RectF()
@@ -130,7 +165,7 @@ internal class ChartHud(
         }
     }
 
-    fun draw(c: Canvas, now: Float, speed: Int, mirror: Boolean) {
+    fun draw(c: Canvas, now: Float, speed: Int, mirror: Boolean, player: HudPlayerArt? = null) {
         c.save()
         c.scale(camera.width / 1920f, camera.height / 1080f)
         paint.color = 0xff000000.toInt()
@@ -138,7 +173,18 @@ internal class ChartHud(
         paint.color = -1
         drawGroup(c, art.difficulty[chart.difficulty])
         c.drawBitmap(frame, null, frameBounds, paint)
-        drawGroup(c, art.fixed)
+        val title = player?.title
+        for (sprite in art.fixed) {
+            when {
+                sprite === art.namePlate && player?.namePlate != null ->
+                    c.drawBitmap(player.namePlate, null, sprite.dst, paint)
+                sprite === art.character && player?.character != null ->
+                    c.drawBitmap(player.character, null, sprite.dst, paint)
+                sprite === art.titleStrip && title != null ->
+                    c.drawBitmap(title.artwork ?: sprite.image, title.src, sprite.dst, paint)
+                else -> c.drawBitmap(sprite.image, sprite.src, sprite.dst, paint)
+            }
+        }
         jacket?.let { c.drawBitmap(it, null, jacketBounds, paint) }
         drawGroup(c, art.speed[speed])
         drawGroup(c, art.mirror[if (mirror) 1 else 0])
@@ -184,22 +230,7 @@ internal class ChartHud(
         c.clipRect(229f, 77f, 455f, 135f)
         c.drawText(fitText(playerName, 220f), 235f, 130f, paint)
         c.restore()
-        // Fill the baked rating placeholder row with the player's rating in rating-section colors.
-        val ratingText = String.format(Locale.ROOT, "%.2f", playerRating)
-        paint.textSize = 20f
-        val metrics = paint.fontMetrics
-        val baseline = 163f
-        val gradient = RatingBadgeColors.chunithm(playerRating, darkTheme = false)
-        val colors = IntArray(gradient.colors.size) { gradient.colors[it] }
-        val width = paint.measureText(ratingText)
-        paint.shader = if (gradient.vertical) {
-            LinearGradient(0f, baseline + metrics.ascent, 0f, baseline + metrics.descent,
-                colors, null, Shader.TileMode.CLAMP)
-        } else {
-            LinearGradient(220f, 0f, 220f + width, 0f, colors, null, Shader.TileMode.CLAMP)
-        }
-        c.drawText(ratingText, 220f, baseline, paint)
-        paint.shader = null
+        for (sprite in ratingSprites) c.drawBitmap(sprite.image, sprite.src, sprite.dst, ratingPaint)
         paint.typeface = Typeface.DEFAULT
         paint.textAlign = Paint.Align.LEFT
         c.save()

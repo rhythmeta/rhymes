@@ -22,6 +22,7 @@ import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.TitleRibbon
+import org.rhythmeta.rhymes.ui.components.ChuniTitleRibbon
 import org.rhythmeta.rhymes.ui.components.displayName
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
@@ -29,19 +30,33 @@ import ui.feice.mochi.navigation.*
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private val categories get() = collectibleKinds.zip(listOf(appString(R.string.text_titles), appString(R.string.text_icons), appString(R.string.text_nameplates), appString(R.string.text_frames), appString(R.string.text_travel_companions), appString(R.string.text_partners)))
-private val tiers get() = listOf(null to appString(R.string.text_all), "Normal" to appString(R.string.text_normal), "Bronze" to appString(R.string.text_bronze), "Silver" to appString(R.string.text_silver), "Gold" to appString(R.string.text_gold), "Rainbow" to appString(R.string.text_rainbow))
-internal val Collectible.displayName get() = if (kind == "title" || name.isNotBlank()) name else appString(R.string.text_unnamed)
+private val maiCategories get() = collectibleKinds.zip(listOf(appString(R.string.text_titles), appString(R.string.text_icons), appString(R.string.text_nameplates), appString(R.string.text_frames), appString(R.string.text_travel_companions), appString(R.string.text_partners)))
+private val maiTiers get() = listOf(null to appString(R.string.text_all), "Normal" to appString(R.string.text_normal), "Bronze" to appString(R.string.text_bronze), "Silver" to appString(R.string.text_silver), "Gold" to appString(R.string.text_gold), "Rainbow" to appString(R.string.text_rainbow))
+private val chuniCategories get() = chuniCollectibleKinds.zip(listOf(
+    R.string.text_titles, R.string.text_nameplates, R.string.chuni_characters, R.string.chuni_accessories,
+    R.string.chuni_map_icons, R.string.chuni_system_voices, R.string.chuni_ui_frames,
+).map { appString(it) })
+private val chuniTiers get() = listOf(
+    null to appString(R.string.text_all), "normal" to appString(R.string.text_normal),
+    "aj" to "ALL JUSTICE", "character" to appString(R.string.chuni_characters),
+    "version" to appString(R.string.chuni_versions), "other" to appString(R.string.text_other),
+)
+internal val Collectible.displayName get() = if (isTitle || name.isNotBlank()) name else appString(R.string.text_unnamed)
 
 @Composable
 internal fun CollectiblesPage(
-    records: List<Collectible>, back: () -> Unit, staticData: () -> Unit, show: (Collectible, String) -> Unit,
+    records: List<Collectible>, chuni: ChuniCollectionState?, back: () -> Unit, staticData: () -> Unit, show: (Collectible, String) -> Unit,
 ) {
     val context = LocalContext.current
-    val store = remember { context.getSharedPreferences("maimai_collectibles", Context.MODE_PRIVATE) }
-    var query by remember {
+    val categories = if (chuni == null) maiCategories else chuniCategories
+    val tiers = if (chuni == null) maiTiers else chuniTiers
+    val titleKind = categories.first().first
+    val store = remember(chuni) {
+        context.getSharedPreferences(if (chuni == null) "maimai_collectibles" else "chunithm_collectibles", Context.MODE_PRIVATE)
+    }
+    var query by remember(store) {
         mutableStateOf(CollectibleQuery(
-            kind = store.getString("kind", null)?.takeIf { it in collectibleKinds } ?: "title",
+            kind = store.getString("kind", null)?.takeIf { kind -> categories.any { it.first == kind } } ?: titleKind,
             text = store.getString("query", null).orEmpty(),
             rarity = store.getString("rarity", null)?.takeIf { value -> tiers.any { it.first == value } },
             byName = store.getBoolean("byName", false), ascending = store.getBoolean("ascending", false),
@@ -66,7 +81,7 @@ internal fun CollectiblesPage(
     val options = remember(query.kind) { categories.map { MochiItem(it.second, checked = it.first == query.kind) }.toPersistentList() }
     val colors = MochiTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = query.kind in listOf("title", "plate", "frame")
+        val wide = query.kind in listOf(titleKind, "plate", "frame", "namePlate")
         val columns = ((maxWidth - 22.dp) / (if (wide) 320.dp else 110.dp)).toInt().coerceAtLeast(1)
         MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_search), listState = list, contentSpacing = 10.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
@@ -82,7 +97,7 @@ internal fun CollectiblesPage(
                     MochiBarGroupDropdownItem(choosing, { choosing = it }, options, onItemClick = {
                         choosing = false
                         val kind = categories[it].first
-                        update(query.copy(kind = kind, rarity = query.rarity.takeIf { kind == "title" }))
+                        update(query.copy(kind = kind, rarity = query.rarity.takeIf { kind == titleKind }))
                     }) { Symbol("layers", label = appString(R.string.text_collectible_category)) }
                 }
             }, searchBar = {
@@ -90,12 +105,22 @@ internal fun CollectiblesPage(
                     placeholder = appString(R.string.text_name_description_unlock_condition_or_id), cancelText = appString(R.string.text_cancel))
             },
         ) {
+            if (chuni != null && chuni.failed) item("retry") {
+                MochiEmptyState(appString(if (records.size <= 1) R.string.chuni_load_error else R.string.chuni_cached),
+                    Modifier.fillMaxWidth(), action = {
+                        MochiButton(onClick = chuni::retry) { Text(appString(R.string.text_retry)) }
+                    })
+            }
+            if (records.isEmpty() && chuni != null) {
+                if (!chuni.failed) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
+                return@MochiLazyLargeTitleScaffold
+            }
             if (records.isEmpty()) {
                 item { MochiEmptyState(appString(R.string.text_download_or_update_the_maimai_library_first), Modifier.fillMaxWidth().padding(top = 36.dp),
                     action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
                 return@MochiLazyLargeTitleScaffold
             }
-            if (query.kind == "title") item("tiers") {
+            if (query.kind == titleKind) item("tiers") {
                 MochiChipGroup(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
                     tiers.forEach { (tier, label) ->
                         MochiChip(label, selected = query.rarity == tier, onClick = { update(query.copy(rarity = tier)) })
@@ -130,8 +155,9 @@ internal fun CollectibleCard(
     MochiSurface(modifier.mochiNavSource(from, 16.dp, surface), shape = RoundedCornerShape(16.dp),
         color = surface, onClick = { show(item, from) }) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (item.kind == "title") TitleRibbon(item.displayName, item.rare)
-            else {
+            if (item.isTitle) {
+                CollectibleTitle(item)
+            } else {
                 CollectibleArtwork(item, from)
                 Text(item.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MochiTheme.textStyles.subhead)
             }
@@ -143,6 +169,7 @@ internal fun CollectibleCard(
 @Composable
 internal fun CollectibleArtwork(item: Collectible, source: String?, large: Boolean = false) {
     val ratio = when (item.kind) {
+        "namePlate" -> 576f / 228f
         "plate" -> 720f / 116f
         "frame" -> 1080f / 452f
         else -> 1f
@@ -157,4 +184,32 @@ internal fun CollectibleArtwork(item: Collectible, source: String?, large: Boole
         if (url != null) CollectibleImage(url, item.displayName, Modifier.fillMaxSize()) { missing = true }
         if (missing) Text(appString(R.string.text_image_unavailable), style = MochiTheme.textStyles.footnote, color = MochiTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+internal fun CollectibleTitle(item: Collectible, modifier: Modifier = Modifier) {
+    if (item.kind == "title") {
+        TitleRibbon(item.displayName, item.rare, modifier)
+    } else {
+        val image = item.image
+        if (image != null && image.startsWith("data:image/png;base64,")) {
+            val bytes by produceState<ByteArray?>(null, image) {
+                value = withContext(Dispatchers.Default) {
+                    item.trophyImageBytes()
+                }
+            }
+            // The lower half of the 608 × 148 trophy texture contains two masks.
+            coil.compose.AsyncImage(
+                bytes, item.displayName, modifier.fillMaxWidth().aspectRatio(608f / 74f),
+                alignment = Alignment.TopCenter, contentScale = ContentScale.Crop,
+            )
+        } else {
+            ChuniTitleRibbon(item.displayName, item.rare, modifier)
+        }
+    }
+}
+
+internal fun Collectible.trophyImageBytes(): ByteArray? {
+    val source = image?.takeIf { it.startsWith("data:image/png;base64,") } ?: return null
+    return runCatching { android.util.Base64.decode(source.substringAfter(','), android.util.Base64.DEFAULT) }.getOrNull()
 }

@@ -17,6 +17,7 @@ struct ChuniChartStageView: View {
     let controller: PreviewPlayback
     let playerName: String
     let playerTitle: String
+    let playerArt: ChuniPlayerArt
     let playerRating: Double
     var active = true
 
@@ -44,7 +45,7 @@ struct ChuniChartStageView: View {
                     combo: combo,
                     score: score,
                     playerName: playerName,
-                    playerRating: playerRating
+                    playerRating: playerRating, plate: playerArt.plate, character: playerArt.character
                 )
                 ZStack {
                     ChuniChartMetalStageView(
@@ -60,13 +61,11 @@ struct ChuniChartStageView: View {
                 }
             }
             // Keep scrolling independent of the display clock and the Metal frame.
-            if active, geometry.size.width > 0 {
+            if active, geometry.size.width > 0, let rect = art.hud.titleBounds {
                 let unit = geometry.size.width / 1920
-                MarqueeText(text: playerTitle, font: .system(size: 20 * unit),
-                            color: ChuniChartHudRenderer.inkDark, alignment: .center,
-                            spacing: 40 * unit, speed: 40 * unit)
-                    .frame(width: 300 * unit, height: 32 * unit)
-                    .position(x: 360 * unit, y: 68 * unit)
+                ChuniTitleRibbon(item: playerArt.trophy, text: playerTitle, preview: true)
+                    .frame(width: rect.width * unit, height: rect.height * unit)
+                    .position(x: rect.midX * unit, y: rect.midY * unit)
                     .allowsHitTesting(false)
             }
         }

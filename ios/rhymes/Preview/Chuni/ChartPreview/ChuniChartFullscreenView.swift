@@ -17,6 +17,7 @@ struct ChuniChartFullscreenView: View {
     let controller: PreviewPlayback
     let playerName: String
     let playerTitle: String
+    let playerArt: ChuniPlayerArt
     let playerRating: Double
     let audioPending: Bool
     let downloadProgress: ChuniChartDownloadProgress?
@@ -107,7 +108,7 @@ struct ChuniChartFullscreenView: View {
             settings: settings,
             controller: controller,
             playerName: playerName,
-            playerTitle: playerTitle,
+            playerTitle: playerTitle, playerArt: playerArt,
             playerRating: playerRating
         )
         .frame(width: size.width, height: size.height)

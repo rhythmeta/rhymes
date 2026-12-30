@@ -123,8 +123,7 @@ internal fun OverPowerPage(
             if (group == null) item { OpNote(appString(R.string.op_empty_charts)) }
             else {
                 item {
-                    OverPowerSummaryCard(group.points, appString(R.string.op_chart_count),
-                        group.recordedCount, group.charts.size, scopes[scopeIndex])
+                    OverPowerLevelSummaryCard(group, scopes[scopeIndex])
                 }
                 items(charts, key = { it.sheetKey }) { chart ->
                     OpScore(chart, chart.points, false, catalog, openSong)

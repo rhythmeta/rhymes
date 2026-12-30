@@ -40,8 +40,8 @@ internal fun homeTools(mai: Boolean) = buildList {
     if (mai) add(dan)
     add(HomeTool("aliases", "users", appString(R.string.text_community_aliases), appString(R.string.text_review_public_aliases_and_vote_up_down)))
     add(HomeTool("collections", "folder-heart", appString(R.string.text_collections), appString(R.string.text_organize_charts_into_custom_collections)))
-    if (mai) add(HomeTool("collectibles", "library", appString(R.string.text_collectible_search), appString(R.string.text_find_titles_icons_nameplates_and_more_by)))
-    else add(dan)
+    if (!mai) add(dan)
+    add(HomeTool("collectibles", "library", appString(R.string.text_collectible_search), appString(if (mai) R.string.text_find_titles_icons_nameplates_and_more_by else R.string.chuni_collectible_hint)))
 }
 
 private fun decodeOrder(raw: String?): List<String> =

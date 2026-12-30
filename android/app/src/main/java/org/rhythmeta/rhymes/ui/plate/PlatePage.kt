@@ -34,6 +34,7 @@ import org.rhythmeta.rhymes.core.localization.localizedRequirement
 import org.rhythmeta.rhymes.ui.catalog.FilterSwitch
 import org.rhythmeta.rhymes.ui.catalog.chartColor
 import org.rhythmeta.rhymes.ui.collectibles.CollectibleImage
+import org.rhythmeta.rhymes.ui.collectibles.CollectibleTitle
 import org.rhythmeta.rhymes.ui.components.JacketImage
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.displayName
@@ -58,7 +59,7 @@ private val difficultyLabels get() = mapOf("" to appString(R.string.text_all_dif
 
 @Composable
 internal fun PlatePage(
-    profile: Profile, catalog: InstalledCatalog?, history: List<Play>, back: () -> Unit,
+    profile: Profile, catalog: InstalledCatalog?, history: List<Play>, collectibles: List<Collectible>, back: () -> Unit,
     staticData: () -> Unit, showSong: (String, String, String) -> Unit,
 ) {
     val mai = profile.game == Game.MAIMAI
@@ -75,6 +76,10 @@ internal fun PlatePage(
     }
     val groups by produceState<List<PlateGroup>?>(null, catalog, history, profile) {
         value = withContext(Dispatchers.Default) { catalog?.plateGroups(profile, history).orEmpty() }
+    }
+    val trophies = remember(collectibles) {
+        collectibles.asSequence().filter { it.kind == "trophy" && it.image != null }
+            .associateBy { it.name.uppercase() }
     }
     val available = groups.orEmpty()
     val group = available.find { it.name == selection.version && (mai || selection.goal in it.goals) }
@@ -130,11 +135,13 @@ internal fun PlatePage(
         else {
             item("summary") {
                 val suffix = if (goal == PlateGoal.KIWAMI) "極" else goal.label
-                val image = catalog.plateImages[group.prefix + suffix]
-                val title = if (mai) group.prefix + gameLabel(goal.label) else "${goal.label} of ${group.displayName}"
+                val image = if (mai) catalog.plateImages[group.prefix + suffix] else null
+                // The catalog badge abbreviates PLUS and the first release, unlike the trophy name.
+                val trophy = if (mai) null else trophies[goal.trophyName(group.name).uppercase()]
+                val title = if (mai) group.prefix + gameLabel(goal.label) else goal.trophyName(group.displayName)
                 val range = if (goal == PlateGoal.FOREVER) appString(R.string.text_all_difficulties) else difficultyLabels.getValue(difficulty)
                 PlateSummary(title, listOfNotNull(group.displayName.takeIf { mai }, range, goal.localizedRequirement).joinToString(" · "),
-                    image, completed, scope.size, accent)
+                    image, trophy, completed, scope.size, accent)
             }
             if (visible.isEmpty()) item {
                 MochiEmptyState(if (sections.isEmpty()) appString(R.string.text_no_charts_at_this_difficulty) else appString(R.string.text_all_charts_in_this_range_complete),
@@ -239,8 +246,13 @@ private fun <T> PlateChoices(
     }
 }
 
+private fun PlateGoal.trophyName(version: String) =
+    if (this == PlateGoal.FOREVER) "$version $label" else "$label of $version"
+
 @Composable
-private fun PlateSummary(title: String, subtitle: String, image: String?, done: Int, total: Int, accent: Color) {
+private fun PlateSummary(
+    title: String, subtitle: String, image: String?, trophy: Collectible?, done: Int, total: Int, accent: Color,
+) {
     val type = MochiTheme.textStyles
     val muted = MochiTheme.colorScheme.onSurfaceVariant
     val fraction = if (total == 0) 0f else done.toFloat() / total
@@ -255,7 +267,9 @@ private fun PlateSummary(title: String, subtitle: String, image: String?, done: 
                 modifier = Modifier.background(accent.copy(alpha = 0.12f), MochiCapsule)
                     .padding(horizontal = 12.dp, vertical = 6.dp))
         }
-        if (image != null) {
+        if (trophy != null) {
+            key(trophy.key) { CollectibleTitle(trophy) }
+        } else if (image != null) {
             var failed by remember(image) { mutableStateOf(false) }
             if (!failed) CollectibleImage(image, title, modifier = Modifier.fillMaxWidth().aspectRatio(720f / 116f)
                 .clip(MochiRoundedRectangle(9.dp))) { failed = true }

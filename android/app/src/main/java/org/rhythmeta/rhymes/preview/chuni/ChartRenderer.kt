@@ -141,7 +141,7 @@ internal class ChartRenderer(
     fun draw(canvas: Canvas, now: Float, speedRow: Int, mirror: Boolean) =
         draw(canvas, now, PreviewSettings(speedRow = speedRow, mirror = mirror), 1f)
 
-    fun draw(canvas: Canvas, now: Float, settings: PreviewSettings, scale: Float) {
+    fun draw(canvas: Canvas, now: Float, settings: PreviewSettings, scale: Float, player: HudPlayerArt? = null) {
         val mirror = settings.mirror
         val speedRow = settings.speedRow
         effects.showJudge = settings.showJudge
@@ -176,7 +176,7 @@ internal class ChartRenderer(
         }
         effects.foreground(canvas, step, mirror, settings.showHitEffects)
         canvas.restore()
-        hud.draw(canvas, now, speedRow, mirror)
+        hud.draw(canvas, now, speedRow, mirror, player)
     }
 
     private fun field(c: Canvas, now: Float, limit: Float, settings: PreviewSettings, wallZ: Float) {

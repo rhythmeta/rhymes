@@ -109,45 +109,17 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
         }
     }
     if (voices.isEmpty()) return
-    val owner = LocalLifecycleOwner.current
     val clip = current
-    if (clip != null) key(clip) {
-        val player = remember { MediaPlayer() }
-        DisposableEffect(owner, player) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) play(null)
+    if (clip != null) VoicePlayer(clip, { store.localFile(clip) }, {
+        loading = false
+        if (fromActor && clip.text.isNotBlank()) bubble = clip
+    }) { error ->
+        if (current == clip) {
+            current = null
+            if (error) {
+                bubble = null
+                toast.show(appString(R.string.text_could_not_play_voice_try_again))
             }
-            owner.lifecycle.addObserver(observer)
-            onDispose {
-                owner.lifecycle.removeObserver(observer)
-                player.release()
-            }
-        }
-        fun stop(error: Boolean) {
-            if (current == clip) {
-                current = null
-                if (error) {
-                    bubble = null
-                    toast.show(appString(R.string.text_could_not_play_voice_try_again))
-                }
-            }
-        }
-        LaunchedEffect(player) {
-            try {
-                val file = store.localFile(clip)
-                player.setOnPreparedListener {
-                    if (current == clip) {
-                        loading = false
-                        it.start()
-                        if (fromActor && clip.text.isNotBlank()) bubble = clip
-                    }
-                }
-                player.setOnCompletionListener { stop(false) }
-                player.setOnErrorListener { _, _, _ -> stop(true); true }
-                player.setDataSource(file)
-                player.prepareAsync()
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { stop(true) }
         }
     }
     val last = voices.lastIndex / VOICES_PER_PAGE
@@ -204,6 +176,69 @@ private fun VoiceBubble(line: PartnerAsset, language: String, modifier: Modifier
             line.translation(language)?.let {
                 Text(it, style = MochiTheme.textStyles.subhead, color = colors.onPrimary.copy(alpha = 0.9f))
             }
+        }
+    }
+}
+
+@Composable
+internal fun SystemVoices(extra: ChuniExtras, toast: MochiToastState) {
+    val store = (LocalContext.current.applicationContext as RhymesApplication).updates.chuniCollectibles
+    var current by remember(extra) { mutableStateOf<ChuniVoice?>(null) }
+    var loading by remember(extra) { mutableStateOf(false) }
+    var page by remember(extra) { mutableIntStateOf(0) }
+    val clip = current
+    if (clip != null) VoicePlayer(clip, { store.localVoice(clip) }, { loading = false }) { error ->
+        if (current == clip) {
+            current = null
+            if (error) toast.show(appString(R.string.text_could_not_play_voice_try_again))
+        }
+    }
+    val last = extra.voices.lastIndex / VOICES_PER_PAGE
+    MochiListSection(header = appString(R.string.chuni_system_voices)) {
+        VoicePagination(page, last) { page = it }
+        extra.voices.drop(page * VOICES_PER_PAGE).take(VOICES_PER_PAGE).forEach { voice ->
+            val active = voice == current
+            MochiListRow(extra.labels[voice.cue] ?: voice.cue, onClick = {
+                loading = !active
+                current = if (active) null else voice
+            }, trailing = {
+                if (active && loading) MochiActivityIndicator(size = 18.dp)
+                else MorphSymbol(if (active) "square" else "play", label = appString(if (active) R.string.text_stop else R.string.text_play))
+            })
+        }
+        VoicePagination(page, last) { page = it }
+    }
+}
+
+@Composable
+private fun VoicePlayer(clip: Any, file: suspend () -> String, prepared: () -> Unit, stop: (Boolean) -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    key(clip) {
+        val player = remember(owner) { MediaPlayer() }
+        DisposableEffect(player) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) stop(false)
+            }
+            owner.lifecycle.addObserver(observer)
+            onDispose {
+                owner.lifecycle.removeObserver(observer)
+                player.release()
+            }
+        }
+        LaunchedEffect(player) {
+            try {
+                val path = file()
+                ensureActive()
+                player.setOnPreparedListener {
+                    it.start()
+                    prepared()
+                }
+                player.setOnCompletionListener { stop(false) }
+                player.setOnErrorListener { _, _, _ -> stop(true); true }
+                player.setDataSource(path)
+                player.prepareAsync()
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { stop(true) }
         }
     }
 }

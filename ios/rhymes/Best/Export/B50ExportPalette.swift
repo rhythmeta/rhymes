@@ -36,7 +36,10 @@ nonisolated struct B50ExportPalette {
     }
 
     nonisolated static func color(_ hex: String) -> CGColor {
-        let value = UInt32(hex, radix: 16) ?? 0
+        color(rgb: UInt32(hex, radix: 16) ?? 0)
+    }
+
+    static func color(rgb value: UInt32) -> CGColor {
         let red = CGFloat((value >> 16) & 255) / 255
         let green = CGFloat((value >> 8) & 255) / 255
         let blue = CGFloat(value & 255) / 255
@@ -84,32 +87,6 @@ nonisolated struct B50ExportPalette {
         case 2000...: "76a98d"
         case 1000...: "7da1c1"
         default: "9fa9a4"
-        }
-    }
-}
-nonisolated extension B50ExportPalette {
-    static func chuniColors(_ rating: Double) -> [CGColor] {
-        switch rating {
-        case 16...:
-            return ["d4808d", "c5a76b", "91af70", "71aaa0", "7f9db9", "ab8eae"].map { color($0) }
-        case 15.25..<16:
-            return ["9dafbb", "dfe7ec", "8e9daa"].map { color($0) }
-        case 14.5..<15.25:
-            return ["b7944c", "d2b478", "ae8b41"].map { color($0) }
-        default:
-            let tone = ratingTierColor(rating)
-            return [tone, tone]
-        }
-    }
-
-    private static func ratingTierColor(_ rating: Double) -> CGColor {
-        switch rating {
-        case 13.25...: color("a8adb2")
-        case 12..<13.25: color("b08356")
-        case 10..<12: color("a98ac4")
-        case 7..<10: color("c2837f")
-        case 4..<7: color("c69552")
-        default: color("85a878")
         }
     }
 }

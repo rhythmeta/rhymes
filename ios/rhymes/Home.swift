@@ -4,7 +4,8 @@ import Shared
 struct Home: View {
     @Environment(AppStore.self) private var store
     let player: Profile
-    @State private var unavailable: String?
+    let overPower: OverPowerReport?
+    let overPowerFailed: Bool
 
     private var mai: Bool { player.game == .maimai }
 
@@ -24,7 +25,9 @@ struct Home: View {
                     NavigationLink { BestTableView(player: player).id(player.id) } label: { bestBanner }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
                         ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
-                            let feature = tool.card
+                            let feature = tool == .collectibles && !mai
+                                ? FeatureCard("收藏品查询", "按名称或 ID 查找称号、角色、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
+                                : tool.card
                             switch tool {
                             case .random:
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
@@ -44,8 +47,16 @@ struct Home: View {
                                 NavigationLink { CommunityAliasPage(player: player).id(player.id) } label: { feature }
                             case .collections:
                                 NavigationLink { CollectionsPage() } label: { feature }
-                            default:
-                                Button { unavailable = feature.title } label: { feature }
+                            case .overPower:
+                                NavigationLink {
+                                    OverPowerView(player: player, report: overPower, failed: overPowerFailed).id(player.id)
+                                } label: {
+                                    if let all = overPower?.all, all.recordedCount > 0 {
+                                        FeatureCard(feature.title, "全曲 OP 率 " + all.points.rateText, feature.symbol, feature.colors)
+                                    } else {
+                                        feature
+                                    }
+                                }
                             }
                         }
                     }
@@ -59,9 +70,6 @@ struct Home: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("主页")
-        .alert(unavailable ?? "", isPresented: Binding(get: { unavailable != nil }, set: { if !$0 { unavailable = nil } })) {
-            Button("好") {}
-        } message: { Text("此功能尚未接入 rhymes。") }
     }
 
     private var bestBanner: some View {
@@ -88,7 +96,7 @@ enum HomeTool {
         var tools: [HomeTool] = [.random, .recommendation, .scores, .constants]
         if !mai { tools.append(.overPower) }
         tools += [.plate, .dan, .community, .collections]
-        if mai { tools.append(.collectibles) }
+        tools.append(.collectibles)
         return tools
     }
 

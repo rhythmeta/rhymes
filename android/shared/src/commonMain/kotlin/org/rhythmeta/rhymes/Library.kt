@@ -22,6 +22,8 @@ data class Profile(
     val avatarFile: String? = null,
     val sourceId: String? = null,
     val createdAt: Long = 0,
+    val trophyId: Int? = null,
+    val previewAppearance: ChuniPreviewAppearance? = null,
 ) {
     init { require(id.isNotBlank() && name.isNotBlank()) }
 }
@@ -114,7 +116,12 @@ data class Library(
     fun edit(profile: Profile): Library {
         val original = profiles.single { it.id == profile.id }
         require(profile.game == original.game)
-        return copy(profiles = profiles.map { if (it.id == profile.id) profile.copy(sourceId = it.sourceId, createdAt = it.createdAt) else it })
+        val updated = profile.copy(
+            sourceId = original.sourceId, createdAt = original.createdAt,
+            previewAppearance = profile.previewAppearance ?: original.previewAppearance,
+            trophyId = profile.trophyId ?: original.trophyId.takeIf { profile.title == original.title },
+        )
+        return copy(profiles = profiles.map { if (it.id == profile.id) updated else it })
     }
 
     fun delete(id: String): Library {

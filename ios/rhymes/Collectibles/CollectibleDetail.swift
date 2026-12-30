@@ -4,24 +4,47 @@ import SwiftUI
 struct CollectibleDetail: View {
     @Environment(AppStore.self) private var store
     let player: Profile
-    let catalog: InstalledCatalog
+    let catalog: InstalledCatalog?
     let item: Collectible
     @Environment(\.scenePhase) private var phase
-    @State private var audio = PartnerVoice()
+    @State private var audio = CollectibleVoicePlayer()
+    @State private var voicePage = 1
     @State private var toast = DetailToast()
     @State private var busy = false
     @State private var songs: [IosRelatedSong] = []
+    @State private var unlistedSong: CollectibleSong?
     @State private var related: [Collectible] = []
-    @State private var artwork: URL?
     @State private var plays: [String: [Play]] = [:]
 
-    private var isTitle: Bool { item.kind == "title" }
-    private var owner: Profile? { store.library?.profiles.first { $0.id == player.id && $0.game == .maimai } }
-    private var selected: Bool {
-        if isTitle { return owner?.title == item.name }
-        return MaiPresetAvatar.shared.fromFile(name: owner?.avatarFile)?.int32Value == item.id
+    private var isTitle: Bool { item.isTitle }
+    private var owner: Profile? { store.library?.profiles.first { $0.id == player.id && $0.game == player.game } }
+    private var field: String {
+        switch item.kind {
+        case "characters": "预览角色"
+        case "namePlate": "预览姓名框"
+        case "icon": "头像"
+        default: "称号"
+        }
     }
-    private var field: String { isTitle ? "称号" : "头像" }
+
+    private func selection(_ variant: ChuniIllustration? = nil) -> some View {
+        let selected = owner.map { profile in
+            if profile.game == .chunithm {
+                return IosCollectibles.shared.selected(item: item, profile: profile, variant: variant)
+            }
+            if isTitle { return profile.title == item.name }
+            return MaiPresetAvatar.shared.fromFile(name: profile.avatarFile)?.int32Value == item.id
+        } ?? false
+        return Button {
+            busy = true
+            Task { await apply(variant) }
+        } label: {
+            HStack {
+                if busy { ProgressView() }
+                Text((selected ? "当前" : "设为当前") + field)
+            }.frame(maxWidth: .infinity)
+        }.disabled(selected || busy || owner == nil)
+    }
 
     var body: some View {
         let translation = item.translations["zh-Hans"]
@@ -32,8 +55,8 @@ struct CollectibleDetail: View {
                         Button { copy(item.name) } label: { TitleRibbon(item: item) }
                     } else {
                         CollectibleArtwork(item: item)
-                            .frame(maxWidth: ["plate", "frame"].contains(item.kind) ? .infinity : 210)
-                            .contextMenu { imageMenu }
+                            .frame(maxWidth: ["plate", "frame", "namePlate", "uiframe"].contains(item.kind) ? .infinity : 210)
+                            .modifier(ArtworkActions(path: item.imageUrl, toast: toast))
                         Button(item.displayName) { copy(item.displayName) }.font(.headline)
                     }
                     Button("ID " + String(item.id)) { copy(String(item.id)) }.font(.subheadline).foregroundStyle(.secondary)
@@ -42,55 +65,68 @@ struct CollectibleDetail: View {
             if item.kind == "partner" {
                 PartnerSection(id: item.id, store: store.updates.partners, audio: audio)
             }
-            if isTitle || item.kind == "icon" {
-                Button {
-                    busy = true
-                    Task { await apply() }
-                } label: {
-                    HStack {
-                        if busy { ProgressView() }
-                        Text((selected ? "当前" : "设为当前") + field)
-                    }.frame(maxWidth: .infinity)
-                }.disabled(selected || busy || owner == nil)
+            if isTitle || ["icon", "characters", "namePlate"].contains(item.kind) { selection() }
+            if let extra = item.chuni {
+                info("画师", extra.illustrator, nil)
+                ForEach(extra.variants, id: \.self) { variant in
+                    if let path = variant.url, let url = URL(string: path) {
+                        Section("Rank \(variant.rank) · \(variant.charaName)") {
+                            CollectibleImage(url: url) { Text("暂无图片") }.frame(maxHeight: 300)
+                                .modifier(ArtworkActions(path: path, toast: toast))
+                            selection(variant)
+                        }
+                    }
+                }
+                if let path = extra.texture, let url = URL(string: path) {
+                    Section("贴图") {
+                        CollectibleImage(url: url) { Text("暂无图片") }.frame(maxHeight: 320)
+                            .modifier(ArtworkActions(path: path, toast: toast))
+                    }
+                }
+                if !extra.voices.isEmpty {
+                    VoiceSection(title: "系统语音", voices: extra.voices.map(CollectibleVoice.system),
+                                 labels: extra.labels, audio: audio, page: $voicePage)
+                }
             }
             if isTitle { info("原文", item.name, translation?.name, allowBlank: true) }
             info("说明", item.descriptionText(translation: nil), item.descriptionText(translation: translation))
             info("获取条件", item.condition, translation?.condition)
+            associated("characters", "关联角色")
+            associated("systemVoice", "关联系统语音")
+            associated("mapIcon", "关联地图图标")
             associated("partner", "关联搭档")
             associated("chara", "关联旅行伙伴")
             if !songs.isEmpty {
-                Section("关联歌曲") {
+                Section {
                     ForEach(songs.indices, id: \.self) { index in
-                        let match = songs[index]
-                        if let song = match.song {
-                            SongDetailLink(player: owner ?? player, song: song, catalog: catalog, preferredType: match.preferredType) {
-                                SongRow(song: song,
-                                        catalog: catalog, game: .maimai, plays: plays[song.id] ?? [], scrollsText: true)
-                            }
-                        } else {
-                            NavigationLink {
-                                UnlistedSong(player: player, catalog: catalog, ref: match.ref)
-                            } label: { UnlistedSongLabel(ref: match.ref) }
-                        }
+                        relatedSong(songs[index])
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 6)
                     }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                } header: {
+                    Text("关联歌曲").padding(.horizontal, 20)
                 }
+                // Keep the grouped list's corner mask outside the first and last song cards.
+                .listSectionMargins(.horizontal, 0)
             }
+        }
+        .navigationDestination(item: $unlistedSong) { ref in
+            UnlistedSong(player: player, catalog: catalog, ref: ref)
         }
         .navigationTitle("收藏品详情")
         .navigationBarTitleDisplayMode(.large)
         .modifier(DetailToastModifier(toast: toast))
         .task(id: audio.playbackID) {
-            await audio.playback(store: store.updates.partners, toast: toast)
+            await audio.playback(store: store.updates, toast: toast)
         }
         .onChange(of: phase) { if phase != .active { audio.play(nil) } }
         .onDisappear { audio.play(nil) }
         .task {
-            if let path = item.imageUrl, let url = URL(string: path) {
-                artwork = try? await CollectibleImages.shared.file(url)
-            }
-        }
-        .task {
-            related = item.relatedItems(all: catalog.collectibles)
+            let index = player.game == .maimai ? nil : store.chuniCollection.index
+            related = IosCollectibles.shared.related(catalog: catalog, index: index, item: item)
             songs = (try? await IosCollectibles.shared.songs(catalog: catalog, server: player.server, item: item)) ?? []
             if !songs.isEmpty {
                 let history = store.library?.plays.filter { $0.profileId == player.id && $0.songId != nil } ?? []
@@ -99,21 +135,16 @@ struct CollectibleDetail: View {
         }
     }
 
-    @ViewBuilder private var imageMenu: some View {
-        if let artwork, let image = UIImage(contentsOfFile: artwork.path(percentEncoded: false)) {
-            Button("复制图片", systemImage: "doc.on.doc") {
-                UIPasteboard.general.image = image
-                toast.show("已复制")
+    @ViewBuilder private func relatedSong(_ match: IosRelatedSong) -> some View {
+        if let catalog, let song = match.song {
+            SongDetailLink(player: owner ?? player, song: song, catalog: catalog, preferredType: match.preferredType) {
+                SongRow(song: song, catalog: catalog, game: player.game,
+                        plays: plays[song.id] ?? [], scrollsText: true)
             }
-            Button("保存图片", systemImage: "square.and.arrow.down") {
-                Task {
-                    do {
-                        try await BestImageExport.saveToAlbum(artwork)
-                        toast.show("已保存到相册")
-                    } catch { toast.show("无法保存图片") }
-                }
-            }
-            ShareLink(item: artwork) { Label("分享图片", systemImage: "square.and.arrow.up") }
+        } else {
+            Button { unlistedSong = match.ref } label: {
+                UnlistedSongCard(ref: match.ref)
+            }.buttonStyle(.plain)
         }
     }
 
@@ -156,19 +187,23 @@ struct CollectibleDetail: View {
         toast.show("已复制")
     }
 
-    private func apply() async {
+    private func apply(_ variant: ChuniIllustration?) async {
         defer { busy = false }
         do {
             var file: String?
             var bytes: Data?
-            if !isTitle {
+            if item.kind == "icon" {
                 guard let path = item.imageUrl, let url = URL(string: path) else { throw URLError(.badURL) }
                 let local = try await CollectibleImages.shared.file(url)
                 bytes = try Data(contentsOf: local)
                 file = "icon-\(item.id)-\(UUID()).png"
             }
             guard let owner else { return }
-            let updated = IosCollectibles.shared.applying(item: item, profile: owner, file: file)
+            let updated = IosCollectibles.shared.applying(item: item, profile: owner, file: file, variant: variant)
+            if let appearance = updated.previewAppearance, ["characters", "namePlate"].contains(item.kind) {
+                let path = item.kind == "characters" ? appearance.characterUrl : appearance.namePlateUrl
+                if let path, let url = URL(string: path) { _ = try await CollectibleImages.shared.file(url) }
+            }
             try store.commit(updated, original: owner, image: bytes)
             toast.show("已更新" + field)
         } catch { toast.show("无法更新" + field) }

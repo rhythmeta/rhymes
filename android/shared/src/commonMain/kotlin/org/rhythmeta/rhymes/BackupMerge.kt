@@ -20,7 +20,8 @@ fun Library.mergeBackup(
         val owner = when {
             previous == null -> Profile(id, remote.name, game, Server.valueOf(remote.server.uppercase()),
                 remote.title.ifBlank { remote.plate }, remote.gameVersion.ifBlank { null }, avatars[remote.id] ?: preset,
-                remote.id, remote.createdAt).also(merged::add)
+                remote.id, remote.createdAt, remote.trophyId.takeIf { game == Game.CHUNITHM },
+                remote.previewAppearance.takeIf { game == Game.CHUNITHM }).also(merged::add)
             previous.avatarFile == null && preset != null -> previous.copy(avatarFile = preset).also {
                 merged[merged.indexOf(previous)] = it
             }

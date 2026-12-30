@@ -17,7 +17,7 @@ struct FeatureWall: View {
         VStack(spacing: 0) {
             Text("更多功能").font(.largeTitle.bold()).padding(.vertical, 12)
             GeometryReader { proxy in
-                let height: CGFloat = 128 * 4 + 12 * 3
+                let height: CGFloat = FeatureCard.height * 4 + 12 * 3
                 let scale = min(1, max(0.68, proxy.size.height / height))
                 let width = proxy.size.width / scale
                 ScrollView {
@@ -66,13 +66,13 @@ struct FeatureWall: View {
                 let x = distance * (1 - 0.14 * depth)
                 if abs(x) < width / 2 + 110 {
                     Self.cards[index]
-                        .frame(width: 176, height: 128)
+                        .frame(width: 176)
                         .rotation3DEffect(.degrees(34 * phase), axis: (0, 1, 0), perspective: 0.25)
                         .scaleEffect(1 - 0.22 * depth)
                         .opacity((1 - 0.5 * depth) * min(1, period / 2 - abs(centered)))
                         .offset(x: x)
                 }
             }
-        }.frame(width: width, height: 128)
+        }.frame(width: width, height: FeatureCard.height)
     }
 }

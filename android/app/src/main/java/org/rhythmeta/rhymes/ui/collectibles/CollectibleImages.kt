@@ -27,15 +27,30 @@ import org.rhythmeta.rhymes.core.localization.appString
 /** Collectible art is permanent app data, independent of Coil eviction and catalog updates. */
 internal object CollectibleImages {
     private val resource = Regex("""https://maimaid-assets\.rhythmeta\.org/collections/([a-z]+)/([0-9]+\.(?:png|webp))""")
+    private val chuniResource = Regex("""https://chusandump\.rhythmeta\.org/([a-zA-Z]+)/([a-zA-Z0-9_-]+\.(?:png|webp))""")
     private val locks = Array(64) { Mutex() }
 
     @OptIn(coil.annotation.ExperimentalCoilApi::class)
     suspend fun resolve(context: Context, url: String): File? {
-        val match = resource.matchEntire(url) ?: return null
+        if (url == PREVIEW_PENGUIN_IMAGE) return withContext(Dispatchers.IO) {
+            val file = context.noBackupFilesDir.resolve("collectible_images/chunithm/characters/114514.png")
+            locks[url.hashCode() and locks.lastIndex].withLock {
+                if (!file.validImage()) {
+                    file.parentFile?.mkdirs()
+                    context.assets.open(url.removePrefix("asset:///")).use { input ->
+                        file.outputStream().use { input.copyTo(it) }
+                    }
+                }
+                file
+            }
+        }
+        val mai = resource.matchEntire(url)
+        val match = mai ?: chuniResource.matchEntire(url) ?: return null
         val (kind, filename) = match.destructured
-        if (kind !in collectibleKinds) return null
+        val game = if (mai != null) "maimai" else "chunithm"
+        if (kind !in (if (mai != null) collectibleKinds else chuniCollectibleKinds)) return null
         return withContext(Dispatchers.IO) {
-            val root = context.noBackupFilesDir.resolve("collectible_images/maimai/$kind")
+            val root = context.noBackupFilesDir.resolve("collectible_images/$game/$kind")
             val file = root.resolve(filename)
             locks[url.hashCode() and locks.lastIndex].withLock {
                 if (file.validImage()) return@withLock file

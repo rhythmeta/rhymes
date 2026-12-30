@@ -59,6 +59,7 @@ class CatalogUpdates(directory: String) {
 
     val previews = ChartPreviews(client)
     val partners = PartnerStore(client, directory.toPath() / "maimai" / "partner-media")
+    val chuniCollectibles = ChuniCollectibleStore(client, directory.toPath() / "chunithm" / "collectibles")
 
     fun status(game: Game) = stores.getValue(game).status
     fun covers(game: Game) = stores.getValue(game).covers.progress

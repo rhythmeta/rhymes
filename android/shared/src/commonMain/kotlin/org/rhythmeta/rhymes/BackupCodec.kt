@@ -132,7 +132,8 @@ object BackupCodec {
             val snapshot = BackupSnapshot(MAGIC, 1, game.backupName, Clock.System.now().toEpochMilliseconds(), "1.0",
                 profiles = profiles.map {
                     BackupProfile(id = wireIds.getValue(it.id), name = it.name, server = it.server.name.lowercase(),
-                        title = it.title, plate = if (game == Game.MAIMAI) it.title else "", gameVersion = it.gameVersion.orEmpty(),
+                        title = it.title, trophyId = it.trophyId, previewAppearance = it.previewAppearance,
+                        plate = if (game == Game.MAIMAI) it.title else "", gameVersion = it.gameVersion.orEmpty(),
                         active = it == active, createdAt = it.createdAt, avatar = avatars[it.id] ?: byteArrayOf(),
                         avatarUrl = if (game == Game.MAIMAI) MaiPresetAvatar.fromFile(it.avatarFile)?.let(MaiPresetAvatar::url).orEmpty() else "",
                         sgwcmaidBinding = bindings[it.id] ?: byteArrayOf(),

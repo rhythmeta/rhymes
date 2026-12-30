@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes.ui.chart
 
 import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -9,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -31,7 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,10 @@ import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.preview.chuni.ChartArt
+import org.rhythmeta.rhymes.preview.chuni.HudTitle
+import org.rhythmeta.rhymes.preview.chuni.HudPlayerArt
+import org.rhythmeta.rhymes.ui.collectibles.CollectibleImages
+import org.rhythmeta.rhymes.ui.collectibles.trophyImageBytes
 import org.rhythmeta.rhymes.preview.chuni.ChartDensityLegend as ChuniLegend
 import org.rhythmeta.rhymes.preview.chuni.ChartDensityTimeline as ChuniDensity
 import org.rhythmeta.rhymes.preview.chuni.ChartRenderer as ChuniRenderer
@@ -55,8 +61,8 @@ import org.rhythmeta.rhymes.preview.mai.render.BpmChangeFlash
 import org.rhythmeta.rhymes.preview.mai.render.ChartRenderer
 import org.rhythmeta.rhymes.preview.mai.render.TempoPainter
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.components.chuniAjRibbon
 import ui.feice.mochi.basic.*
-import ui.feice.mochi.effect.content.MochiMarqueeText
 import ui.feice.mochi.effect.glow.mochiPressIndication
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.*
@@ -89,6 +95,21 @@ internal class PreviewVisuals(private val data: PreviewData) {
 }
 
 @Composable
+private fun rememberPreviewBitmap(url: String?, sampleSize: Int): Bitmap? = key(url, sampleSize) {
+    val context = LocalContext.current.applicationContext
+    produceState<Bitmap?>(null) {
+        if (url == null) return@produceState
+        try {
+            val file = CollectibleImages.resolve(context, url) ?: return@produceState
+            value = withContext(Dispatchers.IO) {
+                BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { value = null }
+    }.value
+}
+
+@Composable
 internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSong, initial: CatalogChart,
                               repository: ChartPreviews, back: () -> Unit) {
     val game = profile.game
@@ -96,6 +117,30 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     var index by rememberSaveable(song.id, initial.type) { mutableIntStateOf(-1) }
     val selected = choices.getOrNull(index)?.sheet ?: initial
     val context = LocalContext.current.applicationContext
+    val hudTitle = key(profile.id, profile.title, profile.trophyId) {
+        produceState<HudTitle?>(null) {
+            if (game != Game.CHUNITHM || profile.title.isBlank()) return@produceState
+            val store = (context as RhymesApplication).updates.chuniCollectibles
+            try {
+                val item = store.previewTrophy(profile) ?: return@produceState
+                value = withContext(Dispatchers.Default) {
+                    val image = item.trophyImageBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    val picture = image?.takeIf { it.width == 608 && it.height >= 72 }
+                    val type = item.rare?.toIntOrNull()
+                    val frame = if (type == 4 || type == 6) chuniAjRibbon(type) else null
+                    HudTitle(item.rare, picture ?: frame, showText = picture == null)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { value = null }
+        }
+    }
+    val appearance = profile.previewAppearance.takeIf { game == Game.CHUNITHM }
+    val namePlate = rememberPreviewBitmap(appearance?.namePlateUrl, sampleSize = 1)
+    // The character occupies an 82 × 82 slot. Decode 1080px portraits once at quarter size.
+    val character = rememberPreviewBitmap(appearance?.characterUrl, sampleSize = 4)
+    val playerArt = remember(hudTitle.value, namePlate, character) {
+        HudPlayerArt(hudTitle.value, namePlate, character)
+    }
     val options = remember(game) { PreviewOptions(context, game == Game.MAIMAI) }
     val toast = rememberMochiToastState()
     val scope = rememberCoroutineScope()
@@ -142,7 +187,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
 
     if (full && clock != null && !artError) {
         Fullscreen({ full = false }) {
-            PreviewStage(clock, options, profile, rating, art, jacket) { full = false }
+            PreviewStage(clock, options, profile, rating, art, jacket, playerArt) { full = false }
         }
     } else MochiLazyCompactTitleScaffold(
         title = appString(R.string.text_chart_preview), listState = rememberLazyListState(), contentSpacing = 12.dp,
@@ -198,7 +243,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
                 }
             }
         } else {
-            item { PreviewStage(clock, options, profile, rating, art, jacket) }
+            item { PreviewStage(clock, options, profile, rating, art, jacket, playerArt) }
             item { Transport(clock, options) { full = true } }
             item { Density(clock, false) }
             item {
@@ -252,7 +297,7 @@ private val exitTargetSize = 60.dp
 
 @Composable
 private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profile: Profile, rating: Double,
-                         art: ChartArt?, jacket: String?, exitFullscreen: (() -> Unit)? = null) {
+                         art: ChartArt?, jacket: String?, playerArt: HudPlayerArt, exitFullscreen: (() -> Unit)? = null) {
     val full = exitFullscreen != null
     val disabled = full && options.lock
     var reveal by remember(clock, full) { mutableIntStateOf(0) }
@@ -276,44 +321,28 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
                 val name = profile.name
                 val current by rememberUpdatedState(options.c)
                 val scale by rememberUpdatedState(options.c.speedScale(options.speed * if (clock.boost) 1.5f else 1f))
-                val draw = remember(art, data, name, rating) {
+                val draw = remember(art, data, name, rating, playerArt) {
                     Modifier.drawWithCache {
                         val renderer = clock.visuals.chuniRenderer(art, size.width, size.height, name, rating)
-                        onDrawBehind { renderer.draw(drawContext.canvas.nativeCanvas, clock.position.toFloat(), current, scale) }
+                        onDrawBehind { renderer.draw(drawContext.canvas.nativeCanvas, clock.position.toFloat(), current, scale, playerArt) }
                     }
                 }
                 Box(Modifier.fillMaxSize().then(draw))
-                // Keep the marquee centered in the title bar without letting the
-                // scrolling viewport run across the whole player card.
-                val unit = maxWidth / 1920f
-                val font = with(LocalDensity.current) { (unit * 20).toSp() }
-                val title = remember(profile.title) { profile.chuniPreviewTitle() }
-                val titleWidth = rememberTextMeasurer().measure(
-                    text = title,
-                    style = TextStyle(fontSize = font),
-                    maxLines = 1,
-                ).size.width.toFloat()
-                val slotWidth = unit * 300
-                val slotWidthPx = with(LocalDensity.current) { slotWidth.toPx() }
-                // MochiMarqueeText is leading-aligned internally. Keep the full HUD
-                // slot for scrolling titles, while shrinking short titles to their
-                // measured width so they are centered instead of leaving asymmetric
-                // space in the title bar.
-                val contentWidth = minOf(slotWidthPx, titleWidth)
-                val contentWidthDp = with(LocalDensity.current) { contentWidth.toDp() }
-                Box(
-                    Modifier.align(Alignment.TopStart).absoluteOffset(unit * 210, unit * 48)
-                        .size(slotWidth, unit * 32),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.width(contentWidthDp)) {
-                        MochiMarqueeText(
-                            text = title,
-                            color = Color(0xff171717),
-                            style = TextStyle(fontSize = font),
-                            velocity = unit * 40,
-                            fadeLength = unit * 12,
-                        )
+                if (playerArt.title?.showText != false) {
+                    val unit = maxWidth / 1920f
+                    val style = TextStyle(fontSize = with(LocalDensity.current) { (unit * 22).toSp() },
+                        fontWeight = FontWeight.Bold)
+                    val title = remember(profile.title) { profile.chuniPreviewTitle() }
+                    // Measure once against the full inner face. Only overflowing text scrolls.
+                    val slot = art.hud.titleStrip.dst
+                    val viewport = unit * (slot.width() - 26f)
+                    Box(
+                        Modifier.align(Alignment.TopStart).absoluteOffset(unit * slot.centerX() - viewport / 2, unit * slot.top)
+                            .size(viewport, unit * slot.height()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(title, color = Color(0xff171717), style = style, maxLines = 1,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, velocity = unit * 40))
                     }
                 }
             }
@@ -338,7 +367,9 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
             } finally { clock.finish() }
         })
         if (clock.waiting || (!options.mai && art == null)) MochiActivityIndicator()
-        else if (!clock.playing && !clock.scrubbing) MochiBarIconButton(clock::toggle) { Symbol("play", Color.White, 32, appString(R.string.text_play)) }
+        else if (!clock.playing && !clock.scrubbing) MochiBarIconButton(clock::toggle) {
+            Symbol("play", size = 32, label = appString(R.string.text_play))
+        }
         if (full && !disabled) {
             AnimatedVisibility(
                 visible = reveal != 0 || clock.scrubbing,

@@ -43,7 +43,8 @@ struct MarqueeText: View {
                 }
             }
             .offset(x: offset)
-            .frame(width: availableWidth, alignment: needsScroll ? .leading : alignment)
+            .frame(width: availableWidth, height: container.size.height,
+                   alignment: needsScroll ? .leading : alignment)
             .onAppear {
                 containerWidth = availableWidth
                 startMarquee()

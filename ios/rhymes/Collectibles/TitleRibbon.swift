@@ -8,9 +8,17 @@ struct TitleRibbon: View {
     @ScaledMetric(relativeTo: .body) private var height = 34.0
 
     var body: some View {
+        if item.kind == "trophy" {
+            ChuniTitleRibbon(item: item, text: item.name)
+        } else {
+            maiRibbon
+        }
+    }
+
+    private var maiRibbon: some View {
         let palette = TitleRibbonPalette.palette(for: item.rare)
         let unit = height / 25
-        Group {
+        return Group {
             if reduceMotion || typeSize.isAccessibilitySize {
                 Text(item.displayName).font(.body.bold()).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

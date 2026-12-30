@@ -385,6 +385,12 @@ internal fun Rhymes(
     val catalogs = LocalCatalogs.current
     val catalog = catalogs[profile?.game]
     val tracks = catalog?.songs?.get(profile?.server).orEmpty()
+    val chuniItems = remember { org.rhythmeta.rhymes.ui.collectibles.ChuniCollectionState(app.updates.chuniCollectibles) }
+    val browsing = profile?.game == Game.CHUNITHM &&
+        (Page.COLLECTIBLES.name in nav.backStack || Page.PLATE.name in nav.backStack)
+    LaunchedEffect(browsing, chuniItems.attempt) {
+        if (browsing) chuniItems.load()
+    }
     val resolved = remember(library.plays, profile, catalog) {
         if (profile == null) library.copy(plays = emptyList()) else library.resolvedFor(profile, catalog)
     }
@@ -624,30 +630,35 @@ internal fun Rhymes(
                 }
             }
             Page.COLLECTIBLES, Page.COLLECTIBLE, Page.UNLISTED -> {
-                if (profile == null || profile.game != Game.MAIMAI) LaunchedEffect(route) { back() }
+                if (profile == null) LaunchedEffect(route) { back() }
                 else {
                     fun showItem(item: Collectible, from: String?) {
                         if (nav.current == route) {
                             keyboard?.hide()
+                            if (nav.backStack.dropLast(1).lastOrNull()?.startsWith("COLLECTIBLE:${item.key}:") == true) {
+                                nav.pop()
+                                return
+                            }
                             val artwork = from?.takeIf { it.startsWith("collectible:") && item.imageUrl != null }
                             nav.push("COLLECTIBLE:${item.key}:${Uri.encode(artwork.orEmpty())}", from = from)
                         }
                     }
-                    val items = catalog?.collectibles.orEmpty()
+                    val chuni = chuniItems.takeIf { profile.game == Game.CHUNITHM }
+                    val items = chuni?.items ?: catalog?.collectibles.orEmpty()
                     if (page == Page.COLLECTIBLES) {
-                        CollectiblesPage(items, ::back, { open(Page.STATIC_DATA) }, ::showItem)
+                        CollectiblesPage(items, chuni, ::back, { open(Page.STATIC_DATA) }, ::showItem)
                     } else if (page == Page.UNLISTED) {
                         val args = remember(route) { route.split(':', limit = 3) }
                         val ref = remember(route) { CollectibleSong(args[1].toIntOrNull(), Uri.decode(args[2])) }
                         UnlistedSongPage(ref, items, ::back, ::showItem)
                     } else {
                         val args = remember(route) { route.split(':', limit = 3) }
-                        val item = remember(route, catalog) { items.find { it.key == args[1] } }
+                        val item = remember(route, items) { items.find { it.key == args[1] } }
                         val source = remember(route) { args.getOrNull(2)?.let { Uri.decode(it) }?.ifEmpty { null } }
                         // A related collectible can itself be the parent on the return flight.
                         val parent = remember(route) { nav.backStack.dropLast(1).lastOrNull() }
-                        if (catalog == null || item == null) LaunchedEffect(route) { back() }
-                        else CollectibleDetailPage(item, catalog, profile, history, save, ::back, ::showItem,
+                        if (item == null) LaunchedEffect(route) { back() }
+                        else CollectibleDetailPage(item, items, catalog, profile, history, save, ::back, ::showItem,
                             artworkSource = source.takeIf { nav.current == route || nav.current == parent },
                             showSong = { source, from, chart -> open(Page.SONG, from, source, chart) },
                             unlisted = { ref ->
@@ -703,7 +714,8 @@ internal fun Rhymes(
             Page.PLATE -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else key(profile.id) {
-                    PlatePage(profile, catalog, history, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
+                    val trophies = if (profile.game == Game.CHUNITHM) chuniItems.items else emptyList()
+                    PlatePage(profile, catalog, history, trophies, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
                         open(Page.SONG, from, source, chart)
                     }
                 }

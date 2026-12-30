@@ -21,7 +21,7 @@ nonisolated extension PosterDrawing {
     mutating func text(
         _ value: String, x positionX: CGFloat, baseline: CGFloat, size: CGFloat, color: CGColor,
         weight: Int = 400, alignment: B50ExportTextAlignment = .left, tracking: CGFloat = 0,
-        maxWidth: CGFloat? = nil, gradient: [CGColor]? = nil, stops: [CGFloat]? = nil
+        maxWidth: CGFloat? = nil, gradient: [CGColor]? = nil, stops: [CGFloat]? = nil, vertical: Bool = false
     ) {
         guard maxWidth == nil || (maxWidth ?? 0) > 0 else { return }
         var line = typography.makeLine(value, size: size, color: color, weight: weight, tracking: tracking)
@@ -47,7 +47,7 @@ nonisolated extension PosterDrawing {
             context.setTextDrawingMode(.clip)
             CTLineDraw(line, context)
             context.drawLinearGradient(
-                shading, start: CGPoint(x: 0, y: stops == nil ? size * 0.9 : 0), end: CGPoint(x: max(width, 1), y: 0),
+                shading, start: CGPoint(x: 0, y: stops == nil ? size * 0.9 : 0), end: CGPoint(x: vertical ? 0 : max(width, 1), y: 0),
                 options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
             )
         } else {

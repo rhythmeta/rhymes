@@ -46,6 +46,7 @@ extension VersionIndex {
     static let directory = URL.applicationSupportDirectory.appending(path: "rhymes")
     private let file = directory.appending(path: "library.json")
     let bridge = IosLibrary()
+    let chuniCollection = ChuniCollection()
     let updates: CatalogUpdates
     private let data: [Game: GameData]
     private(set) var archive: IosArchive?

@@ -9,7 +9,7 @@ data class RatingBadgeGradient(
 )
 
 /**
- * Avatar rating badge palettes copied from the old clients.
+ * Rating colors shared by both clients.
  *
  * maimaid uses DX Rating plate colors and diagonal rainbow/holo gradients;
  * CHUNITHM uses its 0–17 player Rating tiers. On a light surface the old
@@ -55,7 +55,22 @@ object RatingBadgeColors {
         )
     }
 
-    // CHUNITHM — from the old PlayerRatingColors.kt.
+    // play.cha row 6 runs from warm gold through pink and violet to cyan.
+    // Extend both ends past the glyphs' cap height and baseline for small badges.
+    private val deepRainbowDark = listOf(
+        0xFFFFBC75.toInt(), 0xFFFFBC75.toInt(), 0xFFFF729F.toInt(), 0xFFFF69B1.toInt(),
+        0xFFEC54F2.toInt(), 0xFFA580FF.toInt(), 0xFF38D6F4.toInt(), 0xFF24E1DF.toInt(), 0xFF24E1DF.toInt(),
+    )
+    private val deepRainbowLight = listOf(
+        0xFFAC510B.toInt(), 0xFFAC510B.toInt(), 0xFFCD285B.toInt(), 0xFFC91A72.toInt(),
+        0xFFAD16BF.toInt(), 0xFF702AC8.toInt(), 0xFF006CAB.toInt(), 0xFF007A80.toInt(), 0xFF007A80.toInt(),
+    )
+
+    private fun deepRainbow(darkTheme: Boolean) = RatingBadgeGradient(
+        colors = if (darkTheme) deepRainbowDark else deepRainbowLight,
+        vertical = true,
+    )
+
     private val chuniRainbow = listOf(
         0xFFFF5E5E.toInt(), 0xFFFFBA5E.toInt(), 0xFFFFF75E.toInt(),
         0xFF5EFF5E.toInt(), 0xFF5EBAFF.toInt(), 0xFFBA5EFF.toInt(), 0xFFFF5EBA.toInt(),
@@ -66,6 +81,7 @@ object RatingBadgeColors {
     private val chuniGold = listOf(0xFFFFD700.toInt(), 0xFFFFA500.toInt())
 
     fun chunithmTierColor(rating: Double, darkTheme: Boolean = true): Int = when {
+        rating >= 17.0 -> 0xFFEC54F2.toInt()
         rating >= 16.0 -> 0xFFFF6100.toInt()
         rating >= 15.25 -> 0xFFE5E4E2.toInt()
         rating >= 14.50 -> 0xFFFFD700.toInt()
@@ -78,6 +94,7 @@ object RatingBadgeColors {
     }.let { if (darkTheme) it else it.dimForLightSurface() }
 
     fun chunithm(rating: Double, darkTheme: Boolean): RatingBadgeGradient {
+        if (rating >= 17.0) return deepRainbow(darkTheme)
         val colors = when {
             rating >= 16.0 -> chuniRainbow
             rating >= 15.25 -> chuniPlatinum
@@ -88,6 +105,28 @@ object RatingBadgeColors {
             colors = if (darkTheme) colors else colors.map(Int::dimForLightSurface),
             vertical = rating >= 14.50 && rating < 15.25,
         )
+    }
+
+    // B50 uses muted diagonal gradients below 17.00 on both platforms.
+    fun chunithmPoster(rating: Double, darkTheme: Boolean): RatingBadgeGradient {
+        if (rating >= 17.0) return deepRainbow(darkTheme)
+        val colors = when {
+            rating >= 16.0 -> listOf(0xD4808D, 0xC5A76B, 0x91AF70, 0x71AAA0, 0x7F9DB9, 0xAB8EAE)
+            rating >= 15.25 -> listOf(0x9DAFBB, 0xDFE7EC, 0x8E9DAA)
+            rating >= 14.5 -> listOf(0xB7944C, 0xD2B478, 0xAE8B41)
+            else -> {
+                val tone = when {
+                    rating >= 13.25 -> 0xA8ADB2
+                    rating >= 12.0 -> 0xB08356
+                    rating >= 10.0 -> 0xA98AC4
+                    rating >= 7.0 -> 0xC2837F
+                    rating >= 4.0 -> 0xC69552
+                    else -> 0x85A878
+                }
+                listOf(tone, tone)
+            }
+        }
+        return RatingBadgeGradient(colors.map { it or 0xFF000000.toInt() }, vertical = false)
     }
 }
 
