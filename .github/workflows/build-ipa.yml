@@ -111,11 +111,12 @@ jobs:
               -derivedDataPath /work/DerivedData -onlyUsePackageVersionsFromResolvedFile \
               CURRENT_PROJECT_VERSION="$(cat /work/build-number)" \
               JAVA_HOME="$JAVA_HOME" CODE_SIGNING_ALLOWED=NO build
-            mkdir -p Payload
-            mv /work/DerivedData/Build/Products/Release-iphoneos/rhymes.app Payload/
           GUEST
           "$GUEST_RUNNER" --root "$ROOT" --ikernel "$IKERNEL" --timeout 5400 -- /bin/sh /work/build-ipa.sh
-          mv "$ROOT/work/workspace/Payload" .
+
+          # Guest mv can fall back to cp and fail on unsupported utimensat.
+          mkdir -p Payload
+          cp -a "$ROOT/work/DerivedData/Build/Products/Release-iphoneos/rhymes.app" Payload/
 
       # Use the same resource script as Xcode, after the guest has exited.
       - name: Bundle maimai and CHUNITHM configuration
