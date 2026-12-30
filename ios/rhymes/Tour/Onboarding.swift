@@ -15,6 +15,15 @@ struct Onboarding: View {
     ]
 
     var body: some View {
+        // Keep the switcher overlay outside the pager so it covers the entire tour.
+        HomeProfileSwitcher(player: Self.players[demo], profiles: Self.players,
+                            rating: { $0.game == .maimai ? 14852 : 15.62 },
+                            selectProfile: { demo = $0.game == .maimai ? 0 : 1 }) { card in
+            tour(profileCard: card)
+        }
+    }
+
+    private func tour(profileCard: AnyView) -> some View {
         VStack(spacing: 0) {
             HStack {
                 if step > 0 {
@@ -38,12 +47,8 @@ struct Onboarding: View {
                     Image("Brand").resizable().frame(width: 116, height: 116)
                         .clipShape(.rect(cornerRadius: 27)).shadow(color: .indigo.opacity(0.2), radius: 22, y: 12)
                 } content: { EmptyView() }.tag(0)
-                HomeProfileSwitcher(player: Self.players[demo], profiles: Self.players,
-                                    rating: { $0.game == .maimai ? 14852 : 15.62 },
-                                    selectProfile: { demo = $0.game == .maimai ? 0 : 1 }) { card in
-                    page(L10n.text("切档案，换游戏"), L10n.text("每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。")) {
-                        card
-                    }
+                page(L10n.text("切档案，换游戏"), L10n.text("每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。")) {
+                    profileCard
                 }.tag(1)
                 FeatureWall(active: step == 2).tag(2)
                 page(L10n.text("静态数据"), L10n.text("按需下载，稍后也能在设置中更新。")) {
