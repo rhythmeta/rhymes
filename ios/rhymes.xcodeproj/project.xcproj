@@ -63,6 +63,11 @@
         "resources",
         {
           "kind": "script",
+          "name": "Bundle project information",
+          "shell": "/bin/sh",
+          "script": "sh \"$SRCROOT/BundleAbout.sh\"",
+        }, {
+          "kind": "script",
           "name": "Bundle chart preview assets",
           "shell": "/bin/sh",
           "script": "sh \"$SRCROOT/BundlePreview.sh\"",

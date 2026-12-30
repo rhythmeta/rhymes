@@ -5,17 +5,9 @@ struct SettingsPage: View {
     @Environment(AppStore.self) private var store
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("scanner.showBoundingBoxes") private var showBoxes = false
-    @State private var replay = false
-    @State private var healthy: Bool?
     let player: Profile
 
     private var mai: Bool { player.game == .maimai }
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let release = info?["CFBundleShortVersionString"] as? String ?? "—"
-        let build = info?["CFBundleVersion"] as? String ?? "—"
-        return "\(release) (\(build))"
-    }
 
     var body: some View {
         List {
@@ -50,33 +42,14 @@ struct SettingsPage: View {
                 }
             }
             Section("关于") {
-                LabeledContent {
-                    Text(healthy.map { $0 ? "可用" : "不可用" } ?? "检查中…")
-                } label: {
-                    SettingsRowLabel(title: "后端状态", icon: "server.rack", color: healthy.map { $0 ? .green : .red } ?? .gray)
+                NavigationLink { AboutPage() } label: {
+                    SettingsRowLabel(title: "关于", icon: "info.circle.fill", color: .indigo,
+                                     subtitle: "版本、更新记录、开发者与鸣谢")
                 }
-                LabeledContent {
-                    Text(version)
-                } label: {
-                    SettingsRowLabel(title: "版本", icon: "info.circle.fill", color: .gray)
-                }
-                Button { replay = true } label: {
-                    SettingsRowLabel(title: "重新查看引导", icon: "sparkles", color: .indigo)
-                }.buttonStyle(.plain)
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("设置")
-        .fullScreenCover(isPresented: $replay) { Onboarding() }
-        .task {
-            guard let url = URL(string: "https://api.rhythmeta.org/health") else { return }
-            healthy = nil
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            let response = try? await URLSession.shared.data(for: request).1 as? HTTPURLResponse
-            guard !Task.isCancelled else { return }
-            healthy = (200...299).contains(response?.statusCode ?? 0)
-        }
     }
 
     private var imports: some View {
