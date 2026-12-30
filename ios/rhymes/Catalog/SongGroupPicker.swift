@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SongGroupPicker: View {
+    static let verticalSpacing: CGFloat = 8
+
     @Binding var showingRecent: Bool
 
     var body: some View {

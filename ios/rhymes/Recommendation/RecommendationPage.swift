@@ -64,6 +64,8 @@ struct RecommendationPage: View {
             }.id(showingRecent)
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, SongGroupPicker.verticalSpacing, for: .scrollContent)
+        .listSectionSpacing(SongGroupPicker.verticalSpacing)
         .task(id: request) { await model.load(request, bridge: store.bridge) }
         .refreshable { await model.load(request, bridge: store.bridge, refresh: true) }
     }
