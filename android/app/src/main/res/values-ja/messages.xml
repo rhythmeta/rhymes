@@ -153,8 +153,10 @@
     <string name="text_dx_achievement">"DX スコア達成率"</string>
     <string name="text_constant_1_f">"譜面定数 %.1f"</string>
     <string name="text_favorites_only">"お気に入りのみ表示"</string>
-    <string name="text_show_unplayable_songs">"プレイできない曲も表示"</string>
-    <string name="text_hide_deleted_songs">"削除した曲を非表示にする"</string>
+    <string name="song_scope">"楽曲の範囲"</string>
+    <string name="song_scope_current">"現在のサーバーでプレイ可能"</string>
+    <string name="song_scope_any">"いずれかのサーバーでプレイ可能"</string>
+    <string name="song_scope_all">"全曲（削除曲を含む）"</string>
     <string name="text_filter">"フィルター"</string>
     <string name="text_reset_filters">"絞り込みをリセット"</string>
     <string name="text_quick_filters">"クイックフィルター"</string>
@@ -851,7 +853,7 @@
     <string name="text_expand_a_difficulty_in_song_details_and">"楽曲詳細で難易度を開き「コレクションに追加」をタップしてください。"</string>
     <string name="text_no_songs">"楽曲がありません"</string>
     <string name="text_download_the_library_in_game_data">"現在のゲームの楽曲データを先にダウンロードしてください。"</string>
-    <string name="text_enable_show_unplayable_songs_in_filters">"絞り込みで「プレイできない曲も表示」をオンにできます。"</string>
+    <string name="song_scope_hint">"絞り込みで「楽曲の範囲」を「全曲（削除曲を含む）」に変更できます。"</string>
     <string name="text_try_another_title_or_filter">"別の曲名や条件でお試しください。"</string>
     <string name="text_remove_from_collection">"コレクションから外す"</string>
     <string name="text_manual_entry">"手動入力"</string>

@@ -153,8 +153,10 @@
     <string name="text_dx_achievement">"DX achievement"</string>
     <string name="text_constant_1_f">"Constant %.1f"</string>
     <string name="text_favorites_only">"Favorites only"</string>
-    <string name="text_show_unplayable_songs">"Show unplayable songs"</string>
-    <string name="text_hide_deleted_songs">"Hide Deleted Songs"</string>
+    <string name="song_scope">"Song availability"</string>
+    <string name="song_scope_current">"Current server"</string>
+    <string name="song_scope_any">"Any server"</string>
+    <string name="song_scope_all">"All songs (incl. removed)"</string>
     <string name="text_filter">"Filter"</string>
     <string name="text_reset_filters">"Reset filters"</string>
     <string name="text_quick_filters">"Quick Filters"</string>
@@ -851,7 +853,7 @@
     <string name="text_expand_a_difficulty_in_song_details_and">"Expand a difficulty in song details and tap “Add to collection”."</string>
     <string name="text_no_songs">"No songs"</string>
     <string name="text_download_the_library_in_game_data">"Download the song library for the current game first."</string>
-    <string name="text_enable_show_unplayable_songs_in_filters">"Enable “Show unplayable songs” in filters."</string>
+    <string name="song_scope_hint">"In filters, set Song availability to “All songs (incl. removed)”."</string>
     <string name="text_try_another_title_or_filter">"Try another title or filter."</string>
     <string name="text_remove_from_collection">"Remove from collection"</string>
     <string name="text_manual_entry">"Manual entry"</string>

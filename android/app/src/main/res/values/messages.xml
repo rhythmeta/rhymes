@@ -145,8 +145,10 @@
     <string name="text_dx_achievement">"DX 分数达成率"</string>
     <string name="text_constant_1_f">"定数 %.1f"</string>
     <string name="text_favorites_only">"仅显示喜爱歌曲"</string>
-    <string name="text_show_unplayable_songs">"显示不可玩歌曲"</string>
-    <string name="text_hide_deleted_songs">"隐藏删除曲"</string>
+    <string name="song_scope">"歌曲范围"</string>
+    <string name="song_scope_current">"当前服可玩"</string>
+    <string name="song_scope_any">"任意服可玩"</string>
+    <string name="song_scope_all">"全部歌曲（含删除曲）"</string>
     <string name="text_filter">"筛选"</string>
     <string name="text_reset_filters">"重置筛选"</string>
     <string name="text_quick_filters">"快速筛选"</string>
@@ -840,7 +842,7 @@
     <string name="text_expand_a_difficulty_in_song_details_and">"展开歌曲详情中的难度卡片，点按「加入收藏夹」。"</string>
     <string name="text_no_songs">"暂无歌曲"</string>
     <string name="text_download_the_library_in_game_data">"请先下载当前游戏的曲库。"</string>
-    <string name="text_enable_show_unplayable_songs_in_filters">"可在筛选中开启「显示不可玩歌曲」。"</string>
+    <string name="song_scope_hint">"可在筛选中将「歌曲范围」设为「全部歌曲（含删除曲）」。"</string>
     <string name="text_try_another_title_or_filter">"试试其他曲名或筛选条件。"</string>
     <string name="text_remove_from_collection">"移出收藏夹"</string>
     <string name="text_manual_entry">"手动录入"</string>

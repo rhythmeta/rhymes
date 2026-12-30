@@ -1,6 +1,18 @@
 import SwiftUI
 import Shared
 
+enum SongScope: String, CaseIterable {
+    case current, anyServer, all
+
+    var label: String {
+        switch self {
+        case .current: L10n.text("当前服可玩")
+        case .anyServer: L10n.text("任意服可玩")
+        case .all: L10n.text("全部歌曲（含删除曲）")
+        }
+    }
+}
+
 struct SongFilters: Hashable, Codable {
     var unavailable = false
     var favorites = false
@@ -15,6 +27,14 @@ struct SongFilters: Hashable, Codable {
     init(game: Game, favorites: Bool = false) {
         self.favorites = favorites
         upper = CatalogFilters.companion.defaults(game: game).maxLevel
+    }
+
+    var scope: SongScope {
+        get { unavailable ? (hideDeleted ? .anyServer : .all) : .current }
+        set {
+            unavailable = newValue != .current
+            hideDeleted = newValue == .anyServer
+        }
     }
 
     var shared: CatalogFilters {
@@ -40,8 +60,13 @@ struct CatalogFilterSheet: View {
                         reset: { filters = defaults; scoreChoices?.wrappedValue = [:] }) {
             Section("快速筛选") {
                 Toggle("仅显示喜爱歌曲", isOn: $filters.favorites)
-                Toggle("隐藏删除曲", isOn: $filters.hideDeleted)
-                Toggle("显示不可玩歌曲", isOn: $filters.unavailable)
+                Picker("歌曲范围", selection: $filters.scope) {
+                    ForEach(SongScope.allCases, id: \.self) { scope in
+                        Text(scope.label).tag(scope)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(.secondary)
             }
             if includeChartFilters {
                 Section {

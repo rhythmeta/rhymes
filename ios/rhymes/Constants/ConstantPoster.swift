@@ -79,8 +79,7 @@ nonisolated struct ConstantPoster: Sendable {
         }
         var parts: [(String, String)] = []
         if filters.favorites { parts.append((L10n.text("仅显示喜爱歌曲"), "")) }
-        if filters.unavailable { parts.append((L10n.text("显示不可玩歌曲"), "")) }
-        if filters.hideDeleted { parts.append((L10n.text("隐藏删除曲"), "")) }
+        if filters.scope != .current { parts.append((filters.scope.label, "")) }
         if !filters.categories.isEmpty { parts.append((L10n.text("分类"), filters.categories.sorted().joined(separator: " / "))) }
         if !filters.versions.isEmpty { parts.append((L10n.text("版本"), filters.versions.sorted().joined(separator: " / "))) }
         self.filters = parts

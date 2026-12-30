@@ -19,14 +19,30 @@ import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.core.localization.gameLabel
 import org.rhythmeta.rhymes.ui.best.SettingsSliderRow
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.profile.OptionRow
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
 internal val FAVORITES_ONLY_LABEL get() = appString(R.string.text_favorites_only)
-internal val SHOW_UNPLAYABLE_LABEL get() = appString(R.string.text_show_unplayable_songs)
-internal val HIDE_DELETED_LABEL get() = appString(R.string.text_hide_deleted_songs)
+internal enum class SongScope(private val resource: Int) {
+    CURRENT(R.string.song_scope_current),
+    ANY(R.string.song_scope_any),
+    ALL(R.string.song_scope_all);
+
+    val label get() = appString(resource)
+}
+
+internal val CatalogFilters.songScope: SongScope
+    get() = when {
+        playableOnly -> SongScope.CURRENT
+        hideDeleted -> SongScope.ANY
+        else -> SongScope.ALL
+    }
+
+internal fun CatalogFilters.withScope(scope: SongScope) =
+    copy(playableOnly = scope == SongScope.CURRENT, hideDeleted = scope == SongScope.ANY)
 
 private val commonDifficulties = listOf("basic", "advanced", "expert", "master")
 private val maiDifficulties = commonDifficulties + "remaster"
@@ -70,12 +86,10 @@ internal fun CatalogFilterSheet(
             FilterSwitch("heart", FAVORITES_ONLY_LABEL, filter.favoritesOnly) {
                 update(filter.copy(favoritesOnly = it))
             }
-            FilterSwitch("eye-off", HIDE_DELETED_LABEL, filter.hideDeleted) {
-                update(filter.copy(hideDeleted = it))
-            }
-            FilterSwitch("circle-play", SHOW_UNPLAYABLE_LABEL, !filter.playableOnly) {
-                update(filter.copy(playableOnly = !it))
-            }
+            OptionRow(
+                appString(R.string.song_scope), "circle-play",
+                SongScope.entries.map { it.label }, filter.songScope.ordinal,
+            ) { update(filter.withScope(SongScope.entries[it])) }
         }
         if (includeChartFilters) MochiListSection(header = appString(R.string.text_difficulty_and_constant), footer = appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
             FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,

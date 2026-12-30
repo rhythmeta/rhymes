@@ -423,7 +423,6 @@
 "天" = "Top";
 "头像" = "Avatar";
 "好" = "OK";
-"如需查看当前服务器不可玩的谱面，请在筛选中开启「显示不可玩歌曲」。" = "Enable “Show unplayable songs” in filters to see charts unavailable on this server.";
 "姓名框" = "Nameplates";
 "存档中没有已玩成绩" = "No scores in this save";
 "存档导入" = "Import save";
@@ -649,7 +648,6 @@
 "星级分布" = "Star distribution";
 "星级组" = "Star groups";
 "显示" = "Display";
-"显示不可玩歌曲" = "Show unplayable songs";
 "显示当前版本的理论最高 Rating" = "Show the maximum rating for this version";
 "显示成绩徽标" = "Show score badges";
 "显示识别框" = "Show bounding boxes";
@@ -987,7 +985,6 @@
 "降序" = "Descending";
 "随机动作和语音" = "Random motion and voice";
 "随机歌曲" = "Random Song";
-"隐藏删除曲" = "Hide Deleted Songs";
 "难度" = "Difficulty";
 "难度与定数" = "Difficulty and chart constant";
 "难度仅筛选下方谱面，Forever 进度按全部难度统计。" = "Difficulty only filters the list below. Forever progress includes all difficulties.";
@@ -1012,3 +1009,8 @@
 "默认顺序" = "Default order";
 "，切换档案" = ", switch profile";
 "，当前档案" = ", current profile";
+"歌曲范围" = "Song availability";
+"当前服可玩" = "Current server";
+"任意服可玩" = "Any server";
+"全部歌曲（含删除曲）" = "All songs (incl. removed)";
+"可在筛选中将「歌曲范围」设为「全部歌曲（含删除曲）」。" = "In filters, set Song availability to “All songs (incl. removed)”.";

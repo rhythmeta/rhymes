@@ -25,8 +25,8 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.core.localization.gameLabel
 import org.rhythmeta.rhymes.ui.catalog.FAVORITES_ONLY_LABEL
-import org.rhythmeta.rhymes.ui.catalog.HIDE_DELETED_LABEL
-import org.rhythmeta.rhymes.ui.catalog.SHOW_UNPLAYABLE_LABEL
+import org.rhythmeta.rhymes.ui.catalog.songScope
+import org.rhythmeta.rhymes.ui.catalog.SongScope
 import org.rhythmeta.rhymes.ui.catalog.worldsEnd
 import org.rhythmeta.rhymes.ui.components.displayName
 
@@ -64,8 +64,7 @@ internal object ChuniConstantPoster {
 
     private fun posterFilters(filter: CatalogFilters) = buildList {
         if (filter.favoritesOnly) add(PosterFilter(FAVORITES_ONLY_LABEL))
-        if (!filter.playableOnly) add(PosterFilter(SHOW_UNPLAYABLE_LABEL))
-        if (filter.hideDeleted) add(PosterFilter(HIDE_DELETED_LABEL))
+        if (filter.songScope != SongScope.CURRENT) add(PosterFilter(filter.songScope.label))
         if (filter.categories.isNotEmpty()) add(PosterFilter(appString(R.string.best50_export_filter_category), filter.categories.sorted().joinToString(" / ")))
         if (filter.versions.isNotEmpty()) add(PosterFilter(appString(R.string.text_version), filter.versions.sorted().joinToString(" / ")))
     }

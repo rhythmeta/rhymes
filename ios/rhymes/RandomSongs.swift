@@ -21,12 +21,14 @@ struct RandomSongs: View {
 
     private var spinning: Bool { start != nil }
     private var game: Game { player.game }
-    private static func unavailableKey(_ game: Game) -> String { "random.\(game.name).unavailable" }
+    private static func scopeKey(_ game: Game) -> String { "random.\(game.name).scope" }
 
     init(player: Profile) {
         self.player = player
         var initial = SongFilters(game: player.game)
-        initial.unavailable = UserDefaults.standard.bool(forKey: Self.unavailableKey(player.game))
+        let saved = UserDefaults.standard.string(forKey: Self.scopeKey(player.game))
+        initial.scope = saved.flatMap(SongScope.init(rawValue:)) ??
+            (UserDefaults.standard.bool(forKey: "random.\(player.game.name).unavailable") ? .all : .current)
         _filters = State(initialValue: initial)
     }
 
@@ -127,7 +129,9 @@ struct RandomSongs: View {
             let rows = try? await store.bridge.randomHistory(library: library, profile: player, ids: history.ids)
             if !Task.isCancelled { plays = Dictionary(grouping: rows ?? []) { $0.songId ?? "" } }
         }
-        .onChange(of: filters.unavailable) { UserDefaults.standard.set(filters.unavailable, forKey: Self.unavailableKey(game)) }
+        .onChange(of: filters.scope) {
+            UserDefaults.standard.set(filters.scope.rawValue, forKey: Self.scopeKey(game))
+        }
         .onChange(of: count) { reset() }
         .onChange(of: catalog) { reset(); artwork = [] }
         .onChange(of: reduceMotion) { if reduceMotion && spinning { finish() } }

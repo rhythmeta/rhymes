@@ -26,6 +26,8 @@ import org.rhythmeta.rhymes.ui.catalog.SongPreferences
 import org.rhythmeta.rhymes.ui.catalog.SongRow
 import org.rhythmeta.rhymes.ui.catalog.asRow
 import org.rhythmeta.rhymes.ui.catalog.points
+import org.rhythmeta.rhymes.ui.catalog.songScope
+import org.rhythmeta.rhymes.ui.catalog.withScope
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
@@ -43,11 +45,11 @@ import ui.feice.mochi.utils.rememberMochiHaptics
 
 internal class RandomSongSession(private val preferences: SongPreferences) {
     val defaults = RandomSongQuery.defaults(preferences.game)
-    var filter by mutableStateOf(defaults.copy(playableOnly = preferences.randomPlayableOnly))
+    var filter by mutableStateOf(defaults.withScope(preferences.randomScope))
         private set
 
     fun updateFilter(value: CatalogFilters) {
-        if (value.playableOnly != filter.playableOnly) preferences.randomPlayableOnly = value.playableOnly
+        if (value.songScope != filter.songScope) preferences.randomScope = value.songScope
         filter = value
     }
 

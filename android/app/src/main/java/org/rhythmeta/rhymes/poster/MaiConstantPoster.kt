@@ -30,8 +30,8 @@ import org.rhythmeta.rhymes.poster.ConstantTableExportLayout.COLUMN_STRIDE
 import org.rhythmeta.rhymes.poster.ConstantTableExportLayout.JACKET_SIZE
 import org.rhythmeta.rhymes.poster.ConstantTableExportLayout.WIDTH
 import org.rhythmeta.rhymes.ui.catalog.FAVORITES_ONLY_LABEL
-import org.rhythmeta.rhymes.ui.catalog.HIDE_DELETED_LABEL
-import org.rhythmeta.rhymes.ui.catalog.SHOW_UNPLAYABLE_LABEL
+import org.rhythmeta.rhymes.ui.catalog.songScope
+import org.rhythmeta.rhymes.ui.catalog.SongScope
 import org.rhythmeta.rhymes.ui.components.displayName
 import org.rhythmeta.rhymes.ui.profile.automaticVersion
 
@@ -111,8 +111,7 @@ internal object MaiConstantPoster {
         private val date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd", Locale.ROOT))
         private val filterParts = buildList {
             if (filters.favoritesOnly) add(FAVORITES_ONLY_LABEL)
-            if (!filters.playableOnly) add(SHOW_UNPLAYABLE_LABEL)
-            if (filters.hideDeleted) add(HIDE_DELETED_LABEL)
+            if (filters.songScope != SongScope.CURRENT) add(filters.songScope.label)
             if (filters.categories.isNotEmpty()) add(filters.categories.sorted().joinToString(" / "))
             if (filters.versions.isNotEmpty()) add(filters.versions.sorted().joinToString(" / "))
         }

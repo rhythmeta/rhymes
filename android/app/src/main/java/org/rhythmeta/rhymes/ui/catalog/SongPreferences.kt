@@ -30,9 +30,13 @@ internal class SongPreferences(context: Context, val game: Game, collections: Bo
         private set
     var filter by mutableStateOf(CatalogFilters.restore(game, store.getString("filters", null)))
         private set
-    var randomPlayableOnly: Boolean
-        get() = store.getBoolean("randomPlayableOnly", defaults.playableOnly)
-        set(value) = store.edit().putBoolean("randomPlayableOnly", value).apply()
+    var randomScope: SongScope
+        get() {
+            val saved = store.getString("randomScope", null)
+            return SongScope.entries.firstOrNull { it.name == saved }
+                ?: if (store.getBoolean("randomPlayableOnly", true)) SongScope.CURRENT else SongScope.ALL
+        }
+        set(value) = store.edit().putString("randomScope", value.name).apply()
 
     var favorites by mutableStateOf(store.getStringSet("favorites", emptySet()).orEmpty().toSet())
         private set

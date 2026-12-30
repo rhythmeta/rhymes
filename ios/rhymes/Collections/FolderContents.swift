@@ -21,7 +21,7 @@ struct FolderContents: View {
                     ContentUnavailableView {
                         Label("没有符合条件的谱面", systemImage: "magnifyingglass")
                     } description: {
-                        Text("如需查看当前服务器不可玩的谱面，请在筛选中开启「显示不可玩歌曲」。")
+                        Text("可在筛选中将「歌曲范围」设为「全部歌曲（含删除曲）」。")
                     } actions: {
                         Button("清除筛选", action: reset)
                     }

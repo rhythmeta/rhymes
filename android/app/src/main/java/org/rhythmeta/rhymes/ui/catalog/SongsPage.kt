@@ -232,8 +232,8 @@ internal fun SongBrowser(
                 else -> appString(R.string.text_no_matching_songs)
             },
                 Modifier.fillMaxWidth().padding(top = 52.dp),
-                message = if (songs.isEmpty()) appString(R.string.text_download_the_library_in_game_data) else if (inFolder && query.isBlank() && filter?.playableOnly == true)
-                    appString(R.string.text_enable_show_unplayable_songs_in_filters) else appString(R.string.text_try_another_title_or_filter),
+                message = if (songs.isEmpty()) appString(R.string.text_download_the_library_in_game_data) else if (inFolder && query.isBlank() && filter?.songScope != SongScope.ALL)
+                    appString(R.string.song_scope_hint) else appString(R.string.text_try_another_title_or_filter),
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
                         if (!canAct()) return@MochiButton

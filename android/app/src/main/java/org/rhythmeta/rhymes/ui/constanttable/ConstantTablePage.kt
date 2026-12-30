@@ -54,7 +54,7 @@ internal fun ConstantTablePage(
     var filter by remember(store) {
         // The old table saved playableOnly=false even when the user never touched its filters.
         val saved = store.getString("filterV2", null)?.let { CatalogFilters.restore(game, it) }
-            ?: store.getString("filter", null)?.let { CatalogFilters.restore(game, it).copy(playableOnly = true) }
+            ?: store.getString("filter", null)?.let { CatalogFilters.restore(game, it).copy(playableOnly = true, hideDeleted = false) }
         mutableStateOf(saved ?: defaults)
     }
     var scores by remember(store) { mutableStateOf(store.getBoolean("scores", false)) }
