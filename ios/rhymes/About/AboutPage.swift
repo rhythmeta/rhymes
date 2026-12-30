@@ -10,7 +10,7 @@ struct AboutPage: View {
         let info = Bundle.main.infoDictionary
         let release = info?["CFBundleShortVersionString"] as? String ?? "—"
         let build = info?["CFBundleVersion"] as? String ?? "—"
-        return "v\(release) (\(build))"
+        return release == build ? "v\(release)" : "v\(release) (\(build))"
     }()
 
     var body: some View {
