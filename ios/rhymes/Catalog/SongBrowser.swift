@@ -122,6 +122,11 @@ struct SongBrowser: View {
         .modifier(FolderDialogs(actions: actions, game: player.game, inFolder: true))
         .navigationBarTitleDisplayMode(.large)
         .task { store.cloud.syncAliases() }
+        .onChange(of: search.catalog?.filterVersions, initial: true) {
+            if player.game == .maimai, let catalog = search.catalog {
+                filters.mapVersions(in: catalog)
+            }
+        }
         .onChange(of: filters) {
             UserDefaults.standard.set(try? JSONEncoder().encode(filters), forKey: filterKey)
         }

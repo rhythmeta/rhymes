@@ -29,6 +29,10 @@ struct SongFilters: Hashable, Codable {
         upper = CatalogFilters.companion.defaults(game: game).maxLevel
     }
 
+    mutating func mapVersions(in catalog: InstalledCatalog) {
+        versions = Set(versions.compactMap { catalog.filterVersion(value: $0) })
+    }
+
     var scope: SongScope {
         get { unavailable ? (hideDeleted ? .anyServer : .all) : .current }
         set {

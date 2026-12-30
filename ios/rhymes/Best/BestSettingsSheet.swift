@@ -20,8 +20,8 @@ struct BestSettingsSheet: View {
                 }
                 Picker("游戏版本", selection: $options.version) {
                     Text("自动").tag(String?.none)
-                    ForEach(index.options(game: game), id: \.self) { version in
-                        Text(index.badge(game: game, version: version)).tag(Optional(version))
+                    ForEach(index.serverOptions(game: game, server: player.server), id: \.self) { version in
+                        Text(index.serverBadge(game: game, server: player.server, version: version)).tag(Optional(version))
                     }
                 }.tint(.secondary)
                 if game == .maimai {

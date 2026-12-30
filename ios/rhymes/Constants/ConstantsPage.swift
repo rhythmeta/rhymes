@@ -62,7 +62,9 @@ private struct ConstantsContent: View {
         maximum = defaults.upper
         let saved = UserDefaults.standard
         let restored = saved.data(forKey: key + "options").flatMap { try? JSONDecoder().decode(ConstantOptions.self, from: $0) }
-        _options = State(initialValue: restored ?? ConstantOptions(filters: defaults))
+        var initial = restored ?? ConstantOptions(filters: defaults)
+        if player.game == .maimai { initial.filters.mapVersions(in: catalog) }
+        _options = State(initialValue: initial)
         _lower = State(initialValue: saved.object(forKey: key + "lower") as? Double ?? defaults.upper - 1)
         _upper = State(initialValue: saved.object(forKey: key + "upper") as? Double ?? defaults.upper)
     }

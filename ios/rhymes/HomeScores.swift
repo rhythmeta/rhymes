@@ -100,6 +100,11 @@ struct HomeScores: View {
                     .navigationBarTitleDisplayMode(.large)
             }
         }
+        .onChange(of: store.state(game).catalog?.filterVersions, initial: true) {
+            if game == .maimai, let catalog = store.state(game).catalog {
+                filters.songs.mapVersions(in: catalog)
+            }
+        }
         .onChange(of: filters) {
             UserDefaults.standard.set(try? JSONEncoder().encode(filters), forKey: filterKey)
         }
