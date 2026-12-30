@@ -18,18 +18,18 @@ struct ContentView: View {
             } else if let player = store.library?.active {
                 let key = PreparedSongs.Key(catalog: store.state(player.game).catalog, player: player)
                 TabView {
-                    Tab("主页", systemImage: "house") {
+                    Tab(L10n.text("主页"), systemImage: "house") {
                         HomeStack(player: player)
                     }
-                    Tab("扫描", systemImage: "viewfinder") {
+                    Tab(L10n.text("扫描"), systemImage: "viewfinder") {
                         NavigationStack {
                             ScannerPage(player: player).id(player)
                         }
                     }
-                    Tab("歌曲", systemImage: "magnifyingglass") {
+                    Tab(L10n.text("歌曲"), systemImage: "magnifyingglass") {
                         NavigationStack { SongBrowser(player: player, prepared: preparedSongs) }.id(player)
                     }
-                    Tab("设置", systemImage: "gearshape") {
+                    Tab(L10n.text("设置"), systemImage: "gearshape") {
                         NavigationStack { SettingsPage(player: player) }
                     }
                 }

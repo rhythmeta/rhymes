@@ -170,9 +170,9 @@ struct ScannerPage: View {
         if let code {
             Button { destination = code } label: { SgwcmaidScanCard(code: code) }.buttonStyle(.plain)
         } else if processing {
-            ProgressView("正在识别照片…").padding().background(.regularMaterial, in: .capsule)
+            ProgressView(L10n.text("正在识别照片…")).padding().background(.regularMaterial, in: .capsule)
         } else if failed && catalog != nil && models.installed != nil {
-            Button(photo == nil ? "识别失败，点击重试" : "照片识别失败，返回实时扫描", action: reset)
+            Button(photo == nil ? L10n.text("识别失败，点击重试") : L10n.text("照片识别失败，返回实时扫描"), action: reset)
                 .buttonStyle(.borderedProminent)
         } else if let reading = output.reading, let catalog {
             if let chart = reading.chart, photo == nil {
@@ -203,7 +203,7 @@ struct ScannerPage: View {
                     NavigationLink {
                         StaticDataPage(scan: catalog != nil)
                     } label: {
-                        Label(catalog == nil ? "下载歌曲数据" : "下载扫描模型", systemImage: "arrow.down.circle.fill")
+                        Label(catalog == nil ? L10n.text("下载歌曲数据") : L10n.text("下载扫描模型"), systemImage: "arrow.down.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -247,7 +247,7 @@ struct ScannerPage: View {
             guard photo == item else { return }
             if result.code == nil && result.reading == nil && input.catalog != nil && input.installation != nil {
                 reset()
-                feedback = "未识别到匹配歌曲，请重新扫描"
+                feedback = L10n.text("未识别到匹配歌曲，请重新扫描")
                 return
             }
             output = result
@@ -285,12 +285,12 @@ struct ScannerPage: View {
         Task {
             defer { saving = false }
             guard let original = try? await capture.takePhoto(orientation: direction) else {
-                feedback = "拍照失败，请重试。"
+                feedback = L10n.text("拍照失败，请重试。")
                 return
             }
             let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard permission == .authorized || permission == .limited else {
-                feedback = "请在设置中允许保存照片。"
+                feedback = L10n.text("请在设置中允许保存照片。")
                 return
             }
             do {
@@ -298,8 +298,8 @@ struct ScannerPage: View {
                 try await PHPhotoLibrary.shared().performChanges {
                     PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
                 }
-                feedback = "照片已保存"
-            } catch { feedback = "照片保存失败" }
+                feedback = L10n.text("照片已保存")
+            } catch { feedback = L10n.text("照片保存失败") }
         }
     }
 }

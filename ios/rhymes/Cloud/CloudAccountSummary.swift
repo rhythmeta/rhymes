@@ -14,7 +14,7 @@ struct CloudAccountSummary: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(user?.handle ?? "Rhythmeta").font(.headline.bold())
-                Text(user?.email ?? "登录 Rhythmeta 账号以备份和恢复数据。")
+                Text(user?.email ?? L10n.text("登录 Rhythmeta 账号以备份和恢复数据。"))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)

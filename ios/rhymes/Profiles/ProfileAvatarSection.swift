@@ -59,7 +59,7 @@ struct ProfileAvatarSection: View {
             guard let data = try? await selected.loadTransferable(type: Data.self),
                   let image = UIImage(data: data),
                   let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 2048, height: 2048)) else {
-                if !Task.isCancelled { failure = "无法读取照片，请重新选择。" }
+                if !Task.isCancelled { failure = L10n.text("无法读取照片，请重新选择。") }
                 return
             }
             if !Task.isCancelled { source = Source(image: small) }

@@ -31,19 +31,19 @@ struct CloudSnapshots: View {
         }
         if client != "rhymes" {
             Section {
-                NavigationLink("管理静态曲库") { StaticDataPage() }
+                NavigationLink(L10n.text("管理静态曲库")) { StaticDataPage() }
             } footer: {
                 Text("引继前请先下载对应游戏的曲库。引继会合并本机数据，保留旧客户端的云端备份。")
             }
         } else if entries.contains(where: { ready($0) == false }) {
             let missing = Game.entries.filter { !installed.contains($0) }
             Section {
-                NavigationLink(missing.count == 1 ? "下载 \(missing[0].label) 曲库" : "下载曲库") { StaticDataPage() }
+                NavigationLink(missing.count == 1 ? L10n.format("下载 @1 曲库", "\(missing[0].label)") : L10n.text("下载曲库")) { StaticDataPage() }
             }
         }
-        Section(client == "rhymes" ? "云端备份" : "引继 \(client) 备份") {
+        Section(client == "rhymes" ? L10n.text("云端备份") : L10n.format("引继 @1 备份", "\(client)")) {
             if entries.isEmpty && (cloud.lists[client] != nil || !cloud.busy) {
-                Text(cloud.lists[client] == nil ? "请刷新备份列表。" : "暂无云备份。")
+                Text(cloud.lists[client] == nil ? L10n.text("请刷新备份列表。") : L10n.text("暂无云备份。"))
                     .foregroundStyle(.secondary)
             }
             ForEach(entries, id: \.id) { entry in
@@ -67,10 +67,10 @@ struct CloudSnapshots: View {
         .onChange(of: cloud.clients) { _, clients in
             if !clients.contains(selection) { selection = "rhymes" }
         }
-        .alert(client == "rhymes" ? "恢复 rhymes 备份？" : "引继 \(client)？",
+        .alert(client == "rhymes" ? L10n.text("恢复 rhymes 备份？") : L10n.format("引继 @1？", "\(client)"),
                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                presenting: pending) { entry in
-            Button(entry.game == "rhymes" ? "替换并恢复" : "合并",
+            Button(entry.game == "rhymes" ? L10n.text("替换并恢复") : L10n.text("合并"),
                    role: entry.game == "rhymes" ? .destructive : nil) {
                 Task { await cloud.restore(entry, store: store) }
             }.disabled(ready(entry) != true || cloud.busy)
@@ -79,7 +79,7 @@ struct CloudSnapshots: View {
             if entry.game == "rhymes" {
                 Text("将替换两个游戏的本地档案、成绩与收藏。建议先备份当前数据。")
             } else {
-                Text("下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。\n\n\(entry.game) 只能引继一次。引继成功后将无法再选择其他备份。")
+                Text(L10n.format("下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。\n\n@1 只能引继一次。引继成功后将无法再选择其他备份。", "\(entry.game)"))
             }
         }
     }

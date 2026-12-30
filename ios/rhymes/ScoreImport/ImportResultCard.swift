@@ -14,24 +14,24 @@ struct ImportResultCard: View {
         VStack(alignment: .leading, spacing: 12) {
             switch notice {
             case .failure(let message):
-                header(cabinet ? cabinetText("failed") : "操作失败", message, icon: "exclamationmark.circle", color: .red)
+                header(cabinet ? cabinetText("failed") : L10n.text("操作失败"), message, icon: "exclamationmark.circle", color: .red)
             case .result(let summary, let profile, let source, let ratings):
                 header(title(summary, source, ratings), "\(profile.name) · \(profile.game.label) · \(profile.server.label)",
                        icon: summary.updated > 0 || ratings > 0 ? "checkmark.circle" : "info.circle", color: .accentColor)
                 let showMatched = source == .astro || source == .archive
                 let showDuplicates = source == .otogame || source == .archive
                 HStack {
-                    metric(showMatched ? "读取" : (cabinet ? cabinetText("fetch") : "获取"), summary.fetched)
-                    if showMatched { metric("匹配", summary.fetched - summary.skipped) }
-                    metric((cabinet ? cabinetText("update") : "更新"), summary.updated, highlight: summary.updated > 0)
-                    if showDuplicates { metric("重复", summary.fetched - summary.skipped - summary.updated) }
-                    metric(showDuplicates ? "未匹配" : (cabinet ? cabinetText("skip") : "跳过"), summary.skipped)
+                    metric(showMatched ? L10n.text("读取") : (cabinet ? cabinetText("fetch") : L10n.text("获取")), summary.fetched)
+                    if showMatched { metric(L10n.text("匹配"), summary.fetched - summary.skipped) }
+                    metric((cabinet ? cabinetText("update") : L10n.text("更新")), summary.updated, highlight: summary.updated > 0)
+                    if showDuplicates { metric(L10n.text("重复"), summary.fetched - summary.skipped - summary.updated) }
+                    metric(showDuplicates ? L10n.text("未匹配") : (cabinet ? cabinetText("skip") : L10n.text("跳过")), summary.skipped)
                 }
                 if ratings > 0 {
-                    Text("DX Pass 另更新了 \(ratings) 张谱面的最佳成绩。").font(.footnote).foregroundStyle(.secondary)
+                    Text(L10n.format("DX Pass 另更新了 @1 张谱面的最佳成绩。", "\(ratings)")).font(.footnote).foregroundStyle(.secondary)
                 }
                 if summary.skipped > 0 {
-                    Text((cabinet ? cabinetText("partial") : "部分成绩无效或未匹配到谱面，请检查曲库是否为最新版本。"))
+                    Text((cabinet ? cabinetText("partial") : L10n.text("部分成绩无效或未匹配到谱面，请检查曲库是否为最新版本。")))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -45,14 +45,14 @@ struct ImportResultCard: View {
             return cabinetText(summary.skipped == summary.fetched ? "unmatched" : "unchanged")
         }
         if source == .otogame {
-            if summary.updated > 0 { return "游玩记录已导入" }
-            if ratings > 0 { return "最佳成绩已更新" }
-            return summary.skipped > 0 && summary.skipped == summary.fetched ? "未匹配到谱面" : "没有新的游玩记录"
+            if summary.updated > 0 { return L10n.text("游玩记录已导入") }
+            if ratings > 0 { return L10n.text("最佳成绩已更新") }
+            return summary.skipped > 0 && summary.skipped == summary.fetched ? L10n.text("未匹配到谱面") : L10n.text("没有新的游玩记录")
         }
-        if source == .astro && summary.fetched == 0 { return "存档中没有已玩成绩" }
-        if summary.updated > 0 { return "导入完成" }
-        if summary.fetched == 0 { return "未获取到成绩" }
-        return summary.skipped == summary.fetched ? "未匹配到谱面" : "没有新成绩"
+        if source == .astro && summary.fetched == 0 { return L10n.text("存档中没有已玩成绩") }
+        if summary.updated > 0 { return L10n.text("导入完成") }
+        if summary.fetched == 0 { return L10n.text("未获取到成绩") }
+        return summary.skipped == summary.fetched ? L10n.text("未匹配到谱面") : L10n.text("没有新成绩")
     }
 
     private func header(_ title: String, _ message: String, icon: String, color: Color) -> some View {

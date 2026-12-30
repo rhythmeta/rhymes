@@ -43,7 +43,7 @@ final class ScanModelLibrary {
         let task = Task {
             defer { checking = false; restored = true; restoration = nil }
             do { installed = try await storage.restore() }
-            catch { damaged = true; self.error = "本地模型不可用，请重新下载。" }
+            catch { damaged = true; self.error = L10n.text("本地模型不可用，请重新下载。") }
         }
         restoration = task
         await task.value
@@ -58,7 +58,7 @@ final class ScanModelLibrary {
             remote = try await storage.inspect()
             if !damaged { error = nil }
         } catch {
-            if !Task.isCancelled { self.error = installed == nil ? "无法获取模型清单，请重试。" : "无法检查更新，仍可离线使用。" }
+            if !Task.isCancelled { self.error = installed == nil ? L10n.text("无法获取模型清单，请重试。") : L10n.text("无法检查更新，仍可离线使用。") }
         }
     }
 
@@ -102,7 +102,7 @@ final class ScanModelLibrary {
                 installed = nil
                 damaged = false
                 error = nil
-            } catch { self.error = "清理失败，请重试。" }
+            } catch { self.error = L10n.text("清理失败，请重试。") }
         }
     }
 }

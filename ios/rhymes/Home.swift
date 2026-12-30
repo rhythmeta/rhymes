@@ -26,7 +26,7 @@ struct Home: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
                         ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
                             let feature = tool == .collectibles && !mai
-                                ? FeatureCard("收藏品查询", "按名称或 ID 查找称号、角色、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
+                                ? FeatureCard(L10n.text("收藏品查询"), L10n.text("按名称或 ID 查找称号、角色、姓名框等"), "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
                                 : tool.card
                             switch tool {
                             case .random:
@@ -52,7 +52,7 @@ struct Home: View {
                                     OverPowerView(player: player, report: overPower, failed: overPowerFailed).id(player.id)
                                 } label: {
                                     if let all = overPower?.all, all.recordedCount > 0 {
-                                        FeatureCard(feature.title, "全曲 OP 率 " + all.points.rateText, feature.symbol, feature.colors)
+                                        FeatureCard(feature.title, L10n.text("全曲 OP 率 ") + all.points.rateText, feature.symbol, feature.colors)
                                     } else {
                                         feature
                                     }
@@ -77,7 +77,7 @@ struct Home: View {
             Image(systemName: "trophy.fill").font(.system(size: 20)).foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 2) {
                 Text("查看 Best 50 成绩表").font(.system(size: 16, weight: .bold))
-                Text(mai ? "基于 B35 + B15 计算的 DX Rating" : "基于 B30 + N20 计算的玩家 Rating")
+                Text(mai ? L10n.text("基于 B35 + B15 计算的 DX Rating") : L10n.text("基于 B30 + N20 计算的玩家 Rating"))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer()
@@ -102,16 +102,16 @@ enum HomeTool {
 
     var card: FeatureCard {
         switch self {
-        case .random: FeatureCard("随机歌曲", "老虎机式随机抽曲", "dice.fill", [.purple, .pink])
-        case .recommendation: FeatureCard("吃分推荐", "定数拟合分析", "sparkles", [.orange, .red])
-        case .scores: FeatureCard("成绩查询", "浏览全部成绩", "list.bullet.rectangle.portrait.fill", [.indigo, .purple])
-        case .constants: FeatureCard("定数表", "生成并分享定数表图片", "square.and.arrow.up.on.square.fill", [.pink, .orange])
-        case .overPower: FeatureCard("OVER POWER", "查看全曲与新曲进度", "bolt.fill", [.orange, .yellow])
-        case .plate: FeatureCard("牌子进度", "查看各版本牌子获取进度", "chart.bar.xaxis", [.green, .blue])
-        case .dan: FeatureCard("段位认定", "查看各版本段位考核曲目", "checkmark.seal.fill", [.red, .orange])
-        case .community: FeatureCard("社区别名", "浏览公示中的别名并支持/反对", "person.3.sequence.fill", [.teal, .green])
-        case .collections: FeatureCard("收藏夹", "按谱面整理自定义收藏", "rectangle.stack.fill", [.orange, .green])
-        case .collectibles: FeatureCard("收藏品查询", "按名称或 ID 查找称号、头像、姓名框等", "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
+        case .random: FeatureCard(L10n.text("随机歌曲"), L10n.text("老虎机式随机抽曲"), "dice.fill", [.purple, .pink])
+        case .recommendation: FeatureCard(L10n.text("吃分推荐"), L10n.text("定数拟合分析"), "sparkles", [.orange, .red])
+        case .scores: FeatureCard(L10n.text("成绩查询"), L10n.text("浏览全部成绩"), "list.bullet.rectangle.portrait.fill", [.indigo, .purple])
+        case .constants: FeatureCard(L10n.text("定数表"), L10n.text("生成并分享定数表图片"), "square.and.arrow.up.on.square.fill", [.pink, .orange])
+        case .overPower: FeatureCard("OVER POWER", L10n.text("查看全曲与新曲进度"), "bolt.fill", [.orange, .yellow])
+        case .plate: FeatureCard(L10n.text("牌子进度"), L10n.text("查看各版本牌子获取进度"), "chart.bar.xaxis", [.green, .blue])
+        case .dan: FeatureCard(L10n.text("段位认定"), L10n.text("查看各版本段位考核曲目"), "checkmark.seal.fill", [.red, .orange])
+        case .community: FeatureCard(L10n.text("社区别名"), L10n.text("浏览公示中的别名并支持/反对"), "person.3.sequence.fill", [.teal, .green])
+        case .collections: FeatureCard(L10n.text("收藏夹"), L10n.text("按谱面整理自定义收藏"), "rectangle.stack.fill", [.orange, .green])
+        case .collectibles: FeatureCard(L10n.text("收藏品查询"), L10n.text("按名称或 ID 查找称号、头像、姓名框等"), "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
         }
     }
 }

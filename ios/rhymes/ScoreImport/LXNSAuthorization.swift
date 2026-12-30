@@ -8,7 +8,7 @@ struct LXNSAuthorization: View {
 
     var body: some View {
         Section {
-            ImportActionRow(title: "在浏览器中打开授权页面", symbol: "safari.fill", tint: .indigo, opensBrowser: true) {
+            ImportActionRow(title: L10n.text("在浏览器中打开授权页面"), symbol: "safari.fill", tint: .indigo, opensBrowser: true) {
                 editing = false
                 code = ""
                 authorize()
@@ -20,7 +20,7 @@ struct LXNSAuthorization: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     ImportIcon(symbol: "key.fill", tint: .gray)
-                    TextField("粘贴浏览器中的授权码", text: $code)
+                    TextField(L10n.text("粘贴浏览器中的授权码"), text: $code)
                         .focused($editing).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.done).privacySensitive()
                     if !code.isEmpty {

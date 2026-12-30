@@ -55,7 +55,7 @@ import SwiftUI
         do {
             try await cache.refresh(cloud, force: force)
         } catch {
-            if current { syncFailure = "无法获取最新别名。已有的本地别名仍可使用。" }
+            if current { syncFailure = L10n.text("无法获取最新别名。已有的本地别名仍可使用。") }
         }
         await personal
     }
@@ -85,8 +85,8 @@ import SwiftUI
             candidates = rows
         } catch {
             guard current else { return }
-            if candidates.isEmpty { failure = "无法加载候选别名，请稍后重试。" }
-            else { toast.show("加载失败，请稍后重试。") }
+            if candidates.isEmpty { failure = L10n.text("无法加载候选别名，请稍后重试。") }
+            else { toast.show(L10n.text("加载失败，请稍后重试。")) }
         }
     }
 
@@ -111,10 +111,10 @@ import SwiftUI
                 candidates[index] = AliasCandidate(candidateId: row.candidateId, songIdentifier: row.songIdentifier,
                     aliasText: row.aliasText, status: row.status, voteCloseAt: row.voteCloseAt,
                     supportCount: vote.supportCount, opposeCount: vote.opposeCount, myVote: vote.myVote)
-                toast.show("投票已更新")
+                toast.show(L10n.text("投票已更新"))
             }
         } catch {
-            if current { toast.show(moderate ? "审核失败，请稍后重试。" : "投票失败，请稍后重试。") }
+            if current { toast.show(moderate ? L10n.text("审核失败，请稍后重试。") : L10n.text("投票失败，请稍后重试。")) }
         }
     }
 }

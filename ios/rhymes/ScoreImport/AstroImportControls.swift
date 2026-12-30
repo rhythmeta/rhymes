@@ -11,7 +11,7 @@ struct AstroImportControls: View {
 
     var body: some View {
         Section {
-            ImportActionRow(title: "选择 AstroDX 存档", symbol: "folder.fill", tint: .teal) { picking = true }
+            ImportActionRow(title: L10n.text("选择 AstroDX 存档"), symbol: "folder.fill", tint: .teal) { picking = true }
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
                     session.selectCache(result, profile: player)
                 }

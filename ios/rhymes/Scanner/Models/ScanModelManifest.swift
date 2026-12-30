@@ -23,7 +23,7 @@ nonisolated enum ScanModelError: String, LocalizedError {
     case download = "无法下载扫描模型，请检查网络连接。"
     case integrity = "模型文件校验失败，请重新下载。"
 
-    var errorDescription: String? { rawValue }
+    var errorDescription: String? { L10n.text(rawValue) }
 }
 
 nonisolated enum ScanPack: String, CaseIterable, Sendable {

@@ -29,7 +29,7 @@ struct PlayerCard: View {
                         .frame(width: 44, height: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain).padding(.trailing, 16)
-                .accessibilityLabel(profile.game.label + "，切换档案")
+                .accessibilityLabel(profile.game.label + L10n.text("，切换档案"))
             }
         }
     }
@@ -66,13 +66,13 @@ private struct CardContents: View {
                         .background(profile.server.color.opacity(0.14), in: .capsule)
                 }
                 if !profile.title.isEmpty || accessory == .disclosure {
-                    Text(profile.title.isEmpty ? "点击编辑" : profile.title)
+                    Text(profile.title.isEmpty ? L10n.text("点击编辑") : profile.title)
                         .font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.top, 4)
                         .opacity(profile.title.isEmpty ? expansion : 1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             GameMark(game: profile.game)
-                .accessibilityLabel(accessory == .current ? profile.game.label + "，当前档案" : profile.game.label)
+                .accessibilityLabel(accessory == .current ? profile.game.label + L10n.text("，当前档案") : profile.game.label)
                 .opacity(reservesButton ? 0 : 1)
                 .accessibilityHidden(reservesButton)
                 .frame(width: 44, height: 44)

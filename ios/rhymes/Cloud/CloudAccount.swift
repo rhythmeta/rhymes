@@ -75,13 +75,13 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
             isError = true
             let exception = (error as NSError).kotlinException
             if let request = exception as? RhythmetaApiError {
-                notice = request.status == 401 ? "登录已过期，请重新登录。" : "云端请求失败（\(request.status)），请稍后重试。"
+                notice = request.status == 401 ? L10n.text("登录已过期，请重新登录。") : L10n.format("云端请求失败（@1），请稍后重试。", "\(request.status)")
             } else if let failure = exception as? BackupImportError {
-                notice = failure.message ?? "备份校验失败。"
+                notice = failure.message ?? L10n.text("备份校验失败。")
             } else if let failure = error as? CloudFailure {
                 notice = failure.errorDescription
             } else {
-                notice = "请检查网络连接和可用存储空间后重试。"
+                notice = L10n.text("请检查网络连接和可用存储空间后重试。")
             }
         }
     }
@@ -115,19 +115,19 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
 
     func authenticate(_ mode: String, session: WebAuthenticationSession, store: AppStore) async {
         await run(.authentication) { api in
-            guard let url = URL(string: try api.loginUrl(mode: mode)) else { throw CloudFailure("无法打开登录页面。") }
+            guard let url = URL(string: try api.loginUrl(mode: mode)) else { throw CloudFailure(L10n.text("无法打开登录页面。")) }
             let callback = try await session.authenticate(using: url, callback: .customScheme("rhymes"),
                                                           additionalHeaderFields: [:])
             try await api.callback(url: callback.absoluteString)
             try await reload(api, store)
-            return "已登录 Rhythmeta"
+            return L10n.text("已登录 Rhythmeta")
         }
     }
 
     func logout() async {
         await run(.logout) { api in
             try await api.logout()
-            return "已退出登录"
+            return L10n.text("已退出登录")
         }
     }
 
@@ -136,8 +136,8 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
             guard let archive = store.archive, archive.library.active != nil else { return nil }
             try await api.backup(archive: archive, device: UIDevice.current.model)
             do { lists["rhymes"] = try await api.list(client: "rhymes") }
-            catch { throw CloudFailure("已创建 rhymes 备份，请刷新备份列表。") }
-            return "已创建 rhymes 备份"
+            catch { throw CloudFailure(L10n.text("已创建 rhymes 备份，请刷新备份列表。")) }
+            return L10n.text("已创建 rhymes 备份")
         }
     }
 
@@ -155,7 +155,7 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
     func restore(_ entry: CloudBackup, store: AppStore) async {
         await run(.restore(entry.id)) { api in
             guard let baseline = store.archive, lists[entry.game]?.contains(entry) == true else {
-                throw CloudFailure("请刷新备份列表。")
+                throw CloudFailure(L10n.text("请刷新备份列表。"))
             }
             let dates = VersionIndex.cutoffs
             let legacy = ["maimaid", "chunithmd"].flatMap { lists[$0] ?? [] }
@@ -168,7 +168,7 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
                     lists[client] = nil
                 }
             }
-            return "\(replace ? "恢复" : "合并")完成，\(result.archive.library.profiles.count) 个档案，\(result.plays) 条游玩记录。"
+            return L10n.format("@1完成，@2 个档案，@3 条游玩记录。", "\(replace ? L10n.text("恢复") : L10n.text("合并"))", "\(result.archive.library.profiles.count)", "\(result.plays)")
         }
     }
 }

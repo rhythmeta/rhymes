@@ -50,7 +50,7 @@ struct ScoreImportPage: View {
                             }
                             Section {
                                 card.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                            } header: { Text(session.source == .sgwcmaid ? cabinetText("target") : "你正在操作：").textCase(nil) }
+                            } header: { Text(session.source == .sgwcmaid ? cabinetText("target") : L10n.text("你正在操作：")).textCase(nil) }
                             if let notice = session.notice {
                                 Section { ImportResultCard(notice: notice, cabinet: session.source == .sgwcmaid || session.source == .sdga) }
                             }
@@ -59,11 +59,11 @@ struct ScoreImportPage: View {
                                 Section {
                                     Text(requirement).foregroundStyle(.secondary)
                                     if profiles.isEmpty {
-                                        Button(session.source == .sgwcmaid ? cabinetText("create") : "创建档案") {
+                                        Button(session.source == .sgwcmaid ? cabinetText("create") : L10n.text("创建档案")) {
                                             creatingProfile = true
                                         }
                                     } else {
-                                        Text(session.source == .sgwcmaid ? cabinetText("switch") : "点击上方档案卡片切换。")
+                                        Text(session.source == .sgwcmaid ? cabinetText("switch") : L10n.text("点击上方档案卡片切换。"))
                                             .font(.subheadline)
                                     }
                                 }
@@ -77,13 +77,13 @@ struct ScoreImportPage: View {
                             } else if let catalog = state.catalog, catalog.songs[player.server]?.isEmpty == false {
                                 controls(player, catalog)
                             } else if state.status == nil || state.status?.stage == .restoring {
-                                HStack { ProgressView(); Text(session.source == .sgwcmaid ? cabinetText("loading") : "正在读取曲库").foregroundStyle(.secondary) }
+                                HStack { ProgressView(); Text(session.source == .sgwcmaid ? cabinetText("loading") : L10n.text("正在读取曲库")).foregroundStyle(.secondary) }
                             } else {
                                 Section {
                                     NavigationLink { StaticDataPage() } label: {
-                                        SettingsRowLabel(title: session.source == .sgwcmaid ? cabinetText("download") : "下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
+                                        SettingsRowLabel(title: session.source == .sgwcmaid ? cabinetText("download") : L10n.text("下载歌曲数据"), icon: "arrow.down.circle.fill", color: .blue)
                                     }
-                                } footer: { Text(session.source == .sgwcmaid ? cabinetText("needCatalog") : "导入前需要下载当前档案对应的曲库。") }
+                                } footer: { Text(session.source == .sgwcmaid ? cabinetText("needCatalog") : L10n.text("导入前需要下载当前档案对应的曲库。")) }
                             }
                         }
                         .listStyle(.insetGrouped)
@@ -126,8 +126,8 @@ struct ScoreImportPage: View {
             if let otogame = session.otogame { OtogameLogin(session: otogame, game: game) }
         }
         .sheet(item: $session.browser) { $0 }
-        .alert("解除 \(session.name) 授权？", isPresented: $confirm) {
-            Button(session.source == .sgwcmaid ? cabinetText("cancel") : "取消", role: .cancel) {}
+        .alert(L10n.format("解除 @1 授权？", "\(session.name)"), isPresented: $confirm) {
+            Button(session.source == .sgwcmaid ? cabinetText("cancel") : L10n.text("取消"), role: .cancel) {}
             Button("解除授权", role: .destructive) {
                 if let player = store.library?.active { session.disconnect(player) }
             }
@@ -138,8 +138,8 @@ struct ScoreImportPage: View {
         switch session.source {
         case .archive: session.name
         case .sgwcmaid: cabinetText("title")
-        case .sdga: "通过 SDGA 导入"
-        default: "从 \(session.name) 导入"
+        case .sdga: L10n.text("通过 SDGA 导入")
+        default: L10n.format("从 @1 导入", "\(session.name)")
         }
     }
 
@@ -156,33 +156,33 @@ struct ScoreImportPage: View {
 
     private var requirement: String {
         if session.source == .sgwcmaid { return cabinetText("choose") }
-        if session.source == .sdga { return "请选择 maimai 国际服档案" }
+        if session.source == .sdga { return L10n.text("请选择 maimai 国际服档案") }
         let name = [target.game?.label, target.server?.label].compactMap { $0 }.joined(separator: " ")
-        return "此导入方式需要 \(name) 档案。"
+        return L10n.format("此导入方式需要 @1 档案。", "\(name)")
     }
 
     private var headerTitle: String {
         switch session.source {
-        case .fish: "水鱼查分器"
-        case .lxns: "落雪咖啡屋"
+        case .fish: L10n.text("水鱼查分器")
+        case .lxns: L10n.text("落雪咖啡屋")
         case .sgwcmaid: cabinetText("summary.title")
         case .sdga: "SDGA"
         case .archive: "CHUNITHM"
-        case .astro: "AstroDX 存档导入"
-        case .otogame: "Otogame 游玩记录"
+        case .astro: L10n.text("AstroDX 存档导入")
+        case .otogame: L10n.text("Otogame 游玩记录")
         }
     }
 
     private func description(_ game: Game) -> String {
         switch session.source {
         case .sgwcmaid: cabinetText("summary.description")
-        case .sdga: "输入实体卡 IDm 或 Access Code，更新国际服最佳成绩。"
-        case .archive: "将 JSON 存档中的游玩记录和最高成绩合并到当前档案。存档在本机读取，匹配谱面时需要联网获取曲目索引。"
-        case .astro: "选择 AstroDX cache 文件，导入最佳成绩。"
+        case .sdga: L10n.text("输入实体卡 IDm 或 Access Code，更新国际服最佳成绩。")
+        case .archive: L10n.text("将 JSON 存档中的游玩记录和最高成绩合并到当前档案。存档在本机读取，匹配谱面时需要联网获取曲目索引。")
+        case .astro: L10n.text("选择 AstroDX cache 文件，导入最佳成绩。")
         case .otogame: game == .maimai
-            ? "同步日服最近四页游玩记录。有 DX Pass 数据时也会更新最佳成绩。"
-            : "同步日服最近四页游玩记录，自动跳过重复记录。"
-        default: "导入 \(game.label) 成绩，保留已有记录。"
+            ? L10n.text("同步日服最近四页游玩记录。有 DX Pass 数据时也会更新最佳成绩。")
+            : L10n.text("同步日服最近四页游玩记录，自动跳过重复记录。")
+        default: L10n.format("导入 @1 成绩，保留已有记录。", "\(game.label)")
         }
     }
 
@@ -195,13 +195,13 @@ struct ScoreImportPage: View {
     private var progressTitle: String {
         if session.source == .sdga {
             switch session.phase {
-            case .fetching: return "正在导入成绩…"
-            case .parsing: return "正在匹配谱面"
-            case .saving: return "正在保存成绩"
-            default: return session.phase.rawValue
+            case .fetching: return L10n.text("正在导入成绩…")
+            case .parsing: return L10n.text("正在匹配谱面")
+            case .saving: return L10n.text("正在保存成绩")
+            default: return L10n.text(session.phase.rawValue)
             }
         }
-        guard session.source == .sgwcmaid else { return session.phase.rawValue }
+        guard session.source == .sgwcmaid else { return L10n.text(session.phase.rawValue) }
         switch session.phase {
         case .saving: return cabinetText("saving")
         case .parsing: return cabinetText("parsing")
@@ -216,26 +216,26 @@ struct ScoreImportPage: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(progressTitle).font(.headline)
                     if let target = session.target, target.id != store.library?.active?.id {
-                        Text("本次任务仍属于 \(target.name) · \(target.game.label) · \(target.server.label)")
+                        Text(L10n.format("本次任务仍属于 @1 · @2 · @3", "\(target.name)", "\(target.game.label)", "\(target.server.label)"))
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
-                if session.canCancel { Button(session.source == .sgwcmaid ? cabinetText("cancel") : "取消") { session.cancel() }.buttonStyle(.borderless) }
+                if session.canCancel { Button(session.source == .sgwcmaid ? cabinetText("cancel") : L10n.text("取消")) { session.cancel() }.buttonStyle(.borderless) }
             }.padding(.vertical, 6)
             if let (page, total) = session.pageProgress, session.phase == .fetching {
                 ProgressView(value: Double(page), total: Double(total)) {
-                    Text("已获取 \(page) / \(total) 页").font(.footnote)
+                    Text(L10n.format("已获取 @1 / @2 页", "\(page)", "\(total)")).font(.footnote)
                 }
             }
             if !session.deviceCode.isEmpty {
-                LabeledContent("设备验证码") {
+                LabeledContent(L10n.text("设备验证码")) {
                     Text(session.deviceCode).font(.body.monospaced().bold()).foregroundStyle(.primary)
                         .textSelection(.enabled)
                 }
             }
             if let url = session.deviceURL {
-                ImportActionRow(title: "返回授权页面", symbol: "safari.fill", tint: .indigo, opensBrowser: true) {
+                ImportActionRow(title: L10n.text("返回授权页面"), symbol: "safari.fill", tint: .indigo, opensBrowser: true) {
                     session.browser = AuthorizationPage(url: url)
                 }
             }
@@ -257,12 +257,12 @@ struct ScoreImportPage: View {
             Section {
                 HStack(spacing: 12) {
                     ImportIcon(symbol: "checkmark.shield.fill", tint: .green)
-                    LabeledContent("授权状态") { Text("已连接").foregroundStyle(.green) }
+                    LabeledContent(L10n.text("授权状态")) { Text("已连接").foregroundStyle(.green) }
                 }
-                ImportActionRow(title: "快速导入", symbol: "arrow.triangle.2.circlepath", tint: session.fish ? .blue : .cyan) {
+                ImportActionRow(title: L10n.text("快速导入"), symbol: "arrow.triangle.2.circlepath", tint: session.fish ? .blue : .cyan) {
                     session.start(player, catalog: catalog, code: nil, store: store)
                 }
-            } header: { Text("已绑定 \(session.name)").textCase(nil) } footer: {
+            } header: { Text(L10n.format("已绑定 @1", "\(session.name)")).textCase(nil) } footer: {
                 Text("本机所有档案共用此授权，成绩只会导入所选档案。")
             }
             Section("账号管理") {
@@ -270,7 +270,7 @@ struct ScoreImportPage: View {
             }
         } else if session.fish {
             Section {
-                ImportActionRow(title: "连接并导入", symbol: "person.badge.key", tint: .blue, opensBrowser: true) {
+                ImportActionRow(title: L10n.text("连接并导入"), symbol: "person.badge.key", tint: .blue, opensBrowser: true) {
                     session.start(player, catalog: catalog, code: nil, store: store)
                 }
             } header: { Text("OAuth 授权").textCase(nil) } footer: {

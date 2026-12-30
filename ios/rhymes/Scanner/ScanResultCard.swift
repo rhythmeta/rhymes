@@ -64,7 +64,7 @@ struct ScanResultCard: View {
                         chartTitle(context.displayTitle, sheet: item.sheet, accent: accent)
                     } else {
                         Text(context.displayTitle).font(.system(size: 14, weight: .bold)).lineLimit(1)
-                        Text(reading.isScore ? "未匹配到谱面" : reading.song.artist)
+                        Text(reading.isScore ? L10n.text("未匹配到谱面") : reading.song.artist)
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -96,7 +96,7 @@ struct ScanResultCard: View {
         .background(.ultraThinMaterial, in: shape)
         .overlay { shape.strokeBorder(accent, lineWidth: 1).opacity(item == nil ? 0.1 : 0.2) }
         .contentShape(shape)
-        .accessibilityHint(item == nil ? (reading.isScore ? "" : "查看歌曲详情") : "确认并录入成绩")
+        .accessibilityHint(item == nil ? (reading.isScore ? "" : L10n.text("查看歌曲详情")) : L10n.text("确认并录入成绩"))
     }
 
     @ViewBuilder private func chartTitle(_ title: String, sheet: DetailSheet, accent: AnyShapeStyle) -> some View {

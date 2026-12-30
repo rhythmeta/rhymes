@@ -43,9 +43,9 @@ struct ProfileEditor: View {
                 ProfileAvatarSection(game: game, file: $avatar, cropped: $cropped,
                                      loading: $loading, failure: $failure)
                 Section("基本信息") {
-                    TextField("名字", text: $name)
+                    TextField(L10n.text("名字"), text: $name)
                         .onChange(of: name) { if name.count > 32 { name = String(name.prefix(32)) } }
-                    TextField("称号", text: $title)
+                    TextField(L10n.text("称号"), text: $title)
                 }
                 Section("游戏、服务器与版本") {
                     if original == nil && importGame == nil {
@@ -53,10 +53,10 @@ struct ProfileEditor: View {
                             ForEach(Game.entries, id: \.self) { Text($0.label).tag($0) }
                         }.onChange(of: game) { version = nil }
                     } else {
-                        LabeledContent("游戏", value: game.label)
+                        LabeledContent(L10n.text("游戏"), value: game.label)
                     }
                     if let importServer {
-                        LabeledContent("服务器", value: importServer.label)
+                        LabeledContent(L10n.text("服务器"), value: importServer.label)
                     } else {
                         Picker("服务器", selection: $server) {
                             ForEach([Server.jp, .intl, .cn], id: \.self) { Text($0.label).tag($0) }
@@ -65,13 +65,13 @@ struct ProfileEditor: View {
                     let index = store.state(game).versions
                     let options = index.options(game: game)
                     Picker("版本", selection: $version) {
-                        Text("自动 · \(index.badge(game: game, version: index.current(game, server)))").tag(String?.none)
+                        Text(L10n.format("自动 · @1", "\(index.badge(game: game, version: index.current(game, server)))")).tag(String?.none)
                         if let version, !options.contains(version) { Text(version).tag(Optional(version)) }
                         ForEach(options, id: \.self) { Text(index.badge(game: game, version: $0)).tag(Optional($0)) }
                     }
                 }.tint(.secondary)
             }
-            .navigationTitle(original == nil ? "创建档案" : "编辑档案")
+            .navigationTitle(original == nil ? L10n.text("创建档案") : L10n.text("编辑档案"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -93,7 +93,7 @@ struct ProfileEditor: View {
         guard !trimmed.isEmpty, !loading else { return }
         let bytes = cropped?.jpegData(compressionQuality: 0.9)
         if cropped != nil && bytes == nil {
-            failure = "无法保存头像，请重新选择。"
+            failure = L10n.text("无法保存头像，请重新选择。")
             return
         }
         let profile = Profile(id: original?.id ?? UUID().uuidString, name: trimmed, game: game, server: server,
@@ -104,6 +104,6 @@ struct ProfileEditor: View {
             try store.commit(profile, original: original, image: bytes, prepare: prepare)
             saved()
             dismiss()
-        } catch { failure = "请检查可用存储空间后重试。" }
+        } catch { failure = L10n.text("请检查可用存储空间后重试。") }
     }
 }

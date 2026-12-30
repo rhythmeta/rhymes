@@ -28,25 +28,25 @@ struct Onboarding: View {
                 Spacer()
                 if !needsProfile || step < 3 {
                     Button(action: finish) {
-                        Text(needsProfile ? "创建档案" : "跳过").font(.body.weight(.medium))
+                        Text(needsProfile ? L10n.text("创建档案") : L10n.text("跳过")).font(.body.weight(.medium))
                             .fixedSize().padding(.horizontal, 16).frame(minHeight: 44).contentShape(.capsule)
                     }.glassEffect(.regular.interactive(), in: .capsule)
                 }
             }.buttonStyle(.plain).padding(.horizontal, 16).frame(minHeight: 56)
             TabView(selection: $step) {
-                page("rhymes", "maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。") {
+                page("rhymes", L10n.text("maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。")) {
                     Image("Brand").resizable().frame(width: 116, height: 116)
                         .clipShape(.rect(cornerRadius: 27)).shadow(color: .indigo.opacity(0.2), radius: 22, y: 12)
                 } content: { EmptyView() }.tag(0)
                 HomeProfileSwitcher(player: Self.players[demo], profiles: Self.players,
                                     rating: { $0.game == .maimai ? 14852 : 15.62 },
                                     selectProfile: { demo = $0.game == .maimai ? 0 : 1 }) { card in
-                    page("切档案，换游戏", "每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。") {
+                    page(L10n.text("切档案，换游戏"), L10n.text("每个档案绑定一款游戏和一个服务器。\n点右侧图标或长按卡片，选择另一个档案。")) {
                         card
                     }
                 }.tag(1)
                 FeatureWall(active: step == 2).tag(2)
-                page("静态数据", "按需下载，稍后也能在设置中更新。") {
+                page(L10n.text("静态数据"), L10n.text("按需下载，稍后也能在设置中更新。")) {
                     VStack(spacing: 16) {
                         DownloadCards(compact: true)
                     }.multilineTextAlignment(.leading)
@@ -57,11 +57,11 @@ struct Onboarding: View {
                     Capsule().fill(index == step ? Color.indigo : .secondary.opacity(0.25))
                         .frame(width: index == step ? 21 : 7, height: 7)
                 }
-            }.accessibilityElement().accessibilityLabel("第 \(step + 1) 页，共 4 页")
+            }.accessibilityElement().accessibilityLabel(L10n.format("第 @1 页，共 4 页", "\(step + 1)"))
             Button {
                 if step == 3 { finish() } else { move(1) }
             } label: {
-                Text(step < 3 ? "继续" : needsProfile ? "创建档案" : "完成")
+                Text(step < 3 ? L10n.text("继续") : needsProfile ? L10n.text("创建档案") : L10n.text("完成"))
                     .font(.headline).padding(.horizontal, 20).frame(minWidth: 160, minHeight: 54).contentShape(.capsule)
             }
             .buttonStyle(.plain).foregroundStyle(.white)

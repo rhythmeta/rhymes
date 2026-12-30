@@ -15,7 +15,7 @@ struct OtogameLogin: View {
                         ProgressView()
                         Text("正在验证登录状态")
                     } else {
-                        Text(session.issue?.rawValue ?? "登录后点击「完成」验证。")
+                        Text(session.issue.map { L10n.text($0.rawValue) } ?? L10n.text("登录后点击「完成」验证。"))
                             .foregroundStyle(session.issue == nil ? Color.secondary : .red)
                     }
                     Spacer()

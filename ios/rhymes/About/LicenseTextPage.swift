@@ -22,7 +22,7 @@ struct LicenseTextPage: View {
         .task(id: file) {
             guard let url = Bundle.main.url(forResource: file, withExtension: "txt"),
                   let text = try? String(contentsOf: url, encoding: .utf8) else {
-                paragraphs = ["无法读取许可文件"]
+                paragraphs = [L10n.text("无法读取许可文件")]
                 return
             }
             paragraphs = text.components(separatedBy: "\n\n").filter { !$0.isEmpty }

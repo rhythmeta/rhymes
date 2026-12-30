@@ -21,7 +21,7 @@ struct CloudBackupRow: View {
                     Text(backup.committedAt).foregroundStyle(.primary)
                 }
                 Text(backup.deviceName).font(.subheadline).foregroundStyle(.secondary)
-                Text("\(backup.profileCount) 个档案").font(.caption).foregroundStyle(.secondary)
+                Text(L10n.format("@1 个档案", "\(backup.profileCount)")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             DelayedFeedback(active: loading) { visible in
@@ -36,6 +36,6 @@ struct CloudBackupRow: View {
         .frame(minHeight: 44)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityHint(backup.game == "rhymes" ? "从云端恢复" : "引继 \(backup.game) 备份")
+        .accessibilityHint(backup.game == "rhymes" ? L10n.text("从云端恢复") : L10n.format("引继 @1 备份", "\(backup.game)"))
     }
 }

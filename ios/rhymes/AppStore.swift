@@ -8,7 +8,7 @@ extension Game {
 }
 
 extension Server {
-    var label: String { self == .jp ? "日服" : self == .intl ? "国际服" : "国服" }
+    var label: String { self == .jp ? L10n.text("日服") : self == .intl ? L10n.text("国际服") : L10n.text("国服") }
     var color: Color { self == .jp ? .pink : self == .intl ? .blue : .orange }
 }
 
@@ -155,7 +155,7 @@ extension VersionIndex {
 
     @discardableResult func save(_ next: Shared.Library) -> Bool {
         do { try persist(next); return true } catch {
-            self.error = "无法保存更改，请检查可用存储空间后重试。"
+            self.error = L10n.text("无法保存更改，请检查可用存储空间后重试。")
             return false
         }
     }
@@ -170,7 +170,7 @@ extension VersionIndex {
     func commitImport(_ result: IosImport, baseline: IosArchive, replace: Bool) throws {
         do {
             guard archive === baseline else {
-                throw CloudFailure("本机档案已变更，请重试引继或恢复。")
+                throw CloudFailure(L10n.text("本机档案已变更，请重试引继或恢复。"))
             }
             try result.bindings.applyChanges()
             try result.encoded.write(to: file, atomically: true, encoding: .utf8)

@@ -55,7 +55,7 @@ private struct AliasBoard: View {
                 }
                 if let message = board.syncFailure {
                     Section {
-                        CommunityMessageCard(title: "别名同步失败", message: message) {
+                        CommunityMessageCard(title: L10n.text("别名同步失败"), message: message) {
                             Button("重新同步") { Task { await board.synchronize() } }
                                 .buttonStyle(.bordered).disabled(board.syncing || board.updating != nil)
                         }
@@ -86,7 +86,7 @@ private struct AliasBoard: View {
         let ids = groups.keys.sorted(by: titleOrder)
         if user == nil {
             Section {
-                CommunityMessageCard(title: "需要登录", message: String(localized: "community.alias.section.loginHint")) {
+                CommunityMessageCard(title: L10n.text("需要登录"), message: String(localized: "community.alias.section.loginHint")) {
                     NavigationLink { CloudAccountView() } label: {
                         Text("登录 Rhythmeta").frame(maxWidth: .infinity)
                     }.buttonStyle(.borderedProminent)
@@ -95,12 +95,12 @@ private struct AliasBoard: View {
         }
         if let message = board.failure {
             Section {
-                CommunityMessageCard(title: "加载失败", message: message) {
+                CommunityMessageCard(title: L10n.text("加载失败"), message: message) {
                     Button("重试") { Task { await board.load() } }.buttonStyle(.bordered)
                 }
             }
         } else if user != nil && ids.isEmpty && !showLoading {
-            ContentUnavailableView("当前没有公示中的别名", systemImage: "bubble.left.and.bubble.right",
+            ContentUnavailableView(L10n.text("当前没有公示中的别名"), systemImage: "bubble.left.and.bubble.right",
                                    description: Text("新的候选别名会在公示期显示于此。"))
                 .listRowBackground(Color.clear)
         }
@@ -130,7 +130,7 @@ private struct AliasBoard: View {
 
     @ViewBuilder private var approvedList: some View {
         if approvedGroups.isEmpty && !showLoading && board.syncFailure == nil {
-            ContentUnavailableView("暂无已通过的别名", systemImage: "bubble.left.and.bubble.right",
+            ContentUnavailableView(L10n.text("暂无已通过的别名"), systemImage: "bubble.left.and.bubble.right",
                                    description: Text("通过审核的社区别名会显示在这里。"))
                 .listRowBackground(Color.clear)
         }
@@ -158,7 +158,7 @@ private struct AliasBoard: View {
             }
             if let raw = row.approvedAt,
                let date = (try? Date(raw, strategy: .iso8601)) ?? (try? Date(raw, strategy: .iso8601.time(includingFractionalSeconds: true))) {
-                Text("通过时间 \(date.formatted(date: .abbreviated, time: .shortened))")
+                Text(L10n.format("通过时间 @1", "\(date.formatted(date: .abbreviated, time: .shortened))"))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }.padding(.vertical, 4)
@@ -182,7 +182,7 @@ private struct AliasBoard: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(item?.displayTitle(game: player.game) ?? id).font(.headline).lineLimit(2)
-                Text(approved ? "\(count) 个已通过别名" : "\(count) 个候选别名")
+                Text(approved ? L10n.format("@1 个已通过别名", "\(count)") : L10n.format("@1 个候选别名", "\(count)"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

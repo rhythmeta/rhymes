@@ -17,11 +17,11 @@ struct OtogameControls: View {
                     ImportIcon(symbol: "checkmark.shield.fill", tint: .green)
                     Text("已登录 Otogame")
                 }
-                ImportActionRow(title: "同步游玩记录", symbol: "arrow.triangle.2.circlepath", tint: .blue) {
+                ImportActionRow(title: L10n.text("同步游玩记录"), symbol: "arrow.triangle.2.circlepath", tint: .blue) {
                     session.start(player, catalog: catalog, store: store)
                 }
             } else {
-                ImportActionRow(title: "登录 Otogame", symbol: "person.crop.circle.badge.checkmark",
+                ImportActionRow(title: L10n.text("登录 Otogame"), symbol: "person.crop.circle.badge.checkmark",
                                 tint: .orange, opensBrowser: true) {
                     otogame.open(player.game)
                     loginGame = player.game

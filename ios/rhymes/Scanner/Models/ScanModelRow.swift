@@ -19,7 +19,7 @@ struct ScanModelRow: View {
                 } else if state.progress != nil {
                     Button("取消", action: state.cancel)
                 } else if state.installed == nil || state.update || state.error != nil {
-                    Button(state.error != nil ? "重试" : state.update ? "更新" : "下载") {
+                    Button(state.error != nil ? L10n.text("重试") : state.update ? L10n.text("更新") : L10n.text("下载")) {
                         if state.installed != nil && state.error != nil { Task { await state.check() } }
                         else { state.download() }
                     }
@@ -39,19 +39,19 @@ struct ScanModelRow: View {
                 Button("删除", systemImage: "trash", role: .destructive) { confirming = true }
             }
         }
-        .confirmationDialog("删除 \(game.label) 扫描模型？", isPresented: $confirming, titleVisibility: .visible) {
+        .confirmationDialog(L10n.format("删除 @1 扫描模型？", "\(game.label)"), isPresented: $confirming, titleVisibility: .visible) {
             Button("删除", role: .destructive, action: state.clear)
         } message: { Text("再次识别歌曲和成绩前需要重新下载。") }
     }
 
     private var status: String {
         if let bytes = state.progress {
-            guard state.size > 0 else { return "正在准备下载…" }
-            if bytes >= state.size { return "正在校验并编译模型…" }
+            guard state.size > 0 else { return L10n.text("正在准备下载…") }
+            if bytes >= state.size { return L10n.text("正在校验并编译模型…") }
             return "\(size(bytes)) / \(size(state.size))"
         }
-        if state.checking { return "正在检查…" }
-        let label = state.update ? "可更新" : state.installed == nil ? "未安装" : "已安装"
+        if state.checking { return L10n.text("正在检查…") }
+        let label = state.update ? L10n.text("可更新") : state.installed == nil ? L10n.text("未安装") : L10n.text("已安装")
         return state.size > 0 ? label + " · " + size(state.size) : label
     }
 

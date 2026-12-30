@@ -45,7 +45,7 @@ import SwiftUI
     var browser: AuthorizationPage?
     var busy: Bool { target != nil }
     var fish: Bool { source == .fish }
-    var name: String { source.rawValue }
+    var name: String { L10n.text(source.rawValue) }
 
     init(_ source: Provider) {
         self.source = source
@@ -62,7 +62,7 @@ import SwiftUI
     func refresh() {
         guard let api else { return }
         do { connected = try api.connected() }
-        catch { notice = .failure("无法读取授权信息，请解锁设备后重试。") }
+        catch { notice = .failure(L10n.text("无法读取授权信息，请解锁设备后重试。")) }
     }
 
     func cancel() {
@@ -254,17 +254,17 @@ import SwiftUI
 
     private func message(_ error: Error) -> String {
         let cause = (error as NSError).kotlinException
-        if phase == .saving { return source == .sgwcmaid ? cabinetText("saveFailure") : "无法保存成绩，请检查目标档案和存储空间。" }
+        if phase == .saving { return source == .sgwcmaid ? cabinetText("saveFailure") : L10n.text("无法保存成绩，请检查目标档案和存储空间。") }
         if source == .archive {
             if cause is InvalidChuniArchive || (error as? CocoaError)?.code == .fileReadInapplicableStringEncoding {
-                return "存档无效。请选择包含游玩记录或最高成绩的 CHUNITHM 存档 JSON 文件。"
+                return L10n.text("存档无效。请选择包含游玩记录或最高成绩的 CHUNITHM 存档 JSON 文件。")
             }
-            return phase == .reading ? "无法读取文件，请重新选择存档。" : "无法加载曲目索引，请检查网络连接后重试。"
+            return phase == .reading ? L10n.text("无法读取文件，请重新选择存档。") : L10n.text("无法加载曲目索引，请检查网络连接后重试。")
         }
         if source == .astro {
-            if error as? AstroDxCacheError == .tooLarge { return "存档过大，请选择不超过 16 MB 的 cache 文件。" }
-            if (cause as? KotlinThrowable)?.message == "cache_version" { return "仅支持 AstroDX v3 和 v4 存档。" }
-            return "无法读取 AstroDX 存档，请在游戏内保存后重新选择 cache 文件。"
+            if error as? AstroDxCacheError == .tooLarge { return L10n.text("存档过大，请选择不超过 16 MB 的 cache 文件。") }
+            if (cause as? KotlinThrowable)?.message == "cache_version" { return L10n.text("仅支持 AstroDX v3 和 v4 存档。") }
+            return L10n.text("无法读取 AstroDX 存档，请在游戏内保存后重新选择 cache 文件。")
         }
         if source == .sgwcmaid {
             return (error as? ScoreImportError)?.message ?? cabinetText("error.service")
@@ -272,16 +272,16 @@ import SwiftUI
         if source == .sdga {
             return SdgaErrorText.message(for: error)
         }
-        if let error = error as? OtogameIssue { return error.rawValue }
+        if let error = error as? OtogameIssue { return L10n.text(error.rawValue) }
         switch (cause as? DivingFishException)?.code ?? (cause as? LxnsException)?.code {
-        case "invalid_grant", "unauthorized", "expired_token", "missing_pkce": return "授权已失效，请重新授权。"
-        case "invalid_client", "unauthorized_client", "invalid_scope", "forbidden": return "请检查客户端 ID 和成绩读取权限。"
-        case "access_denied": return "授权被拒绝。"
-        case "invalid_code": return "请检查粘贴的授权码。"
-        case "player_missing": return "该账户没有对应游戏的玩家数据。"
-        case "rate_limited": return "请求过于频繁，请稍后重试。"
-        case "invalid_response": return "成绩服务返回了无法识别的数据。"
-        default: return "请求失败，请检查网络连接后重试。"
+        case "invalid_grant", "unauthorized", "expired_token", "missing_pkce": return L10n.text("授权已失效，请重新授权。")
+        case "invalid_client", "unauthorized_client", "invalid_scope", "forbidden": return L10n.text("请检查客户端 ID 和成绩读取权限。")
+        case "access_denied": return L10n.text("授权被拒绝。")
+        case "invalid_code": return L10n.text("请检查粘贴的授权码。")
+        case "player_missing": return L10n.text("该账户没有对应游戏的玩家数据。")
+        case "rate_limited": return L10n.text("请求过于频繁，请稍后重试。")
+        case "invalid_response": return L10n.text("成绩服务返回了无法识别的数据。")
+        default: return L10n.text("请求失败，请检查网络连接后重试。")
         }
     }
 }

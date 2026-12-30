@@ -79,9 +79,9 @@ struct SdgaControls: View {
 
   private var egressTitle: String {
     if let egress = model.egress { return egress.address }
-    if model.egressLoading { return "正在检查出口地址…" }
-    if model.egressFailed { return "无法读取出口地址" }
-    return "正在检查出口地址…"
+    if model.egressLoading { return L10n.text("正在检查出口地址…") }
+    if model.egressFailed { return L10n.text("无法读取出口地址") }
+    return L10n.text("正在检查出口地址…")
   }
 
   private var egressSubtitle: String? {
@@ -109,7 +109,7 @@ struct SdgaControls: View {
             Text(RegionNames.displayName(code)).tag(Optional(code))
           }
         } label: {
-          SettingsRowLabel(title: "国家或地区", icon: "globe.asia.australia.fill", color: .indigo)
+          SettingsRowLabel(title: L10n.text("国家或地区"), icon: "globe.asia.australia.fill", color: .indigo)
         }
         .pickerStyle(.menu)
         .tint(.secondary)
@@ -127,7 +127,7 @@ struct SdgaControls: View {
               Text(place.displayName).tag(Optional(place.placeID))
             }
           } label: {
-            SettingsRowLabel(title: "机厅", icon: "mappin.and.ellipse", color: .teal)
+            SettingsRowLabel(title: L10n.text("机厅"), icon: "mappin.and.ellipse", color: .teal)
           }
           .pickerStyle(.menu)
           .tint(.secondary)
@@ -146,7 +146,7 @@ struct SdgaControls: View {
         HStack(spacing: 12) {
           ImportIcon(symbol: "person.fill", tint: .green)
           VStack(alignment: .leading, spacing: 2) {
-            Text(saved.playerName.isEmpty ? "已保存的玩家" : saved.playerName)
+            Text(saved.playerName.isEmpty ? L10n.text("已保存的玩家") : saved.playerName)
             Text(savedSubtitle(saved))
               .font(.footnote.monospaced()).foregroundStyle(.secondary)
               .lineLimit(1).truncationMode(.middle)
@@ -192,7 +192,7 @@ struct SdgaControls: View {
 
   private var inputSection: some View {
     Section {
-      TextField("IDm 或 Access Code", text: $model.card, axis: .vertical)
+      TextField(L10n.text("IDm 或 Access Code"), text: $model.card, axis: .vertical)
         .lineLimit(1...2)
         .font(.body.monospaced())
         .textInputAutocapitalization(.characters)

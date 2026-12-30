@@ -46,7 +46,7 @@ struct ProfileRow: View {
                     }
                     Button("取消", role: .cancel) {}
                 } message: {
-                    Text("将删除「\(profile.name)」的档案、头像和全部本地成绩。此操作无法撤销。")
+                    Text(L10n.format("将删除「@1」的档案、头像和全部本地成绩。此操作无法撤销。", "\(profile.name)"))
                 }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

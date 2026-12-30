@@ -38,7 +38,7 @@ struct AboutPage: View {
                 if let repo = URL(string: project) {
                     Link(destination: repo) {
                         HStack {
-                            SettingsRowLabel(title: "GitHub 仓库", icon: "chevron.left.forwardslash.chevron.right",
+                            SettingsRowLabel(title: L10n.text("GitHub 仓库"), icon: "chevron.left.forwardslash.chevron.right",
                                              color: .gray, subtitle: "rhythmeta/rhymes")
                             Spacer()
                             Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
@@ -46,8 +46,8 @@ struct AboutPage: View {
                     }.buttonStyle(.plain)
                 }
                 NavigationLink { LicensePage() } label: {
-                    SettingsRowLabel(title: "开源许可", icon: "doc.text.fill", color: .teal,
-                                     subtitle: "rhymes 和第三方依赖的许可协议")
+                    SettingsRowLabel(title: L10n.text("开源许可"), icon: "doc.text.fill", color: .teal,
+                                     subtitle: L10n.text("rhymes 和第三方依赖的许可协议"))
                 }
             }
             Section("鸣谢") {
@@ -81,7 +81,7 @@ struct AboutPage: View {
                     replay = true
                 }
             }
-            .accessibilityAction(named: "重新查看引导") { replay = true }
+            .accessibilityAction(named: L10n.text("重新查看引导")) { replay = true }
             Text(Self.version).font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Color.indigo, in: .capsule)

@@ -18,7 +18,7 @@ struct ArchiveImportControls: View {
                 Label(selected.lastPathComponent, systemImage: "doc.fill")
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            ImportActionRow(title: "选择 JSON 文件", symbol: "folder.fill", tint: .teal) { picking = true }
+            ImportActionRow(title: L10n.text("选择 JSON 文件"), symbol: "folder.fill", tint: .teal) { picking = true }
                 .disabled(session.busy)
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
                     guard store.library?.active?.id == player.id else { return }
@@ -37,14 +37,14 @@ struct ArchiveImportControls: View {
         Section("步骤 2 · 导入") {
             if !ready {
                 NavigationLink { StaticDataPage() } label: {
-                    SettingsRowLabel(title: "请先下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
+                    SettingsRowLabel(title: L10n.text("请先下载歌曲数据"), icon: "arrow.down.circle.fill", color: .blue)
                 }
             }
             Button {
                 guard let selected, let catalog else { return }
                 session.importArchive(selected, profile: player, catalog: catalog, store: store)
             } label: {
-                Text(session.busy ? "正在导入" : "导入成绩").bold().frame(maxWidth: .infinity)
+                Text(session.busy ? L10n.text("正在导入") : L10n.text("导入成绩")).bold().frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
             .disabled(!ready || selected == nil || session.busy).padding(.vertical, 6)

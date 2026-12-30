@@ -47,8 +47,8 @@ struct CloudAccountView: View {
                 }
             } else {
                 Section {
-                    login("登录", "person.crop.circle.badge.checkmark", .blue, "login")
-                    login("注册", "person.badge.plus.fill", .green, "register")
+                    login(L10n.text("登录"), "person.crop.circle.badge.checkmark", .blue, "login")
+                    login(L10n.text("注册"), "person.badge.plus.fill", .green, "register")
                 }
             }
         }

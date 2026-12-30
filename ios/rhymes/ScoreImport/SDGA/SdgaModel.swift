@@ -43,9 +43,9 @@ final class SdgaModel {
   /// Second field label follows whatever the first field looks like.
   var extraLabel: String {
     switch SdgaCredential.parse(card) {
-    case .idm: "PMm（16 位，Aime 卡可留空）"
-    case .accessCode: "M1 UID（8 位，可选）"
-    case nil: "PMm / M1 UID（可选）"
+    case .idm: L10n.text("PMm（16 位，Aime 卡可留空）")
+    case .accessCode: L10n.text("M1 UID（8 位，可选）")
+    case nil: L10n.text("PMm / M1 UID（可选）")
     }
   }
 
