@@ -57,6 +57,7 @@ extension VersionIndex {
     let archiveImport = ScoreImportSession(.archive)
     let astroImport = ScoreImportSession(.astro)
     let sgwcmaidImport = ScoreImportSession(.sgwcmaid)
+    let sdgaImport = ScoreImportSession(.sdga)
     let otogameImport = ScoreImportSession(.otogame)
     var error: String?
 

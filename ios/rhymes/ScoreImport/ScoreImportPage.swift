@@ -52,7 +52,7 @@ struct ScoreImportPage: View {
                                 card.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                             } header: { Text(session.source == .sgwcmaid ? cabinetText("target") : "你正在操作：").textCase(nil) }
                             if let notice = session.notice {
-                                Section { ImportResultCard(notice: notice, cabinet: session.source == .sgwcmaid) }
+                                Section { ImportResultCard(notice: notice, cabinet: session.source == .sgwcmaid || session.source == .sdga) }
                             }
                             let state = store.state(player.game)
                             if !target.accepts(profile: player) {
@@ -99,12 +99,26 @@ struct ScoreImportPage: View {
         }
         .navigationTitle(pageTitle)
         .onChange(of: store.library?.active?.id) {
-            if session.source == .archive { session.clearNotice() }
+            if session.source == .archive || session.source == .sdga { session.clearNotice() }
+            if session.source == .sdga, let id = store.library?.active?.id {
+                session.sdga?.loadSaved(profileID: id)
+            }
+        }
+        .onChange(of: session.busy) { _, busy in
+            if !busy, session.source == .sdga, let id = store.library?.active?.id {
+                session.sdga?.loadSaved(profileID: id)
+            }
+        }
+        .task(id: store.library?.active?.id) {
+            guard session.source == .sdga, let sdga = session.sdga,
+                let id = store.library?.active?.id else { return }
+            sdga.loadSaved(profileID: id)
+            if SdgaConfig.current.isComplete { await sdga.loadEgress(force: true) }
         }
         .navigationBarTitleDisplayMode(.large)
         .onAppear { session.clearNotice(); session.refresh() }
         .onDisappear {
-            if session.source == .sgwcmaid { session.cancel() }
+            if session.source == .sgwcmaid || session.source == .sdga { session.cancel() }
             session.clearNotice()
         }
         .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: target.game, importServer: target.server) }
@@ -124,6 +138,7 @@ struct ScoreImportPage: View {
         switch session.source {
         case .archive: session.name
         case .sgwcmaid: cabinetText("title")
+        case .sdga: "通过 SDGA 导入"
         default: "从 \(session.name) 导入"
         }
     }
@@ -134,12 +149,14 @@ struct ScoreImportPage: View {
         case .archive: .archive
         case .otogame: .otogame
         case .sgwcmaid: .sgwcmaid
+        case .sdga: .sdga
         case .fish, .lxns: .any
         }
     }
 
     private var requirement: String {
         if session.source == .sgwcmaid { return cabinetText("choose") }
+        if session.source == .sdga { return "请选择 maimai 国际服档案" }
         let name = [target.game?.label, target.server?.label].compactMap { $0 }.joined(separator: " ")
         return "此导入方式需要 \(name) 档案。"
     }
@@ -149,6 +166,7 @@ struct ScoreImportPage: View {
         case .fish: "水鱼查分器"
         case .lxns: "落雪咖啡屋"
         case .sgwcmaid: cabinetText("summary.title")
+        case .sdga: "SDGA"
         case .archive: "CHUNITHM"
         case .astro: "AstroDX 存档导入"
         case .otogame: "Otogame 游玩记录"
@@ -158,6 +176,7 @@ struct ScoreImportPage: View {
     private func description(_ game: Game) -> String {
         switch session.source {
         case .sgwcmaid: cabinetText("summary.description")
+        case .sdga: "输入实体卡 IDm 或 Access Code，更新国际服最佳成绩。"
         case .archive: "将 JSON 存档中的游玩记录和最高成绩合并到当前档案。存档在本机读取，匹配谱面时需要联网获取曲目索引。"
         case .astro: "选择 AstroDX cache 文件，导入最佳成绩。"
         case .otogame: game == .maimai
@@ -174,6 +193,14 @@ struct ScoreImportPage: View {
     }
 
     private var progressTitle: String {
+        if session.source == .sdga {
+            switch session.phase {
+            case .fetching: return "正在导入成绩…"
+            case .parsing: return "正在匹配谱面"
+            case .saving: return "正在保存成绩"
+            default: return session.phase.rawValue
+            }
+        }
         guard session.source == .sgwcmaid else { return session.phase.rawValue }
         switch session.phase {
         case .saving: return cabinetText("saving")
@@ -218,7 +245,9 @@ struct ScoreImportPage: View {
     }
 
     @ViewBuilder private func controls(_ player: Profile, _ catalog: InstalledCatalog) -> some View {
-        if session.source == .sgwcmaid {
+        if session.source == .sdga, let sdga = session.sdga {
+            SdgaControls(session: session, player: player, catalog: catalog, model: sdga).id(player.id)
+        } else if session.source == .sgwcmaid {
             SgwcmaidControls(session: session, player: player, catalog: catalog, code: $cabinetCode).id(player.id)
         } else if session.source == .astro {
             AstroImportControls(session: session, player: player, catalog: catalog)

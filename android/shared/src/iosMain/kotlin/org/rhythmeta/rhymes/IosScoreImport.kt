@@ -58,10 +58,23 @@ object IosScoreBatches {
     suspend fun sgwcmaid(json: String, profile: Profile, catalog: InstalledCatalog, version: String,
                         quick: Boolean): MaiCabinetBatch = withContext(Dispatchers.Default) {
         require(profile.game == Game.MAIMAI && profile.server == Server.CN)
+        maiCabinetBatch(json, profile, catalog, version, quick)
+    }
+
+    @Throws(Exception::class)
+    suspend fun sdga(json: String, profile: Profile, catalog: InstalledCatalog, version: String): MaiCabinetBatch =
+        withContext(Dispatchers.Default) {
+            require(profile.game == Game.MAIMAI && profile.server == Server.INTL)
+            maiCabinetBatch(json, profile, catalog, version, rival = false)
+        }
+
+    private fun maiCabinetBatch(
+        json: String, profile: Profile, catalog: InstalledCatalog, version: String, rival: Boolean,
+    ): MaiCabinetBatch {
         val rows = Json.parseToJsonElement(json).jsonArray.filterIsInstance<JsonObject>().flatMap {
             (it["userMusicDetailList"] as? JsonArray).orEmpty()
         }
-        MaiCabinetBatch(profile, rows.size, decodeMaiScores(rows, profile, catalog, version), quick)
+        return MaiCabinetBatch(profile, rows.size, decodeMaiScores(rows, profile, catalog, version), rival)
     }
 
     @Throws(Exception::class)

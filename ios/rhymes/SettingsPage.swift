@@ -6,7 +6,6 @@ struct SettingsPage: View {
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("scanner.showBoundingBoxes") private var showBoxes = false
     @State private var replay = false
-    @State private var pending: String?
     @State private var healthy: Bool?
     let player: Profile
 
@@ -69,9 +68,6 @@ struct SettingsPage: View {
         .listStyle(.insetGrouped)
         .navigationTitle("设置")
         .fullScreenCover(isPresented: $replay) { Onboarding() }
-        .alert(pending ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-            Button("好") {}
-        } message: { Text("此功能尚未接入 rhymes。") }
         .task {
             guard let url = URL(string: "https://api.rhythmeta.org/health") else { return }
             healthy = nil
@@ -92,15 +88,19 @@ struct SettingsPage: View {
                 SettingsRowLabel(title: "从 LXNS 导入成绩", icon: "snowflake", color: .cyan)
             }
             if mai {
-                NavigationLink { ScoreImportPage(session: store.astroImport) } label: {
-                    SettingsRowLabel(title: "从 AstroDX 导入成绩", icon: "externaldrive.fill", color: .teal)
-                }
                 if player.server == .cn {
                     NavigationLink { ScoreImportPage(session: store.sgwcmaidImport) } label: {
                         SettingsRowLabel(title: cabinetText("title"), icon: "qrcode", color: .green)
                     }
                 }
-                if player.server == .intl { pendingRow("通过 SDGA 导入", "globe.asia.australia.fill", .indigo) }
+                if player.server == .intl {
+                    NavigationLink { ScoreImportPage(session: store.sdgaImport) } label: {
+                        SettingsRowLabel(title: "通过 SDGA 导入", icon: store.sdgaImport.source.symbol, color: .indigo)
+                    }
+                }
+                NavigationLink { ScoreImportPage(session: store.astroImport) } label: {
+                    SettingsRowLabel(title: "从 AstroDX 导入成绩", icon: "externaldrive.fill", color: .teal)
+                }
             }
             if player.server == .jp {
                 NavigationLink { ScoreImportPage(session: store.otogameImport) } label: {
@@ -113,15 +113,5 @@ struct SettingsPage: View {
                 }
             }
         } header: { Text("成绩同步") }
-    }
-
-    private func pendingRow(_ title: String, _ symbol: String, _ color: Color) -> some View {
-        Button { pending = title } label: {
-            HStack {
-                SettingsRowLabel(title: title, icon: symbol, color: color)
-                Spacer()
-                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
-            }.contentShape(.rect)
-        }.buttonStyle(.plain)
     }
 }

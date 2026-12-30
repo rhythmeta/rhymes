@@ -4,11 +4,12 @@ import SwiftUI
 @Observable final class ScoreImportSession {
     enum Provider: String {
         case archive = "存档导入"
-        case fish = "Diving Fish", lxns = "LXNS", astro = "AstroDX", otogame = "Otogame", sgwcmaid = "SGWCMAID"
+        case fish = "Diving Fish", lxns = "LXNS", astro = "AstroDX", otogame = "Otogame", sgwcmaid = "SGWCMAID", sdga = "SDGA"
 
         var symbol: String {
             switch self {
             case .sgwcmaid: "qrcode"
+            case .sdga: "globe.asia.australia.fill"
             case .fish: "fish.fill"
             case .lxns: "snowflake"
             case .archive: "archivebox.fill"
@@ -21,6 +22,7 @@ import SwiftUI
     let source: Provider
     private let api: IosScoreImport?
     let otogame: OtogameSession?
+    let sdga: SdgaModel?
     private(set) var pageProgress: (Int, Int)?
     private(set) var cache: (name: String, data: Data)?
     private var task: Task<Void, Never>?
@@ -48,6 +50,7 @@ import SwiftUI
     init(_ source: Provider) {
         self.source = source
         otogame = source == .otogame ? OtogameSession() : nil
+        sdga = source == .sdga ? SdgaModel() : nil
         switch source {
         case .fish, .lxns: api = IosScoreImport(source: source == .fish ? .fish : .lxns, secrets: RhythmetaKeychain())
         default: api = nil
@@ -164,6 +167,42 @@ import SwiftUI
         }
     }
 
+    func startSDGA(_ profile: Profile, catalog: InstalledCatalog, card: String, extra: String, store: AppStore) {
+        startSDGA(profile, catalog: catalog, store: store, saved: false, card: card, extra: extra)
+    }
+
+    func startSDGASaved(_ profile: Profile, catalog: InstalledCatalog, store: AppStore) {
+        startSDGA(profile, catalog: catalog, store: store, saved: true, card: "", extra: "")
+    }
+
+    private func startSDGA(_ profile: Profile, catalog: InstalledCatalog, store: AppStore,
+                           saved: Bool, card: String, extra: String) {
+        guard source == .sdga, profile.game == .maimai, profile.server == .intl else { return }
+        let versions = catalog.versions
+        let version = profile.gameVersion ?? versions.current(profile.game, profile.server)
+        let badge = versions.badge(game: profile.game, version: version)
+        perform(profile, phase: .fetching, cancellable: true) { [self] in
+            let fetched = saved
+                ? try await SdgaService.fetchSaved(profile)
+                : try await SdgaService.fetch(profile, card: card, extra: extra)
+            try Task.checkCancellation()
+            phase = .parsing
+            let json = String(decoding: fetched.music, as: UTF8.self)
+            let batch = try await IosScoreBatches.shared.sdga(
+                json: json, profile: profile, catalog: catalog, version: badge)
+            try await save(profile, store: store) {
+                try await IosScoreBatches.shared.mergeCabinet(batch: batch, data: $0)
+            }
+            SdgaService.remember(
+                profileID: profile.id, rawCredential: fetched.rawCredential,
+                playerName: fetched.playerName)
+            if store.library?.active?.id == profile.id {
+                sdga?.loadSaved(profileID: profile.id)
+                sdga?.clearCredential()
+            }
+        }
+    }
+
     private func save(_ profile: Profile, store: AppStore,
                       merge: (Shared.Library) async throws -> IosScoreMerge) async throws {
         try Task.checkCancellation()
@@ -229,6 +268,9 @@ import SwiftUI
         }
         if source == .sgwcmaid {
             return (error as? ScoreImportError)?.message ?? cabinetText("error.service")
+        }
+        if source == .sdga {
+            return SdgaErrorText.message(for: error)
         }
         if let error = error as? OtogameIssue { return error.rawValue }
         switch (cause as? DivingFishException)?.code ?? (cause as? LxnsException)?.code {
