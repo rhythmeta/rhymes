@@ -40,36 +40,32 @@ private struct AliasBoard: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List {
+        List {
+            Section {
+                Picker("社区别名", selection: $approved) {
+                    Text("候选").tag(false)
+                    Text("已通过").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+            if let message = board.syncFailure {
                 Section {
-                    Picker("社区别名", selection: $approved) {
-                        Text("候选").tag(false)
-                        Text("已通过").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                    .id("tabs")
-                }
-                if let message = board.syncFailure {
-                    Section {
-                        CommunityMessageCard(title: L10n.text("别名同步失败"), message: message) {
-                            Button("重新同步") { Task { await board.synchronize() } }
-                                .buttonStyle(.bordered).disabled(board.syncing || board.updating != nil)
-                        }
+                    CommunityMessageCard(title: L10n.text("别名同步失败"), message: message) {
+                        Button("重新同步") { Task { await board.synchronize() } }
+                            .buttonStyle(.bordered).disabled(board.syncing || board.updating != nil)
                     }
                 }
-                if approved { approvedList } else { candidateList }
             }
-            .pageTabList()
-            .overlay {
-                if showLoading { ProgressView().allowsHitTesting(false) }
-            }
-            .onChange(of: approved) { proxy.scrollTo("tabs", anchor: .top) }
-            .refreshable { await board.refresh() }
+            if approved { approvedList } else { candidateList }
         }
+        .pageTabList()
+        .overlay {
+            if showLoading { ProgressView().allowsHitTesting(false) }
+        }
+        .refreshable { await board.refresh() }
         .modifier(DetailToastModifier(toast: board.toast))
         .onChange(of: catalog, initial: true) {
             let rows = catalog?.songs[player.server] ?? []
