@@ -51,6 +51,7 @@ extension VersionIndex {
     private(set) var archive: IosArchive?
     var library: Shared.Library? { archive?.library }
     let cloud = CloudAccount()
+    let scanModels = ScanModelLibrary()
     let fishImport = ScoreImportSession(.fish)
     let lxnsImport = ScoreImportSession(.lxns)
     let archiveImport = ScoreImportSession(.archive)

@@ -4,6 +4,7 @@ import Shared
 struct SettingsPage: View {
     @Environment(AppStore.self) private var store
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("scanner.showBoundingBoxes") private var showBoxes = false
     @State private var replay = false
     @State private var pending: String?
     @State private var healthy: Bool?
@@ -27,7 +28,7 @@ struct SettingsPage: View {
                 Text("管理多个用户档案，支持不同服务器。")
             }
             Section {
-                NavigationLink { Downloads() } label: {
+                NavigationLink { StaticDataPage() } label: {
                     SettingsRowLabel(title: "静态数据", icon: "arrow.down.circle.fill", color: .blue)
                 }
                 NavigationLink { CloudAccountView() } label: {
@@ -45,6 +46,9 @@ struct SettingsPage: View {
                 } label: {
                     SettingsRowLabel(title: "主题", icon: "moon.fill", color: .indigo)
                 }.tint(.secondary)
+                Toggle(isOn: $showBoxes) {
+                    SettingsRowLabel(title: "显示识别框", icon: "viewfinder", color: .teal)
+                }
             }
             Section("关于") {
                 LabeledContent {

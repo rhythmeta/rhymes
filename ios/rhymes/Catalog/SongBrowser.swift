@@ -251,7 +251,7 @@ struct MissingCatalog: View {
                         store.updates.update(game: game, reinstall: false)
                     }.buttonStyle(.borderedProminent)
                 } else {
-                    NavigationLink("静态数据") { Downloads() }.buttonStyle(.borderedProminent)
+                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }

@@ -20,7 +20,7 @@ nonisolated enum SgwcmaidCode {
 }
 
 extension SgwcmaidCode {
-    static func extract(_ input: String) -> String? {
+    nonisolated static func extract(_ input: String) -> String? {
         let raw = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty, raw.count <= 8192 else { return nil }
         var code = raw

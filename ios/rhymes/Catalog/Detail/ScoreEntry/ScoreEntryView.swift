@@ -10,10 +10,10 @@ struct ScoreEntryView: View {
     @State private var focused = false
     @State private var dxFocused = false
 
-    init(sheet: DetailSheet, best: DetailRecord?) {
+    init(sheet: DetailSheet, best: DetailRecord?, initial: ScoreEntryDraft? = nil) {
         self.sheet = sheet
         self.best = best
-        _draft = State(initialValue: ScoreEntryDraft(sheet: sheet, best: best))
+        _draft = State(initialValue: initial ?? ScoreEntryDraft(sheet: sheet, best: best))
     }
 
     var body: some View {

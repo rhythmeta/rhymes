@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main struct RhymesApp: App {
+    @UIApplicationDelegateAdaptor(ScannerOrientationPolicy.self) private var orientationPolicy
     @State private var store = AppStore()
 
     var body: some Scene {

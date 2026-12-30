@@ -34,7 +34,7 @@ struct DanList: View {
                 } description: {
                     Text("请更新静态数据以加载段位曲目。")
                 } actions: {
-                    NavigationLink("静态数据") { Downloads() }.buttonStyle(.borderedProminent)
+                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }

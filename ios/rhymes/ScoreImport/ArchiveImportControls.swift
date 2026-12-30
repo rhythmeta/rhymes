@@ -36,7 +36,7 @@ struct ArchiveImportControls: View {
         }
         Section("步骤 2 · 导入") {
             if !ready {
-                NavigationLink { Downloads() } label: {
+                NavigationLink { StaticDataPage() } label: {
                     SettingsRowLabel(title: "请先下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
                 }
             }

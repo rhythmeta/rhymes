@@ -23,7 +23,7 @@ struct ContentView: View {
                     }
                     Tab("扫描", systemImage: "viewfinder") {
                         NavigationStack {
-                            CabinetScanPage()
+                            ScannerPage(player: player).id(player)
                         }
                     }
                     Tab("歌曲", systemImage: "magnifyingglass") {

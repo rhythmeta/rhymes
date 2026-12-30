@@ -31,14 +31,14 @@ struct CloudSnapshots: View {
         }
         if client != "rhymes" {
             Section {
-                NavigationLink("管理静态曲库") { Downloads() }
+                NavigationLink("管理静态曲库") { StaticDataPage() }
             } footer: {
                 Text("引继前请先下载对应游戏的曲库。引继会合并本机数据，保留旧客户端的云端备份。")
             }
         } else if entries.contains(where: { ready($0) == false }) {
             let missing = Game.entries.filter { !installed.contains($0) }
             Section {
-                NavigationLink(missing.count == 1 ? "下载 \(missing[0].label) 曲库" : "下载曲库") { Downloads() }
+                NavigationLink(missing.count == 1 ? "下载 \(missing[0].label) 曲库" : "下载曲库") { StaticDataPage() }
             }
         }
         Section(client == "rhymes" ? "云端备份" : "引继 \(client) 备份") {

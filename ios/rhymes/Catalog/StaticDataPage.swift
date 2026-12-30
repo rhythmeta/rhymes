@@ -1,8 +1,12 @@
 import SwiftUI
 import Shared
 
-struct Downloads: View {
+struct StaticDataPage: View {
     @Environment(AppStore.self) private var store
+
+    @State private var scan: Bool
+
+    init(scan: Bool = false) { _scan = State(initialValue: scan) }
 
     var body: some View {
         let states = Game.entries.compactMap { store.state($0).status }
@@ -13,21 +17,49 @@ struct Downloads: View {
         let hasUpdates = states.contains { $0.stage != .ready }
 
         List {
-            DownloadCards(compact: false)
-        }
-        .navigationTitle("静态数据")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("全部更新", systemImage: "arrow.down.to.line") {
-                    store.updates.updateAll()
+            Section {
+                Picker("静态数据", selection: $scan) {
+                    Text("曲库").tag(false)
+                    Text("扫描").tag(true)
                 }
-                .labelStyle(.iconOnly)
-                .tint(.primary)
-                .disabled(busy || !hasUpdates)
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+            if scan {
+                Section {
+                    ForEach(Game.entries, id: \.self) { game in
+                        ScanModelRow(game: game, state: store.scanModels.state(game))
+                    }
+                } header: { Text("扫描模型") } footer: {
+                    Text("按游戏分别下载，识别在本机完成。左滑可删除已安装的模型。")
+                }
+            } else {
+                DownloadCards(compact: false)
             }
         }
-        .task { try? await store.updates.checkAll() }
+        .pageTabList()
+        .navigationTitle("静态数据")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if !scan {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("全部更新", systemImage: "arrow.down.to.line") {
+                        store.updates.updateAll()
+                    }
+                    .labelStyle(.iconOnly)
+                    .tint(.primary)
+                    .disabled(busy || !hasUpdates)
+                }
+            }
+        }
+        .task(id: scan) {
+            if scan { await store.scanModels.check() }
+            else { try? await store.updates.checkAll() }
+        }
         .refreshable {
+            if scan { await store.scanModels.check(); return }
             guard !busy else { return }
             try? await store.updates.checkAll()
         }

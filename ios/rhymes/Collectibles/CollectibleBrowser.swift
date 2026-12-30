@@ -35,7 +35,7 @@ struct CollectibleBrowser: View {
                 ContentUnavailableView {
                     Label("请先下载或更新 maimai 曲库", systemImage: "square.stack")
                 } actions: {
-                    NavigationLink("静态数据") { Downloads() }.buttonStyle(.borderedProminent)
+                    NavigationLink("静态数据") { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
             }
         }

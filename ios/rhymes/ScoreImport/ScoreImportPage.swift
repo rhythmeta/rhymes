@@ -80,7 +80,7 @@ struct ScoreImportPage: View {
                                 HStack { ProgressView(); Text(session.source == .sgwcmaid ? cabinetText("loading") : "正在读取曲库").foregroundStyle(.secondary) }
                             } else {
                                 Section {
-                                    NavigationLink { Downloads() } label: {
+                                    NavigationLink { StaticDataPage() } label: {
                                         SettingsRowLabel(title: session.source == .sgwcmaid ? cabinetText("download") : "下载歌曲数据", icon: "arrow.down.circle.fill", color: .blue)
                                     }
                                 } footer: { Text(session.source == .sgwcmaid ? cabinetText("needCatalog") : "导入前需要下载当前档案对应的曲库。") }

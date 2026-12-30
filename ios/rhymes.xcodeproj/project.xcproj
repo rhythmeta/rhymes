@@ -98,7 +98,7 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "rhymes",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
-        "INFOPLIST_KEY_NSCameraUsageDescription": "扫描机台二维码以导入 maimai 国服成绩。",
+        "INFOPLIST_KEY_NSCameraUsageDescription": "识别歌曲、游玩成绩和机台二维码。",
         "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "保存歌曲封面和成绩图片到相册。",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
