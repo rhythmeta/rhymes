@@ -44,6 +44,17 @@ class IosScoreImport(source: ScoreSource, secrets: RhythmetaSecretStore) {
 
 object IosScoreBatches {
     @Throws(Exception::class)
+    suspend fun archive(json: String, profile: Profile, catalog: InstalledCatalog, version: String): ScoreBatch =
+        withContext(Dispatchers.Default) {
+            val archive = try {
+                archiveJson.decodeFromString<ChuniArchive>(json.removePrefix("\uFEFF"))
+            } catch (_: IllegalArgumentException) {
+                throw InvalidChuniArchive()
+            }
+            archive.batch(profile, catalog, version)
+        }
+
+    @Throws(Exception::class)
     suspend fun sgwcmaid(json: String, profile: Profile, catalog: InstalledCatalog, version: String,
                         quick: Boolean): MaiCabinetBatch = withContext(Dispatchers.Default) {
         require(profile.game == Game.MAIMAI && profile.server == Server.CN)

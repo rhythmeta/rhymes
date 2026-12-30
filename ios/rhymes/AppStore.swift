@@ -53,6 +53,7 @@ extension VersionIndex {
     let cloud = CloudAccount()
     let fishImport = ScoreImportSession(.fish)
     let lxnsImport = ScoreImportSession(.lxns)
+    let archiveImport = ScoreImportSession(.archive)
     let astroImport = ScoreImportSession(.astro)
     let sgwcmaidImport = ScoreImportSession(.sgwcmaid)
     let otogameImport = ScoreImportSession(.otogame)

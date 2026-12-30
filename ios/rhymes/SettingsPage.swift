@@ -104,7 +104,9 @@ struct SettingsPage: View {
                 }
             }
             if !mai {
-                pendingRow("存档导入", "archivebox.fill", .teal)
+                NavigationLink { ScoreImportPage(session: store.archiveImport) } label: {
+                    SettingsRowLabel(title: "存档导入", icon: store.archiveImport.source.symbol, color: .teal)
+                }
             }
         } header: { Text("成绩同步") }
     }

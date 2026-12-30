@@ -3,6 +3,7 @@ import SwiftUI
 
 @Observable final class ScoreImportSession {
     enum Provider: String {
+        case archive = "存档导入"
         case fish = "Diving Fish", lxns = "LXNS", astro = "AstroDX", otogame = "Otogame", sgwcmaid = "SGWCMAID"
 
         var symbol: String {
@@ -10,6 +11,7 @@ import SwiftUI
             case .sgwcmaid: "qrcode"
             case .fish: "fish.fill"
             case .lxns: "snowflake"
+            case .archive: "archivebox.fill"
             case .astro: "externaldrive.fill"
             case .otogame: "clock.arrow.trianglehead.counterclockwise.rotate.90"
             }
@@ -92,6 +94,26 @@ import SwiftUI
             let url = try result.get()
             self.cache = (url.lastPathComponent, try await AstroDxCacheCodec.read(url))
         }
+    }
+
+    func importArchive(_ url: URL, profile: Profile, catalog: InstalledCatalog, store: AppStore) {
+        guard source == .archive, profile.game == .chunithm, store.library?.active?.id == profile.id else { return }
+        let version = profile.gameVersion ?? catalog.versions.current(profile.game, profile.server)
+        let badge = catalog.versions.badge(game: profile.game, version: version)
+        perform(profile, phase: .reading, cancellable: true) { [self] in
+            let json = try await Self.readArchive(url)
+            try Task.checkCancellation()
+            phase = .parsing
+            let batch = try await IosScoreBatches.shared.archive(json: json, profile: profile, catalog: catalog, version: badge)
+            try await save(profile, store: store) { try await IosScoreBatches.shared.merge(batch: batch, data: $0) }
+        }
+    }
+
+    @concurrent
+    private static func readArchive(_ url: URL) async throws -> String {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        return try String(contentsOf: url, encoding: .utf8)
     }
 
     func start(_ profile: Profile, catalog: InstalledCatalog, code: String? = nil, store: AppStore) {
@@ -194,6 +216,12 @@ import SwiftUI
     private func message(_ error: Error) -> String {
         let cause = (error as NSError).kotlinException
         if phase == .saving { return source == .sgwcmaid ? cabinetText("saveFailure") : "无法保存成绩，请检查目标档案和存储空间。" }
+        if source == .archive {
+            if cause is InvalidChuniArchive || (error as? CocoaError)?.code == .fileReadInapplicableStringEncoding {
+                return "存档无效。请选择包含游玩记录或最高成绩的 CHUNITHM 存档 JSON 文件。"
+            }
+            return phase == .reading ? "无法读取文件，请重新选择存档。" : "无法加载曲目索引，请检查网络连接后重试。"
+        }
         if source == .astro {
             if error as? AstroDxCacheError == .tooLarge { return "存档过大，请选择不超过 16 MB 的 cache 文件。" }
             if (cause as? KotlinThrowable)?.message == "cache_version" { return "仅支持 AstroDX v3 和 v4 存档。" }

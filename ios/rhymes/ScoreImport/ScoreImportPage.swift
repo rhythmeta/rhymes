@@ -68,6 +68,10 @@ struct ScoreImportPage: View {
                                     }
                                 }
                                 if session.busy { progress }
+                            } else if session.source == .archive {
+                                ArchiveImportControls(session: session, player: player, catalog: state.catalog)
+                                    .id(player.id)
+                                if session.busy { progress }
                             } else if session.busy {
                                 progress
                             } else if let catalog = state.catalog, catalog.songs[player.server]?.isEmpty == false {
@@ -93,7 +97,10 @@ struct ScoreImportPage: View {
                 }
             }
         }
-        .navigationTitle(session.source == .sgwcmaid ? cabinetText("title") : "从 \(session.name) 导入")
+        .navigationTitle(pageTitle)
+        .onChange(of: store.library?.active?.id) {
+            if session.source == .archive { session.clearNotice() }
+        }
         .navigationBarTitleDisplayMode(.large)
         .onAppear { session.clearNotice(); session.refresh() }
         .onDisappear {
@@ -113,9 +120,18 @@ struct ScoreImportPage: View {
         } message: { Text("本机所有档案都需要重新授权，已导入的成绩不会被删除。") }
     }
 
+    private var pageTitle: String {
+        switch session.source {
+        case .archive: session.name
+        case .sgwcmaid: cabinetText("title")
+        default: "从 \(session.name) 导入"
+        }
+    }
+
     private var target: ImportTarget {
         switch session.source {
         case .astro: .astro
+        case .archive: .archive
         case .otogame: .otogame
         case .sgwcmaid: .sgwcmaid
         case .fish, .lxns: .any
@@ -133,6 +149,7 @@ struct ScoreImportPage: View {
         case .fish: "水鱼查分器"
         case .lxns: "落雪咖啡屋"
         case .sgwcmaid: cabinetText("summary.title")
+        case .archive: "CHUNITHM"
         case .astro: "AstroDX 存档导入"
         case .otogame: "Otogame 游玩记录"
         }
@@ -141,6 +158,7 @@ struct ScoreImportPage: View {
     private func description(_ game: Game) -> String {
         switch session.source {
         case .sgwcmaid: cabinetText("summary.description")
+        case .archive: "将 JSON 存档中的游玩记录和最高成绩合并到当前档案。存档在本机读取，匹配谱面时需要联网获取曲目索引。"
         case .astro: "选择 AstroDX cache 文件，导入最佳成绩。"
         case .otogame: game == .maimai
             ? "同步日服最近四页游玩记录。有 DX Pass 数据时也会更新最佳成绩。"

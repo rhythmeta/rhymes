@@ -18,12 +18,14 @@ struct ImportResultCard: View {
             case .result(let summary, let profile, let source, let ratings):
                 header(title(summary, source, ratings), "\(profile.name) · \(profile.game.label) · \(profile.server.label)",
                        icon: summary.updated > 0 || ratings > 0 ? "checkmark.circle" : "info.circle", color: .accentColor)
+                let showMatched = source == .astro || source == .archive
+                let showDuplicates = source == .otogame || source == .archive
                 HStack {
-                    metric(source == .astro ? "读取" : (cabinet ? cabinetText("fetch") : "获取"), summary.fetched)
-                    if source == .astro { metric("匹配", summary.fetched - summary.skipped) }
+                    metric(showMatched ? "读取" : (cabinet ? cabinetText("fetch") : "获取"), summary.fetched)
+                    if showMatched { metric("匹配", summary.fetched - summary.skipped) }
                     metric((cabinet ? cabinetText("update") : "更新"), summary.updated, highlight: summary.updated > 0)
-                    if source == .otogame { metric("重复", summary.fetched - summary.skipped - summary.updated) }
-                    metric(source == .otogame ? "未匹配" : (cabinet ? cabinetText("skip") : "跳过"), summary.skipped)
+                    if showDuplicates { metric("重复", summary.fetched - summary.skipped - summary.updated) }
+                    metric(showDuplicates ? "未匹配" : (cabinet ? cabinetText("skip") : "跳过"), summary.skipped)
                 }
                 if ratings > 0 {
                     Text("DX Pass 另更新了 \(ratings) 张谱面的最佳成绩。").font(.footnote).foregroundStyle(.secondary)
