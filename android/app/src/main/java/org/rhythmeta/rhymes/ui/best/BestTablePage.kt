@@ -1,6 +1,6 @@
 package org.rhythmeta.rhymes.ui.best
 
-import org.rhythmeta.rhymes.ui.components.sharedJacket
+import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -254,7 +254,7 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.width(4.dp).height(52.dp)
                 .background(chartBrush(play.difficulty, accent, false), MochiCapsule))
-            Jacket(row, Modifier.size(56.dp).sharedJacket(from, 13.dp).clip(MochiRoundedRectangle(13.dp))
+            Jacket(row, Modifier.size(56.dp).jacketThumbnail(from, 13.dp)
                 .background(accent.copy(alpha = .12f)))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MochiBlurCrossfade(row.displayTitle, Modifier.fillMaxWidth().height(21.dp),

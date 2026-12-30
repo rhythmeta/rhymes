@@ -190,7 +190,7 @@ private fun SongDetailContent(
     }
     val version = if (game == Game.MAIMAI && mainVersion != null) versions?.formatVersionName(mainVersion) else row.badge
     val list = rememberLazyListState()
-    val activeJacket = activeArtworkSource(jacketSource, list, settled)
+    val activeJacket = activeArtworkSource(jacketSource, list)
     val titleBottom = with(LocalDensity.current) { 280.dp.roundToPx() }
     val collapsed by remember(list, titleBottom) {
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom }

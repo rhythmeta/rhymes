@@ -34,6 +34,7 @@ import org.rhythmeta.rhymes.*
 import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.navigation.mochiNavSource
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
@@ -49,7 +50,7 @@ internal fun SongGridRow(
 ) {
     val compact = columns == 5
     val radius = if (compact) 10.dp else 14.dp
-    val shape = remember(radius) { RoundedCornerShape(radius) }
+    val shape = remember(radius) { MochiRoundedRectangle(radius) }
     val surface = MochiDefaults.groupedContainer()
     val dark = surface.luminance() < 0.5f
     val dotSurface = if (dark) Color(0xFFF9F7FC) else surface.copy(alpha = 0.94f)
@@ -64,13 +65,12 @@ internal fun SongGridRow(
         }
         SongItemMenu(row, remove, modifier) { cell ->
             MochiSurface(
-                cell
-                    .mochiNavSource(row.source, radius, surface)
-                    .sharedJacket(row.source, radius)
-                    .border(1.dp, outline, shape),
-                shape = shape, color = surface, onClick = { showSong(row) },
+                cell.mochiNavSource(row.source, radius, surface),
+                shape = shape, color = Color.Transparent, onClick = { showSong(row) },
             ) {
-                Box(Modifier.fillMaxSize()) {
+                // The dots fade with the source image, inside the surface's stationary clip.
+                Box(Modifier.fillMaxSize().sharedJacket(row.source, radius)
+                    .background(surface).border(1.dp, outline, shape)) {
                     Jacket(row, Modifier.fillMaxSize())
                     if (utage || charts.isNotEmpty()) {
                         Row(Modifier.align(Alignment.BottomEnd)

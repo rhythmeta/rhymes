@@ -1,6 +1,6 @@
 package org.rhythmeta.rhymes.ui.community
 
-import org.rhythmeta.rhymes.ui.components.sharedJacket
+import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -164,7 +164,7 @@ private fun AliasHeader(
         if (profile != null && catalog != null) song?.asRow(profile, catalog) else null
     }
     val from = "alias:$id"
-    val jacket = Modifier.size(46.dp).sharedJacket(from, 10.dp).clip(MochiRoundedRectangle(10.dp))
+    val jacket = Modifier.size(46.dp).jacketThumbnail(from, 10.dp)
     MochiListRow(
         title = row?.displayTitle ?: song?.title ?: id,
         modifier = Modifier.mochiNavSource(from, 18.dp, MochiDefaults.groupedContainer()),

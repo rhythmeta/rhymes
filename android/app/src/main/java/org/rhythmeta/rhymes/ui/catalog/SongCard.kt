@@ -1,6 +1,6 @@
 package org.rhythmeta.rhymes.ui.catalog
 
-import org.rhythmeta.rhymes.ui.components.sharedJacket
+import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,7 +84,7 @@ internal fun SongCard(
         Row(Modifier.fillMaxSize().padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.size(4.dp, 36.dp).background(chartBrush(level, accent, false), RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(10.dp))
-            Jacket(row, Modifier.size(52.dp).sharedJacket(source, 12.dp).clip(RoundedCornerShape(12.dp)))
+            Jacket(row, Modifier.size(52.dp).jacketThumbnail(source, 12.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 MochiMarqueeText(title, Modifier.fillMaxWidth().height(20.dp), color = colors.onSurface,

@@ -1,13 +1,12 @@
 package org.rhythmeta.rhymes.ui.scanner
 
-import org.rhythmeta.rhymes.ui.components.sharedJacket
+import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +56,7 @@ internal fun ScannerResultCard(
             .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(16.dp))
-            Jacket(row, Modifier.size(40.dp).sharedJacket(row.source, 8.dp).clip(MochiRoundedRectangle(8.dp)))
+            Jacket(row, Modifier.size(40.dp).jacketThumbnail(row.source, 8.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

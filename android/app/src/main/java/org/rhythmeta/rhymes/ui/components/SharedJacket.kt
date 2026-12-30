@@ -10,10 +10,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.mochiNavSharedElement
 import ui.feice.mochi.shape.MochiRoundedRectangle
+
+// Clip outside the recorded layer. Mochi interpolates its own mask during the flight.
+internal fun Modifier.jacketThumbnail(source: String, radius: Dp): Modifier =
+    clip(MochiRoundedRectangle(radius)).sharedJacket(source, radius)
 
 internal fun Modifier.sharedJacket(source: String?, radius: Dp): Modifier =
     if (source.isNullOrEmpty()) this
@@ -35,12 +40,13 @@ internal fun MochiNavigator.sharedArtworkSource(route: String, source: String?):
     return null
 }
 
-// Release the overlay at rest or when scrolling. Only fly back from the top.
+// Keep the detail layer recorded at the top so the first back frame has both images.
+// Callers that release at rest can supply their settled state.
 @Composable
-internal fun activeArtworkSource(source: String?, list: LazyListState, settled: State<Boolean>): String? {
+internal fun activeArtworkSource(source: String?, list: LazyListState, settled: State<Boolean>? = null): String? {
     val sharing = remember(list, settled) {
         derivedStateOf {
-            !settled.value && !list.isScrollInProgress &&
+            settled?.value != true && !list.isScrollInProgress &&
                 list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
         }
     }

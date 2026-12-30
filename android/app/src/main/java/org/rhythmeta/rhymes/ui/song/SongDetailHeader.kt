@@ -125,13 +125,13 @@ internal fun SongHeader(
             cornerRadius = 28.dp,
         ) {
             MochiSurface(
-                modifier = Modifier.size(220.dp).sharedJacket(jacketSource, 28.dp)
-                    .mochiLightboxSource(lightbox, jacketKey, cornerRadius = 28.dp),
+                modifier = Modifier.size(220.dp).mochiLightboxSource(lightbox, jacketKey, cornerRadius = 28.dp),
                 shape = MochiTheme.shapes.extraLarge,
-                color = colors.surface,
+                color = Color.Transparent,
                 onClick = if (model != null) ({ if (canAct()) lightbox.open(jacketKey) }) else null,
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().sharedJacket(jacketSource, 28.dp).background(colors.surface),
+                    contentAlignment = Alignment.Center) {
                     Symbol("music", colors.accent, 56)
                     if (model != null) JacketImage(model, row.title, Modifier.fillMaxSize(), onScheme = onScheme)
                 }
