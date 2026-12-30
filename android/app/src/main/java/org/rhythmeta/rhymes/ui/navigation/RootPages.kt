@@ -31,6 +31,7 @@ internal fun RootPages(
     profile: Profile?,
     best: Best?,
     history: List<Play>,
+    onTabSelected: () -> Unit,
     allProfiles: List<Profile>,
     activateProfile: suspend (String) -> Boolean,
     saveProfile: suspend (Profile) -> Unit,
@@ -64,6 +65,7 @@ internal fun RootPages(
     fun pending(title: String) { notice = title to appString(R.string.text_this_feature_is_not_yet_available_in) }
     MochiTabScaffold(
         items = destinations, state = tabs, collapseOnScroll = false,
+        onSelect = { onTabSelected() },
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
     ) { index ->
         when (index) {
