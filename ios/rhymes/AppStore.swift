@@ -135,12 +135,10 @@ extension VersionIndex {
         Task { await save { bridge.toggle(library: $0, game: game, id: song.id) } }
     }
 
-    func select(_ profile: Profile) {
-        Task {
-            await save { data in
-                guard data.profiles.contains(where: { $0.id == profile.id }) else { return nil }
-                return data.select(id: profile.id)
-            }
+    func select(_ profile: Profile) async {
+        await save { data in
+            guard data.profiles.contains(where: { $0.id == profile.id }) else { return nil }
+            return data.select(id: profile.id)
         }
     }
 

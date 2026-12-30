@@ -19,7 +19,9 @@ struct Avatar: View {
                 Image(uiImage: preview).resizable().scaledToFill()
             } else if let file, IosCloud.companion.isLocalAvatar(name: file) {
                 placeholder.overlay {
-                    LocalThumbnail(path: AppStore.directory.appending(path: file).path(percentEncoded: false), size: size)
+                    // The switcher animates from 40 to 60 pt. Keep one decoded image throughout.
+                    LocalThumbnail(path: AppStore.directory.appending(path: file).path(percentEncoded: false),
+                                   size: max(60, size))
                 }
             } else if let preset {
                 CollectibleImage(url: preset, fill: true) { placeholder }.id(preset)

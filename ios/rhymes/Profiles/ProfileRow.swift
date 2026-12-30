@@ -10,7 +10,7 @@ struct ProfileRow: View {
 
     var body: some View {
         Button {
-            if !current { store.select(profile) }
+            if !current { Task { await store.select(profile) } }
         } label: {
             HStack(spacing: 14) {
                 Avatar(game: profile.game, file: profile.avatarFile, size: 48)

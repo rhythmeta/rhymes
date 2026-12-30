@@ -9,7 +9,7 @@ struct HomeProfileSwitcher<Content: View>: View {
     @State private var activeRating: RatingResult?
     @State private var hoveredRating: RatingResult?
     var allowsEditing = false
-    let selectProfile: (Profile) -> Void
+    let selectProfile: @MainActor (Profile) async -> Void
     @ViewBuilder let content: (AnyView) -> Content
 
     @State private var editing = false
@@ -18,6 +18,7 @@ struct HomeProfileSwitcher<Content: View>: View {
     @State private var selection: Profile?
     @State private var selectionOffset: CGSize = .zero
     @State private var isClosing = false
+    @State private var committing = false
     @State private var presentation = UUID()
     @State private var longPressFeedback = false
     @State private var drag = HomeProfileSwitcherDrag()
@@ -56,8 +57,9 @@ struct HomeProfileSwitcher<Content: View>: View {
 
     private func displayedRating(_ profile: Profile) -> Double? {
         if let rating { return rating(profile) }
-        let result = profile == player ? activeRating : hoveredRating
-        return result?.profile == profile ? result?.value : nil
+        if let activeRating, activeRating.profile == profile { return activeRating.value }
+        // The new archive refreshes Rating asynchronously. Reuse the value on the flying card until then.
+        return hoveredRating?.profile == profile ? hoveredRating?.value : nil
     }
 
     var body: some View {
@@ -184,15 +186,26 @@ struct HomeProfileSwitcher<Content: View>: View {
     }
 
     private func finish(_ id: UUID) {
-        guard presentation == id, let source else { return }
-        let pending = selection
+        guard presentation == id, let source, !committing else { return }
+        guard let selection, player.id == source.id else {
+            reset()
+            return
+        }
+        // Keep the landed card over the old dashboard until the store publishes the saved profile.
+        committing = true
+        Task {
+            await selectProfile(selection)
+            reset()
+        }
+    }
+
+    private func reset() {
         drag.reset()
         self.source = nil
         sourceRating = nil
         selection = nil
         selectionOffset = .zero
         isClosing = false
-        // Keep the dashboard stable during the flight, including when changing games.
-        if let pending, player.id == source.id { selectProfile(pending) }
+        committing = false
     }
 }

@@ -20,16 +20,17 @@ struct LocalThumbnail: View {
     var body: some View {
         let pixels = max(1, Int(ceil(size * scale)))
         let key = "\(pixels):\(revision):\(path)"
+        let image = loaded?.key == key ? loaded?.image : Self.cache.object(forKey: key as NSString)
         Color.clear.overlay {
-            if let loaded, loaded.key == key {
-                Image(uiImage: loaded.image).resizable().scaledToFill()
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder
             }
         }
         .task(id: key) {
-            if let cached = Self.cache.object(forKey: key as NSString) {
-                loaded = (key, cached)
+            if let image {
+                if loaded?.key != key { loaded = (key, image) }
                 return
             }
             guard !Task.isCancelled,
