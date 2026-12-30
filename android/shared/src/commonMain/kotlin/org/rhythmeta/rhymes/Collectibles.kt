@@ -115,7 +115,7 @@ class Collectible(
 @Serializable
 class CollectibleTranslation(
     val name: String? = null, val condition: String? = null,
-    val description: String? = null, val genre: String? = null,
+    val description: String? = null, val genre: String? = null, val illustrator: String? = null,
 )
 
 @Serializable
@@ -141,7 +141,7 @@ data class CollectibleQuery(
                 matches(item.description) || matches(item.genre) || matches(item.chuni?.illustrator) ||
                 item.chuni?.variants?.any { matches(it.charaName) } == true ||
                 item.chuni?.characters?.any(::matches) == true || item.translations.values.any {
-                    matches(it.name) || matches(it.condition) || matches(it.description) || matches(it.genre)
+                    matches(it.name) || matches(it.condition) || matches(it.description) || matches(it.genre) || matches(it.illustrator)
                 }
         }
         val order = if (byName) {

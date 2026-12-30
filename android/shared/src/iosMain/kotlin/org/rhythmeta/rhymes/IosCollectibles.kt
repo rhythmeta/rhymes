@@ -8,6 +8,8 @@ class IosRelatedSong(val ref: CollectibleSong, val song: CatalogSong?, val prefe
 class IosChuniIndex internal constructor(records: List<Collectible>) {
     private val penguin = Collectible("characters", PREVIEW_PENGUIN_ID, "何意味？")
     internal val items = records.filterNot { it.kind == penguin.kind && it.id == penguin.id } + penguin
+    private val byKey = items.associateBy { it.key }
+    fun translation(key: String, language: String) = byKey[key]?.translations?.get(language)
     private val titles = records.filter { it.kind == "trophy" && it.image != null }.associateBy { it.name.lowercase() }
     fun trophy(name: String) = titles[name.lowercase()]
 }
