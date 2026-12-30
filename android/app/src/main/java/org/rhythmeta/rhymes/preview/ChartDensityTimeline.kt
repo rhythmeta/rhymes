@@ -1,8 +1,8 @@
-package org.rhythmeta.rhymes.preview.chuni
+package org.rhythmeta.rhymes.preview
 
-import org.rhythmeta.rhymes.preview.chuni.*
-
+import android.graphics.Path
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,14 +25,63 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import android.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.floor
+import kotlin.math.max
+import org.rhythmeta.rhymes.preview.chuni.ChartDensityData as ChuniDensity
+import org.rhythmeta.rhymes.preview.mai.ChartConstants
+import org.rhythmeta.rhymes.preview.mai.ChartNote
+import org.rhythmeta.rhymes.preview.mai.HoldStartNote
+import org.rhythmeta.rhymes.preview.mai.SlideNote
+import org.rhythmeta.rhymes.preview.mai.TapNote
+import org.rhythmeta.rhymes.preview.mai.TouchHoldStartNote
+import org.rhythmeta.rhymes.preview.mai.TouchNote
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
-import kotlin.math.max
+
+/** Note-type colors used by the density timeline key and stacked bars. */
+internal object DensityColors {
+    // Matches the stage renderer so the key reads like the notes on the stage. Holds share the
+    // tap fill there, so the key keeps them apart with yellow.
+    val tap = Color(ChartConstants.Colors.TAP_PINK)
+    val hold = Color(0xFFFFD700)
+    val slide = Color(ChartConstants.Colors.SLIDE_CYAN)
+    val touch = Color(ChartConstants.Colors.TOUCH_BLUE)
+    val breakNote = Color(ChartConstants.Colors.BREAK_ORANGE)
+}
+
+internal object NoteColors {
+    val tap = Color(0xFFFF3030)
+    val hold = Color(0xFFFF8800)
+    val slide = Color(0xFF2563EB)
+    val air = Color(0xFF31D62B)
+    val flick = Color(0xFF00C8E8)
+}
+
+// Keep the order of the stacked segments and the English legend identical.
+internal enum class DensityStyle(
+    val legend: List<Pair<Color, String>>,
+    val darkGridAlpha: Float,
+    val consumeDown: Boolean,
+) {
+    Mai(listOf(
+        DensityColors.tap to "Tap",
+        DensityColors.hold to "Hold",
+        DensityColors.slide to "Slide",
+        DensityColors.touch to "Touch",
+        DensityColors.breakNote to "Break",
+    ), darkGridAlpha = .25f, consumeDown = false),
+    Chuni(listOf(
+        NoteColors.tap to "Tap",
+        NoteColors.hold to "Hold",
+        NoteColors.slide to "Slide",
+        NoteColors.air to "Air",
+        NoteColors.flick to "Flick",
+    ), darkGridAlpha = .28f, consumeDown = true),
+}
 
 /**
  * Bar geometry for the density timeline, rebuilt only when the canvas width changes.
@@ -58,27 +106,66 @@ private class DensityBarPaths {
         this.width = width
         val duration = data.durationMs
         if (duration <= 0) return
-        val bucketWidth = max(minBarWidth, (ChartDensityData.BUCKET_MS / duration * width).toFloat())
-        for (bucket in data.buckets) {
-            if (bucket.total == 0) continue
-            val left = (bucket.startMs / duration * width).toFloat()
-            val barHeight = max(minBarHeight, bucket.total / data.maxCount.toFloat() * barsHeight)
+        val bucketWidth = max(minBarWidth, (data.bucketMs / duration * width).toFloat())
+        for ((i, bucket) in data.buckets.withIndex()) {
+            val total = bucket.sum()
+            if (total == 0) continue
+            val left = (i * data.bucketMs / duration * width).toFloat()
+            val barHeight = max(minBarHeight, total / data.maxCount.toFloat() * barsHeight)
             var y = barsBottom
-            fun segment(index: Int, count: Int) {
-                if (count == 0) return
-                val segmentHeight = barHeight * count / bucket.total
+            for ((index, count) in bucket.withIndex()) {
+                if (count == 0) continue
+                val segmentHeight = barHeight * count / total
                 paths[index].addRect(left, y - segmentHeight, left + bucketWidth, y, Path.Direction.CW)
                 y -= segmentHeight
             }
-            segment(0, bucket.tap)
-            segment(1, bucket.hold)
-            segment(2, bucket.slide)
-            segment(3, bucket.air)
-            segment(4, bucket.flick)
         }
     }
 }
 
+internal class ChartDensityData private constructor(
+    val style: DensityStyle,
+    val durationMs: Double,
+    val bucketMs: Double,
+    val buckets: Array<IntArray>,
+) {
+    val maxCount = (buckets.maxOfOrNull { it.sum() } ?: 0).coerceAtLeast(1)
+
+    companion object {
+        fun from(data: ChuniDensity) = ChartDensityData(
+            DensityStyle.Chuni, data.durationMs, ChuniDensity.BUCKET_MS,
+            Array(data.buckets.size) { i ->
+                val bucket = data.buckets[i]
+                intArrayOf(bucket.tap, bucket.hold, bucket.slide, bucket.air, bucket.flick)
+            },
+        )
+
+        fun from(notes: List<ChartNote>, durationMs: Double): ChartDensityData {
+            val bucketMs = 500.0
+            if (durationMs <= 0) return ChartDensityData(DensityStyle.Mai, durationMs, bucketMs, emptyArray())
+            val bucketCount = floor(durationMs / bucketMs).toInt() + 1
+            val counts = Array(bucketCount) { IntArray(5) }
+            for (note in notes) {
+                if (note.timingMs !in 0.0..durationMs) continue
+                val index = floor(note.timingMs / bucketMs).toInt()
+                if (index !in 0 until bucketCount) continue
+                when (note) {
+                    is TapNote -> if (note.isBreak) counts[index][4]++ else counts[index][0]++
+                    is HoldStartNote -> counts[index][1]++
+                    is SlideNote -> counts[index][2]++
+                    is TouchNote, is TouchHoldStartNote -> counts[index][3]++
+                    else -> Unit
+                }
+            }
+            return ChartDensityData(DensityStyle.Mai, durationMs, bucketMs, counts)
+        }
+    }
+}
+
+/**
+ * Stacked note-density timeline with a seekable playhead, mirroring the reference app's
+ * `ChartDensityTimeline`.
+ */
 @Composable
 internal fun ChartDensityTimeline(
     data: ChartDensityData,
@@ -86,15 +173,15 @@ internal fun ChartDensityTimeline(
     onScrubStart: (Double) -> Unit,
     onScrub: (Double) -> Unit,
     onScrubEnd: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
     onDarkBackground: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     if (data.buckets.isEmpty()) return
     val density = LocalDensity.current
     val primary = MochiTheme.colorScheme.primary
     val muted = if (onDarkBackground) Color.White else MochiTheme.colorScheme.onSurfaceVariant
-    val border = if (onDarkBackground) Color.White.copy(alpha = .28f) else MochiTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val border = if (onDarkBackground) Color.White.copy(alpha = data.style.darkGridAlpha) else MochiTheme.colorScheme.onSurface.copy(alpha = .12f)
     val labelTextSize = with(density) { 9.sp.toPx() }
     val badgeTextSize = with(density) { 10.sp.toPx() }
     val labelPaint = remember(labelTextSize, muted) {
@@ -120,16 +207,6 @@ internal fun ChartDensityTimeline(
             style = android.graphics.Paint.Style.FILL
         }
     }
-    val barColors = remember {
-        listOf(
-            NoteColors.tap,
-            NoteColors.hold,
-            NoteColors.slide,
-            NoteColors.air,
-            NoteColors.flick,
-        )
-    }
-
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -138,7 +215,7 @@ internal fun ChartDensityTimeline(
                 if (!enabled || data.durationMs <= 0) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    down.consume()
+                    if (data.style.consumeDown) down.consume()
                     fun seek(x: Float): Double =
                         (x / size.width.toFloat()).coerceIn(0f, 1f) * data.durationMs
                     onScrubStart(seek(down.position.x))
@@ -178,7 +255,7 @@ internal fun ChartDensityTimeline(
                 markerMs += markerIntervalMs
             }
 
-            // Stacked bars, bottom-up: tap, hold, slide, air, flick. The geometry is static for a
+            // Stacked bars follow the legend from bottom to top. The geometry is static for a
             // given width, so it lives in five paths instead of hundreds of per-frame rect draws.
             if (barPaths.width != width) {
                 barPaths.rebuild(
@@ -190,8 +267,8 @@ internal fun ChartDensityTimeline(
                     minBarWidth = 1.dp.toPx(),
                 )
             }
-            for (index in barColors.indices) {
-                barPaint.color = barColors[index].toArgb()
+            for (index in data.style.legend.indices) {
+                barPaint.color = data.style.legend[index].first.toArgb()
                 native.drawPath(barPaths.paths[index], barPaint)
             }
 
@@ -240,21 +317,13 @@ internal fun ChartDensityTimeline(
 }
 
 @Composable
-internal fun ChartDensityLegend(modifier: Modifier = Modifier) {
-    // Note-type names stay in English in every locale, matching the reference legend.
-    val items = listOf(
-        NoteColors.tap to "Tap",
-        NoteColors.hold to "Hold",
-        NoteColors.slide to "Slide",
-        NoteColors.air to "Air",
-        NoteColors.flick to "Flick",
-    )
+internal fun ChartDensityLegend(style: DensityStyle, modifier: Modifier = Modifier) {
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items.forEach { (color, label) ->
+        style.legend.forEach { (color, label) ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -289,11 +358,3 @@ private fun Color.toArgb(): Int =
         (green * 255).toInt(),
         (blue * 255).toInt(),
     )
-
-internal object NoteColors {
-    val tap = Color(0xFFFF3030)
-    val hold = Color(0xFFFF8800)
-    val slide = Color(0xFF2563EB)
-    val air = Color(0xFF31D62B)
-    val flick = Color(0xFF00C8E8)
-}

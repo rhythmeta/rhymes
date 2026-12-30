@@ -5,6 +5,7 @@ struct FilterFlowLayout: Layout {
     var rowSpacing: CGFloat? = nil
     var alignsTrailing = false
     var rowAlignment: VerticalAlignment = .top
+    var fillsWidth = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = computeRows(subviews: subviews, proposal: proposal)
@@ -13,11 +14,12 @@ struct FilterFlowLayout: Layout {
         let totalHeight = rows.reduce(0) { $0 + $1.height } + CGFloat(rows.count - 1) * (rowSpacing ?? spacing)
         let maxWidth = rows.reduce(0) { max($0, $1.width) }
 
-        return CGSize(width: maxWidth, height: totalHeight)
+        return CGSize(width: fillsWidth ? (proposal.width ?? maxWidth) : maxWidth, height: totalHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rows = computeRows(subviews: subviews, proposal: proposal)
+        let sizing = fillsWidth ? ProposedViewSize(width: bounds.width, height: proposal.height) : proposal
+        let rows = computeRows(subviews: subviews, proposal: sizing)
         var rowOriginY = bounds.minY
 
         for row in rows {

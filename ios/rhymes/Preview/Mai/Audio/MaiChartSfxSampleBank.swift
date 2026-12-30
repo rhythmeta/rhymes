@@ -18,44 +18,23 @@ nonisolated struct MaiChartSfxSampleError: LocalizedError {
 /// The shipped assets are 48 kHz mono 16-bit, so the common path is a plain RIFF parse with no
 /// conversion. Other rates are accepted with a linear interpolation fallback so a future asset swap
 /// cannot silence the layer. Loading is resilient by design: a missing or unreadable file simply
-/// means that kind is absent and the mixer counts it as a missing sample.
-nonisolated final class MaiChartSfxSampleBank: MaiChartSfxSampleProviding, Sendable {
-    let sampleRate: Int
+/// means that kind is absent.
+nonisolated struct MaiChartSfxSampleBank: Sendable {
+    private let samples: [MaiChartSfxKind: [Int16]]
 
-    private let samples: [MaiChartSfxKind: MaiChartSfxSample]
-
-    /// Kinds that could be decoded, in declaration order (used by `MaiChartAudioRenderer.debugSummary`).
-    let loadedKinds: [MaiChartSfxKind]
-    /// Kinds whose file was missing or unusable.
-    let missingKinds: [MaiChartSfxKind]
-
-    init(sampleRate: Int, samples: [MaiChartSfxKind: MaiChartSfxSample]) {
-        self.sampleRate = sampleRate
-        self.samples = samples
-        loadedKinds = MaiChartSfxKind.allCases.filter { samples[$0] != nil }
-        missingKinds = MaiChartSfxKind.allCases.filter { samples[$0] == nil }
-    }
-
-    func sample(_ kind: MaiChartSfxKind) -> [Int16]? {
-        samples[kind]?.samples
-    }
-
-    var isEmpty: Bool { samples.isEmpty }
-
-    // MARK: - Loading
+    func sample(_ kind: MaiChartSfxKind) -> [Int16]? { samples[kind] }
 
     static func load(sampleRate: Int = 48_000, bundle: Bundle = .main) -> MaiChartSfxSampleBank {
-        var loaded: [MaiChartSfxKind: MaiChartSfxSample] = [:]
+        var loaded: [MaiChartSfxKind: [Int16]] = [:]
         for kind in MaiChartSfxKind.allCases {
             guard let url = url(for: kind, in: bundle),
                   let parsed = try? decodeWav(at: url)
             else { continue }
-            let resolved = parsed.sampleRate == sampleRate
+            loaded[kind] = parsed.sampleRate == sampleRate
                 ? parsed.samples
                 : resampleLinear(parsed.samples, from: parsed.sampleRate, to: sampleRate)
-            loaded[kind] = MaiChartSfxSample(sampleRate: sampleRate, samples: resolved)
         }
-        return MaiChartSfxSampleBank(sampleRate: sampleRate, samples: loaded)
+        return MaiChartSfxSampleBank(samples: loaded)
     }
 
     /// Finds a bundled asset in either of the two layouts the app has shipped with: flattened into

@@ -43,9 +43,9 @@ internal class VoicePool {
         }
     }
 
-    fun start(event: ChartSound, sample: SfxSample, offset: Double, stop: Double): Boolean {
+    fun start(event: ChartSound, sample: SfxSample, offset: Double, stop: Double) {
         val frames = sample.samples.size / sample.channels
-        if (frames == 0) return false
+        if (frames == 0) return
         val loop = event.kind.looping
         val end = if (loop && sample.loopEndFrame > sample.loopStartFrame) sample.loopEndFrame else frames
         // The first output frame at or after the onset can be partway through sample 0.
@@ -53,7 +53,7 @@ internal class VoicePool {
         val elapsed = first - offset
         var pos = elapsed.toLong()
         if (pos >= end) {
-            if (!loop) return false
+            if (!loop) return
             pos = sample.loopStartFrame + (pos - sample.loopStartFrame) % (end - sample.loopStartFrame)
         }
         if (count == slots.size) slots.add(Voice())
@@ -66,7 +66,6 @@ internal class VoicePool {
         v.untilRelease = stop - v.start
         v.release = event.kind.releaseFrames
         v.curved = event.kind.curved
-        return true
     }
 
     fun render(mix: FloatArray, frames: Int) {

@@ -30,9 +30,6 @@ nonisolated final class MaiChartVoicePool {
 
     private var activeCount = 0
     private var nextSequence: Int64 = 0
-    private var evictionCount = 0
-    private var hardStopCount = 0
-    private var peakVoices = 0
 
     init(maxVoices: Int, reserve: Int, evictFadeFrames: Int) {
         let voices = max(1, maxVoices)
@@ -57,9 +54,6 @@ nonisolated final class MaiChartVoicePool {
     }
 
     var audibleVoices: Int { activeCount }
-    var evictions: Int { evictionCount }
-    var hardStops: Int { hardStopCount }
-    var peak: Int { peakVoices }
 
     func start(
         sample: [Int16],
@@ -70,7 +64,7 @@ nonisolated final class MaiChartVoicePool {
         isLooping: Bool,
         loopEnd: Int64,
         monoFadeFrames: Int
-    ) -> Bool {
+    ) {
         if monoGroupIndex >= 0 {
             for index in 0..<capacity {
                 if active[index] && monoGroup[index] == monoGroupIndex && fadeTotal[index] == 0 {
@@ -93,7 +87,7 @@ nonisolated final class MaiChartVoicePool {
             hardStopOldestActive()
             slot = freeSlot()
         }
-        if slot < 0 { return false }
+        if slot < 0 { return }
 
         samples[slot] = sample
         samplePosition[slot] = 0
@@ -110,15 +104,13 @@ nonisolated final class MaiChartVoicePool {
         bufferOffset[slot] = offsetInBuffer
         active[slot] = true
         activeCount += 1
-        if activeCount > peakVoices { peakVoices = activeCount }
-        return true
     }
 
     /// Starts a fade-out over `frames` samples. No-op when the voice is already fading faster.
     func beginFade(index: Int, frames: Int, delaySamples: Int = 0) {
         guard active[index] else { return }
         if frames <= 0 {
-            hardStop(index: index)
+            deactivate(index: index)
             return
         }
         if fadeTotal[index] != 0 && fadeTotal[index] <= frames { return }
@@ -228,7 +220,6 @@ nonisolated final class MaiChartVoicePool {
         }
         if oldest < 0 { return false }
         beginFade(index: oldest, frames: evictFadeFrames, delaySamples: delaySamples)
-        evictionCount += 1
         return true
     }
 
@@ -239,7 +230,6 @@ nonisolated final class MaiChartVoicePool {
             if oldest < 0 || sequence[index] < sequence[oldest] { oldest = index }
         }
         if oldest >= 0 {
-            hardStopCount += 1
             deactivate(index: oldest)
         }
     }
@@ -251,13 +241,7 @@ nonisolated final class MaiChartVoicePool {
             if oldest < 0 || sequence[index] < sequence[oldest] { oldest = index }
         }
         if oldest >= 0 {
-            hardStopCount += 1
             deactivate(index: oldest)
         }
-    }
-
-    private func hardStop(index: Int) {
-        hardStopCount += 1
-        deactivate(index: index)
     }
 }

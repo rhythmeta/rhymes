@@ -61,8 +61,8 @@ struct ChuniChartDensityTimeline: View {
             .equatable()
             .overlay {
                 Canvas { context, size in
-                    ChuniChartDensityPainter.drawPlayhead(
-                        data: data, positionMs: positionMs, width: size.width, height: size.height,
+                    ChartDensityPainter.drawPlayhead(
+                        duration: data.durationMs, positionMs: positionMs, width: size.width, height: size.height,
                         fontSize: badgeFontSize, primary: ChuniChartTimelineColors.primary(for: colorScheme),
                         in: context
                     )
@@ -89,7 +89,7 @@ struct ChuniChartDensityTimeline: View {
             }
             .accessibilityElement()
             .accessibilityLabel(Text("谱面预览"))
-            .accessibilityValue(Text(verbatim: ChuniChartDensityPainter.timeText(clampedPosition)))
+            .accessibilityValue(Text(verbatim: ChartDensityPainter.timeText(clampedPosition)))
         }
     }
 
@@ -170,25 +170,8 @@ private struct ChuniDensityBackground: View, Equatable {
 
 /// Canvas drawing of the density strip, a 1:1 port of the Android widget's `Canvas` block.
 nonisolated enum ChuniChartDensityPainter {
-    /// Grid line and time-label interval, `markerIntervalMs` in Kotlin.
-    static let markerIntervalMs: Double = 30_000
-    static let barsTop: CGFloat = 14
-    static let barsHeight: CGFloat = 32
-    /// Bars grow upwards from this line (`barsTop + barsHeight`).
-    static var barsBottom: CGFloat { barsTop + barsHeight }
-    static let markerTop: CGFloat = 12
-    static let labelBaseline: CGFloat = 10
-    static let minBarHeight: CGFloat = 2
-    static let minBarWidth: CGFloat = 1
-    static let gridLineWidth: CGFloat = 1
-    static let gridDash: [CGFloat] = [2, 2]
-    static let playheadWidth: CGFloat = 2
-    static let badgeHeight: CGFloat = 16
-    static let badgeTextPadding: CGFloat = 8
-    static let badgeCornerRadius: CGFloat = 4
-
     /// Stack order, bottom-up: tap, hold, slide, air, flick.
-    static let barColors: [ChuniChartRGBAColor] = ChuniChartTimelineColors.densityStack
+    static let barColors = ChuniChartTimelineColors.densityStack.map(\.color)
 
     static func drawBackground(
         data: ChartDensityData,
@@ -206,200 +189,11 @@ nonisolated enum ChuniChartDensityPainter {
         let muted = ChuniChartTimelineColors.muted(for: colorScheme, onDarkBackground: onDarkBackground)
         let grid = ChuniChartTimelineColors.densityGrid(for: colorScheme, onDarkBackground: onDarkBackground)
 
-        drawTimeGrid(durationMs: duration, width: width, height: height, color: grid, in: context)
-        drawBars(data, width: width, in: context)
-        drawTimeLabels(durationMs: duration, width: width, fontSize: labelFontSize, color: muted, in: context)
-    }
-
-    /// `m:ss` chart time, the Kotlin `formatDensityTime`.
-    static func timeText(_ timeMs: Double) -> String {
-        let totalSeconds = max(Int(timeMs / 1000), 0)
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        // Zero-padded by hand so the label keeps ASCII digits in every locale, like `padStart`.
-        return "\(minutes):\(seconds < 10 ? "0" : "")\(seconds)"
-    }
-
-    /// 30 s grid lines behind the bars.
-    private static func drawTimeGrid(
-        durationMs: Double,
-        width: CGFloat,
-        height: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var path = Path()
-        var markerMs = markerIntervalMs
-        while markerMs < durationMs {
-            let lineX = CGFloat(markerMs / durationMs) * width
-            path.move(to: CGPoint(x: lineX, y: markerTop))
-            path.addLine(to: CGPoint(x: lineX, y: height))
-            markerMs += markerIntervalMs
+        ChartDensityPainter.drawTimeGrid(durationMs: duration, width: width, height: height, color: grid, in: context)
+        ChartDensityPainter.drawBars(data.buckets, duration: duration, bucketMs: ChartDensityData.companion.BUCKET_MS,
+                                     maxCount: Double(data.maxCount), colors: barColors, width: width, in: context) {
+            ($0.startMs, Int($0.total), [Int($0.tap), Int($0.hold), Int($0.slide), Int($0.air), Int($0.flick)])
         }
-        guard !path.isEmpty else { return }
-        context.stroke(
-            path,
-            with: .color(color),
-            style: StrokeStyle(lineWidth: gridLineWidth, dash: gridDash)
-        )
-    }
-
-    /// Stacked bars, bottom-up: tap, hold, slide, air, flick.
-    ///
-    /// The geometry is accumulated into one path per note type, the same idea as the Android
-    /// widget's `DensityBarPaths`: hundreds of per-bar draws were the frame-time hotspot there,
-    /// and five fills keep the per-frame cost flat.
-    private static func drawBars(_ data: ChartDensityData, width: CGFloat, in context: GraphicsContext) {
-        let duration = data.durationMs
-        let maxCount = Double(data.maxCount)
-        guard duration > 0, maxCount > 0 else { return }
-        let bucketMs = ChartDensityData.companion.BUCKET_MS
-        let bucketWidth = max(minBarWidth, CGFloat(bucketMs / duration) * width)
-        var paths = [Path](repeating: Path(), count: barColors.count)
-        for bucket in data.buckets {
-            let total = bucket.total
-            guard total > 0 else { continue }
-            let left = CGFloat(bucket.startMs / duration) * width
-            let barHeight = max(minBarHeight, CGFloat(Double(total) / maxCount) * barsHeight)
-            let segments = [bucket.tap, bucket.hold, bucket.slide, bucket.air, bucket.flick]
-            var stackBottom = barsBottom
-            for index in segments.indices {
-                let count = segments[index]
-                guard count > 0 else { continue }
-                let segmentHeight = barHeight * CGFloat(count) / CGFloat(total)
-                paths[index].addRect(
-                    CGRect(x: left, y: stackBottom - segmentHeight, width: bucketWidth, height: segmentHeight)
-                )
-                stackBottom -= segmentHeight
-            }
-        }
-        for index in barColors.indices where !paths[index].isEmpty {
-            context.fill(paths[index], with: .color(barColors[index].color))
-        }
-    }
-
-    /// Time labels, edge-clamped like the reference: the first label is left-aligned, the last one
-    /// right-aligned, everything in between is centred on its grid line.
-    private static func drawTimeLabels(
-        durationMs: Double,
-        width: CGFloat,
-        fontSize: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var labelMs = 0.0
-        while labelMs <= durationMs {
-            let text = timeText(labelMs)
-            let textWidth = ChuniChartTimelineText.width(text, size: fontSize, in: context)
-            let labelX: CGFloat
-            if labelMs == 0 {
-                labelX = 0
-            } else if labelMs >= durationMs {
-                labelX = width - textWidth
-            } else {
-                labelX = CGFloat(labelMs / durationMs) * width - textWidth / 2
-            }
-            ChuniChartTimelineText.draw(
-                text,
-                left: labelX,
-                baseline: labelBaseline,
-                size: fontSize,
-                color: color,
-                in: context
-            )
-            labelMs += markerIntervalMs
-        }
-    }
-
-    /// Playhead line plus its current-time badge, clamped to the strip.
-    static func drawPlayhead(
-        data: ChartDensityData,
-        positionMs: Double,
-        width: CGFloat,
-        height: CGFloat,
-        fontSize: CGFloat,
-        primary: Color,
-        in context: GraphicsContext
-    ) {
-        let duration = data.durationMs
-        guard duration > 0 else { return }
-        let playhead = min(max(positionMs, 0), duration)
-        let playheadX = CGFloat(playhead / duration) * width
-
-        var line = Path()
-        line.move(to: CGPoint(x: playheadX, y: markerTop))
-        line.addLine(to: CGPoint(x: playheadX, y: height))
-        context.stroke(
-            line,
-            with: .color(primary),
-            style: StrokeStyle(lineWidth: playheadWidth, lineCap: .butt)
-        )
-
-        let text = timeText(playhead)
-        let textWidth = ChuniChartTimelineText.width(text, size: fontSize, in: context)
-        let badgeWidth = textWidth + badgeTextPadding
-        let badgeLeft = min(max(playheadX - badgeWidth / 2, 0), max(width - badgeWidth, 0))
-        let badge = Path(
-            roundedRect: CGRect(x: badgeLeft, y: 0, width: badgeWidth, height: badgeHeight),
-            cornerRadius: badgeCornerRadius
-        )
-        context.fill(badge, with: .color(primary))
-        ChuniChartTimelineText.drawCentered(
-            text,
-            center: CGPoint(x: badgeLeft + badgeWidth / 2, y: badgeHeight / 2),
-            size: fontSize,
-            color: ChuniChartTimelineColors.onPrimary,
-            in: context
-        )
-    }
-}
-
-// MARK: - Timeline text
-
-/// Small text drawing shared by both timeline canvases.
-///
-/// `GraphicsContext` only places text by anchor, while the Android widgets place it by baseline
-/// (`drawText(text, x, baselineY, paint)`), so these helpers resolve the text first, measure it,
-/// and offset the draw by its first baseline to land the glyphs on the same rows as the reference.
-nonisolated enum ChuniChartTimelineText {
-    /// Generous single-line proposal for measurement; both widgets only draw short labels.
-    private static let measurementBox = CGSize(width: 4096, height: 4096)
-
-    /// Width of `text`, the equivalent of Android `Paint.measureText`.
-    static func width(_ text: String, size: CGFloat, in context: GraphicsContext) -> CGFloat {
-        context.resolve(makeText(text, size: size)).measure(in: measurementBox).width
-    }
-
-    /// Draws `text` with its baseline on `baseline` and its left edge on `left`.
-    static func draw(
-        _ text: String,
-        left: CGFloat,
-        baseline: CGFloat,
-        size: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var resolved = context.resolve(makeText(text, size: size))
-        resolved.shading = .color(color)
-        let firstBaseline = resolved.firstBaseline(in: measurementBox)
-        context.draw(resolved, at: CGPoint(x: left, y: baseline - firstBaseline), anchor: .topLeading)
-    }
-
-    /// Draws `text` centred on `center`, for the places where the Android paint is centre-aligned.
-    static func drawCentered(
-        _ text: String,
-        center: CGPoint,
-        size: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var resolved = context.resolve(makeText(text, size: size))
-        resolved.shading = .color(color)
-        context.draw(resolved, at: center, anchor: .center)
-    }
-
-    private static func makeText(_ text: String, size: CGFloat) -> Text {
-        // `verbatim:` because these strings are chart data (times, divisors) or invariant labels.
-        Text(verbatim: text).font(.system(size: size))
+        ChartDensityPainter.drawTimeLabels(durationMs: duration, width: width, fontSize: labelFontSize, color: muted, in: context)
     }
 }

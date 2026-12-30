@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import SwiftUI
 
@@ -43,15 +42,6 @@ nonisolated struct MaiChartColor: Hashable, Sendable {
         let g = UInt32((green.chartClamped01 * 255).rounded())
         let b = UInt32((blue.chartClamped01 * 255).rounded())
         return (a << 24) | (r << 16) | (g << 8) | b
-    }
-
-    var cgColor: CGColor {
-        CGColor(
-            srgbRed: red.chartClamped01,
-            green: green.chartClamped01,
-            blue: blue.chartClamped01,
-            alpha: alpha.chartClamped01
-        )
     }
 
     var color: Color {

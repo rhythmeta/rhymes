@@ -74,10 +74,6 @@ nonisolated class MaiBasePainter {
             + (y - Double(context.centerY)) * (y - Double(context.centerY))).squareRoot()
     }
 
-    func durationToMs(_ duration: Double, bpm: Double) -> Double {
-        60_000.0 * duration / bpm
-    }
-
     // MARK: - Colors
 
     /// Beat-based coloring: 1/1, 1/2, 1/4 and (extended) 1/8, 1/6.

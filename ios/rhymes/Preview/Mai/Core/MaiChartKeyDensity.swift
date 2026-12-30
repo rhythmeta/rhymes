@@ -11,9 +11,7 @@ nonisolated enum MaiChartKeyDensity {
     /// Sorted press times (ms) for `notes`, ready for `keysPerSecond`.
     static func pressTimes(_ notes: [MaiChartNote]) -> [Double] {
         notes
-            .filter { note in
-                note.isTap || note.isHoldStart || note.isSlide || note.isTouch || note.isTouchHoldStart
-            }
+            .filter { $0.kind != .holdEnd && $0.kind != .touchHoldEnd }
             .map(\.timingMs)
             .sorted()
     }

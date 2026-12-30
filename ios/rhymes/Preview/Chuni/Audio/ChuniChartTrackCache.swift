@@ -26,7 +26,7 @@ nonisolated final class ChuniChartDownloadTracker: @unchecked Sendable {
         var received: Int64 = 0
         var total: Int64 = 0
         var samples: [(ms: Int64, bytes: Int64)] = []
-        var latest: ChuniChartDownloadProgress?
+        var latest: ChartDownloadProgress?
     }
 
     private let lock = OSAllocatedUnfairLock(initialState: State())
@@ -59,9 +59,9 @@ nonisolated final class ChuniChartDownloadTracker: @unchecked Sendable {
     }
 
     /// Latest snapshot, or nil before the first callback.
-    var progress: ChuniChartDownloadProgress? { lock.withLockUnchecked { $0.latest } }
+    var progress: ChartDownloadProgress? { lock.withLockUnchecked { $0.latest } }
 
-    private static func makeProgress(_ state: inout State, now: Int64) -> ChuniChartDownloadProgress {
+    private static func makeProgress(_ state: inout State, now: Int64) -> ChartDownloadProgress {
         state.samples.append((now, state.received))
         while state.samples.count > 2 && now - state.samples[0].ms > 1_000 {
             state.samples.removeFirst()
@@ -69,7 +69,7 @@ nonisolated final class ChuniChartDownloadTracker: @unchecked Sendable {
         let first = state.samples[0]
         let elapsed = now - first.ms
         let speed = elapsed > 0 ? (state.received - first.bytes) * 1_000 / elapsed : 0
-        return ChuniChartDownloadProgress(
+        return ChartDownloadProgress(
             receivedBytes: state.received,
             totalBytes: max(0, state.total),
             bytesPerSecond: max(0, speed)
@@ -106,10 +106,6 @@ nonisolated enum ChuniChartTrackCache {
             throw ChuniChartTrackCacheError.invalidAudioPath(audioPath)
         }
         return id
-    }
-
-    static func cacheFileName(_ audioPath: String) throws -> String {
-        "\(try audioId(audioPath))\(oggExtension)"
     }
 
     /// `Application Support/chart-audio`, created on demand and excluded from iCloud backup.

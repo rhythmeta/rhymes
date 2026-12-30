@@ -13,6 +13,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
+import org.rhythmeta.rhymes.preview.audio.PcmChunkBuffer
+import org.rhythmeta.rhymes.preview.audio.TrackDownloadProgress
 
 /**
  * Plays a chart track that is still downloading: bytes arrive from the network, [Mp3FrameParser]
@@ -67,22 +70,12 @@ class ChartStreamingTrack(
     private val speedSamples = ArrayDeque<Pair<Long, Long>>()
     private val speedLock = Any()
 
-    override val frameCount: Long
-        get() {
-            if (sampleRate > 0) return framesSeen * SAMPLES_PER_FRAME
-            return buffer.availableFrames()
-        }
-
-    override val durationMillis: Int
+    private val durationMillis: Int
         get() {
             val rate = sampleRate
             if (rate <= 0) return 0
             return (framesSeen * SAMPLES_PER_FRAME * 1_000 / rate).toInt()
         }
-
-    override val error: Throwable? get() = failure
-
-    override val isComplete: Boolean get() = complete
 
     override val downloadProgress: TrackDownloadProgress?
         get() {

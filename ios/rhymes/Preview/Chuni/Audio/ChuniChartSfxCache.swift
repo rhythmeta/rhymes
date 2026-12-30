@@ -236,7 +236,7 @@ nonisolated enum ChuniChartSfxCache {
     }
 
     /// `eofErr` (-39): `AVAudioFile` throws it instead of returning 0 frames when a decoder reaches
-    /// the end of a Vorbis stream before the declared length (see `ChuniChartPcmTrack`).
+    /// the end of a Vorbis stream before the declared length (see `ChartPcmTrack`).
     static let endOfFileOSStatus: Int = -39
 
     private static func moveIntoPlace(from source: URL, to target: URL) {

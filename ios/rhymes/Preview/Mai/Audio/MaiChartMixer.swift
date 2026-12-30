@@ -1,34 +1,5 @@
 import Foundation
 
-/// Live counters of one mixer instance, read by `MaiChartAudioRenderer.debugSummary`.
-nonisolated final class MaiChartMixerStats {
-    var eventsDue: Int64 = 0
-    var eventsMixed: Int64 = 0
-    var eventsMuted: Int64 = 0
-    var eventsWithoutSamples: Int64 = 0
-    var maxFrameError: Int = 0
-    var seeks: Int64 = 0
-    var maxVoices: Int = 0
-    var voiceEvictions: Int = 0
-    var voiceHardStops: Int = 0
-    var mixedFrames: Int64 = 0
-    var starvedBuffers: Int64 = 0
-
-    func reset() {
-        eventsDue = 0
-        eventsMixed = 0
-        eventsMuted = 0
-        eventsWithoutSamples = 0
-        maxFrameError = 0
-        seeks = 0
-        maxVoices = 0
-        voiceEvictions = 0
-        voiceHardStops = 0
-        mixedFrames = 0
-        starvedBuffers = 0
-    }
-}
-
 /// Pure, sample-accurate mixer for one music PCM stream plus the chart's SFX voices.
 ///
 /// The mix timeline is the music PCM frame position. Events are addressed in frames (see
@@ -49,14 +20,14 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     let sampleRate: Int
     let maxFramesPerBuffer: Int
 
-    private let bank: MaiChartSfxSampleProviding
+    private let bank: MaiChartSfxSampleBank
     private let monoFadeFrames: Int
     private let voicePool: MaiChartVoicePool
     private var musicBuffer: [Int16]
     private var mixBuffer: [Float]
     private var layerVolumes: [Float] = [1, 1]
 
-    private var musicSource: MaiChartPcmFrameSource?
+    private var musicSource: ChartPcmTrack?
     private var events: [MaiChartMixEvent] = []
     private var touchHoldEvents: [MaiChartMixEvent] = []
     private var eventCursor = 0
@@ -68,11 +39,10 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     var judgeVolume: Float = 1
     var sfxEnabled: Bool = true
 
-    let stats = MaiChartMixerStats()
 
     init(
         sampleRate: Int,
-        bank: MaiChartSfxSampleProviding,
+        bank: MaiChartSfxSampleBank,
         maxVoices: Int = MaiChartMixer.defaultMaxVoices,
         reserve: Int = MaiChartMixer.defaultFadeReserve,
         monoFadeMs: Double = MaiChartMixer.defaultMonoFadeMs,
@@ -93,7 +63,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
         mixBuffer = [Float](repeating: 0, count: frames * 2)
     }
 
-    func setMusicSource(_ source: MaiChartPcmFrameSource?) {
+    func setMusicSource(_ source: ChartPcmTrack?) {
         musicSource = source
     }
 
@@ -112,7 +82,6 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
         voicePool.stopAll()
         reanchorCursor()
         restoreTouchHold()
-        stats.seeks += 1
     }
 
     /// Stops every voice (pause, mute transition, page leave).
@@ -154,10 +123,6 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
 
         writeOutput(&out, frames: frames)
         currentFrame += Int64(frames)
-        stats.mixedFrames += Int64(frames)
-        if voicePool.audibleVoices > stats.maxVoices { stats.maxVoices = voicePool.audibleVoices }
-        stats.voiceEvictions = voicePool.evictions
-        stats.voiceHardStops = voicePool.hardStops
         return bufferStart
     }
 
@@ -174,18 +139,13 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
         while eventCursor < events.count && events[eventCursor].frame < bufferEnd {
             let event = events[eventCursor]
             eventCursor += 1
-            stats.eventsDue += 1
             if !sfxEnabled {
-                stats.eventsMuted += 1
                 continue
             }
             let offset = Int(min(max(event.frame - bufferStart, 0), Int64(frames - 1)))
-            let error = (bufferStart + Int64(offset)) - event.frame
-            if abs(error) > abs(Int64(stats.maxFrameError)) { stats.maxFrameError = Int(error) }
-            var started = false
             if event.playsAnswer {
                 if let sample = bank.sample(.answer) {
-                    started = voicePool.start(
+                    voicePool.start(
                         sample: sample,
                         layerIndex: 0,
                         monoGroupIndex: -1,
@@ -194,19 +154,16 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
                         isLooping: false,
                         loopEnd: -1,
                         monoFadeFrames: monoFadeFrames
-                    ) || started
-                } else {
-                    stats.eventsWithoutSamples += 1
+                    )
                 }
             }
             for kindOrdinal in event.judgeKinds {
                 guard let kind = MaiChartSfxKind.kind(forOrdinal: kindOrdinal) else { continue }
                 guard let sample = bank.sample(kind) else {
-                    stats.eventsWithoutSamples += 1
                     continue
                 }
                 let looping = kind == .touchHold && event.hasTouchHoldLoop
-                started = voicePool.start(
+                voicePool.start(
                     sample: sample,
                     layerIndex: 1,
                     monoGroupIndex: kind.isMono ? kindOrdinal : -1,
@@ -215,9 +172,8 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
                     isLooping: looping,
                     loopEnd: looping ? event.touchHoldEndFrame : -1,
                     monoFadeFrames: monoFadeFrames
-                ) || started
+                )
             }
-            if started { stats.eventsMixed += 1 }
         }
     }
 
@@ -232,7 +188,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
             if currentFrame < event.touchHoldEndFrame { hold = event }
         }
         guard let event = hold, let sample = bank.sample(.touchHold) else { return }
-        _ = voicePool.start(
+        voicePool.start(
             sample: sample,
             layerIndex: 1,
             monoGroupIndex: MaiChartSfxKind.touchHold.ordinal,
@@ -259,12 +215,7 @@ nonisolated final class MaiChartMixer: @unchecked Sendable {
     private func addMusic(bufferStart: Int64, frames: Int) {
         guard let source = musicSource else { return }
         let read = source.readFrames(startFrame: bufferStart, into: &musicBuffer, outOffset: 0, frames: frames)
-        if read <= 0 {
-            // The decoder had not caught up yet (streaming decode); count it so a silent gap is
-            // detectable instead of being invisible.
-            if !source.isComplete { stats.starvedBuffers += 1 }
-            return
-        }
+        guard read > 0 else { return }
         let volume = musicVolume
         for index in 0..<(read * 2) {
             mixBuffer[index] += Float(musicBuffer[index]) / 32_768 * volume

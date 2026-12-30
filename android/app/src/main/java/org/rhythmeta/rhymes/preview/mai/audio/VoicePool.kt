@@ -31,14 +31,8 @@ internal class VoicePool(
 
     private var activeCount = 0
     private var nextSequence = 0L
-    private var evictionCount = 0
-    private var hardStopCount = 0
-    private var peakVoices = 0
 
     val audibleVoices: Int get() = activeCount
-    val evictions: Int get() = evictionCount
-    val hardStops: Int get() = hardStopCount
-    val peak: Int get() = peakVoices
 
     fun start(
         sample: ShortArray,
@@ -49,7 +43,7 @@ internal class VoicePool(
         isLooping: Boolean,
         loopEnd: Long,
         monoFadeFrames: Int,
-    ): Boolean {
+    ) {
         if (monoGroupIndex >= 0) {
             for (index in 0 until capacity) {
                 if (active[index] && monoGroup[index] == monoGroupIndex && fadeTotal[index] == 0) {
@@ -72,7 +66,7 @@ internal class VoicePool(
             hardStopOldestActive()
             slot = freeSlot()
         }
-        if (slot < 0) return false
+        if (slot < 0) return
 
         samples[slot] = sample
         samplePosition[slot] = 0
@@ -88,15 +82,13 @@ internal class VoicePool(
         bufferOffset[slot] = offsetInBuffer
         active[slot] = true
         activeCount++
-        if (activeCount > peakVoices) peakVoices = activeCount
-        return true
     }
 
     /** Starts a fade-out over [frames] samples. No-op when the voice is already fading faster. */
     fun beginFade(index: Int, frames: Int, delaySamples: Int = 0) {
         if (!active[index]) return
         if (frames <= 0) {
-            hardStop(index)
+            deactivate(index)
             return
         }
         if (fadeTotal[index] != 0 && fadeTotal[index] <= frames) return
@@ -203,7 +195,6 @@ internal class VoicePool(
         }
         if (oldest < 0) return false
         beginFade(oldest, evictFadeFrames, delaySamples)
-        evictionCount++
         return true
     }
 
@@ -213,10 +204,7 @@ internal class VoicePool(
             if (!active[index] || fadeTotal[index] == 0) continue
             if (oldest < 0 || sequence[index] < sequence[oldest]) oldest = index
         }
-        if (oldest >= 0) {
-            hardStopCount++
-            deactivate(oldest)
-        }
+        if (oldest >= 0) deactivate(oldest)
     }
 
     private fun hardStopOldestActive() {
@@ -225,14 +213,6 @@ internal class VoicePool(
             if (!active[index]) continue
             if (oldest < 0 || sequence[index] < sequence[oldest]) oldest = index
         }
-        if (oldest >= 0) {
-            hardStopCount++
-            deactivate(oldest)
-        }
-    }
-
-    private fun hardStop(index: Int) {
-        hardStopCount++
-        deactivate(index)
+        if (oldest >= 0) deactivate(oldest)
     }
 }

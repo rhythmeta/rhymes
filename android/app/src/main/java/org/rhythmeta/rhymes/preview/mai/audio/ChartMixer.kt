@@ -3,6 +3,8 @@ package org.rhythmeta.rhymes.preview.mai.audio
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.math.tanh
+import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
+import org.rhythmeta.rhymes.preview.audio.PcmMixer
 import org.rhythmeta.rhymes.preview.mai.ChartSfxKind
 
 /**
@@ -13,15 +15,15 @@ import org.rhythmeta.rhymes.preview.mai.ChartSfxKind
  * high-density sections cannot bunch several hits into one UI frame. The class has no Android
  * dependencies and is covered by JVM tests.
  */
-class ChartMixer(
+internal class ChartMixer(
     private val sampleRate: Int,
-    private val bank: SfxSampleBank,
+    private val bank: ChartSfxSampleBank,
     maxVoices: Int = DEFAULT_MAX_VOICES,
     reserve: Int = DEFAULT_FADE_RESERVE,
     monoFadeMs: Double = DEFAULT_MONO_FADE_MS,
     evictFadeMs: Double = DEFAULT_EVICT_FADE_MS,
     maxFramesPerBuffer: Int = DEFAULT_MAX_FRAMES_PER_BUFFER,
-) {
+) : PcmMixer<ChartMixEvent> {
     private val monoFadeFrames = (monoFadeMs * sampleRate / 1000.0).toInt().coerceAtLeast(1)
     private val voicePool = VoicePool(
         maxVoices = maxVoices.coerceAtLeast(1),
@@ -33,12 +35,12 @@ class ChartMixer(
     private val mixBuffer = FloatArray(maxFrames * 2)
     private val layerVolumes = FloatArray(2)
 
-    private var musicSource: PcmFrameSource? = null
+    private var musicSource: ChartTrackSource? = null
     private var events: List<ChartMixEvent> = emptyList()
     private var touchHoldEvents: List<ChartMixEvent> = emptyList()
     private var eventCursor = 0
 
-    var currentFrame: Long = 0L
+    override var currentFrame: Long = 0L
         private set
 
     var musicVolume: Float = 1f
@@ -46,37 +48,7 @@ class ChartMixer(
     var judgeVolume: Float = 1f
     var sfxEnabled: Boolean = true
 
-    val stats = Stats()
-
-    class Stats {
-        var eventsDue: Long = 0
-        var eventsMixed: Long = 0
-        var eventsMuted: Long = 0
-        var eventsWithoutSamples: Long = 0
-        var maxFrameError: Int = 0
-        var seeks: Long = 0
-        var maxVoices: Int = 0
-        var voiceEvictions: Int = 0
-        var voiceHardStops: Int = 0
-        var mixedFrames: Long = 0
-        var starvedBuffers: Long = 0
-
-        fun reset() {
-            eventsDue = 0
-            eventsMixed = 0
-            eventsMuted = 0
-            eventsWithoutSamples = 0
-            maxFrameError = 0
-            seeks = 0
-            maxVoices = 0
-            voiceEvictions = 0
-            voiceHardStops = 0
-            mixedFrames = 0
-            starvedBuffers = 0
-        }
-    }
-
-    fun setMusicSource(source: PcmFrameSource?) {
+    fun setMusicSource(source: ChartTrackSource?) {
         musicSource = source
     }
 
@@ -85,7 +57,7 @@ class ChartMixer(
      * current frame so past events are not replayed; a touch-hold that covers the current frame is
      * restored as a looping voice.
      */
-    fun setEvents(newEvents: List<ChartMixEvent>) {
+    override fun setEvents(newEvents: List<ChartMixEvent>) {
         events = newEvents.sortedBy { it.frame }
         touchHoldEvents = events.filter { it.hasTouchHoldLoop }
         reanchorCursor()
@@ -97,24 +69,22 @@ class ChartMixer(
         voicePool.stopAll()
         reanchorCursor()
         restoreTouchHold()
-        stats.seeks++
     }
 
     /** Stops every voice (pause, mute transition, page leave). */
-    fun stopAllVoices() {
+    override fun stopAllVoices() {
         voicePool.stopAll()
     }
 
     /** Re-anchors after a pause: restores a touch-hold that covers the current frame. */
-    fun restoreAtCurrentFrame() {
+    override fun restoreAtCurrentFrame() {
         restoreTouchHold()
     }
 
     /**
      * Renders [frames] frames of interleaved stereo into [out] and advances the timeline.
-     * Returns the music frame of the start of the rendered buffer.
      */
-    fun render(out: ShortArray, frames: Int): Long {
+    fun render(out: ShortArray, frames: Int) {
         require(frames in 1..maxFrames) { "frames=$frames outside 1..$maxFrames" }
         require(out.size >= frames * 2) { "output buffer too small" }
         val bufferStart = currentFrame
@@ -133,14 +103,9 @@ class ChartMixer(
 
         writeOutput(out, frames)
         currentFrame += frames
-        stats.mixedFrames += frames
-        if (voicePool.audibleVoices > stats.maxVoices) stats.maxVoices = voicePool.audibleVoices
-        stats.voiceEvictions = voicePool.evictions
-        stats.voiceHardStops = voicePool.hardStops
-        return bufferStart
     }
 
-    fun release() {
+    override fun release() {
         voicePool.stopAll()
         musicSource?.close()
         musicSource = null
@@ -151,19 +116,12 @@ class ChartMixer(
         while (eventCursor < events.size && events[eventCursor].frame < bufferEnd) {
             val event = events[eventCursor]
             eventCursor++
-            stats.eventsDue++
-            if (!sfxEnabled) {
-                stats.eventsMuted++
-                continue
-            }
+            if (!sfxEnabled) continue
             val offset = (event.frame - bufferStart).coerceIn(0L, (frames - 1).toLong()).toInt()
-            val error = (bufferStart + offset) - event.frame
-            if (abs(error) > abs(stats.maxFrameError)) stats.maxFrameError = error.toInt()
-            var started = false
             if (event.playsAnswer) {
                 val sample = bank.sample(ChartSfxKind.ANSWER)
                 if (sample != null) {
-                    started = voicePool.start(
+                    voicePool.start(
                         sample = sample,
                         layerIndex = 0,
                         monoGroupIndex = -1,
@@ -172,19 +130,14 @@ class ChartMixer(
                         isLooping = false,
                         loopEnd = -1L,
                         monoFadeFrames = monoFadeFrames,
-                    ) || started
-                } else {
-                    stats.eventsWithoutSamples++
+                    )
                 }
             }
             for (kindOrdinal in event.judgeKinds) {
                 val kind = ChartSfxKind.entries.getOrNull(kindOrdinal) ?: continue
-                val sample = bank.sample(kind) ?: run {
-                    stats.eventsWithoutSamples++
-                    continue
-                }
+                val sample = bank.sample(kind) ?: continue
                 val looping = kind == ChartSfxKind.TOUCH_HOLD && event.hasTouchHoldLoop
-                started = voicePool.start(
+                voicePool.start(
                     sample = sample,
                     layerIndex = 1,
                     monoGroupIndex = if (kind.mono) kindOrdinal else -1,
@@ -193,21 +146,14 @@ class ChartMixer(
                     isLooping = looping,
                     loopEnd = if (looping) event.touchHoldEndFrame else -1L,
                     monoFadeFrames = monoFadeFrames,
-                ) || started
+                )
             }
-            if (started) stats.eventsMixed++
         }
     }
 
     private fun addMusic(bufferStart: Long, frames: Int) {
         val source = musicSource ?: return
         val read = source.readFrames(bufferStart, musicBuffer, 0, frames)
-        if (read <= 0) {
-            // The decoder had not caught up yet (streaming decode); count it so a silent gap is
-            // detectable instead of being invisible.
-            if (!source.isComplete) stats.starvedBuffers++
-            return
-        }
         val volume = musicVolume
         var index = 0
         while (index < read * 2) {

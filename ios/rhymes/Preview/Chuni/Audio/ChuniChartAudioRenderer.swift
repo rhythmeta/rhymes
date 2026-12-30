@@ -3,25 +3,6 @@ import Foundation
 import os
 import Shared
 
-// MARK: - Host time
-
-/// Converts the audio graph's render timestamps into the monotonic nanosecond clock the chart clock
-/// runs on. `AudioTimeStamp.mHostTime` is `mach_absolute_time` ticks, and `CLOCK_UPTIME_RAW` is the
-/// same time base expressed in nanoseconds, so both can be mixed without an extra epoch.
-nonisolated enum ChuniChartAudioHostTime {
-    static func nanos(from timestamp: AudioTimeStamp) -> Int64 {
-        guard timestamp.mFlags.contains(.hostTimeValid) else { return nowNanos() }
-        var info = mach_timebase_info_data_t()
-        guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom != 0 else { return nowNanos() }
-        let ticks = timestamp.mHostTime
-        return Int64(ticks * UInt64(info.numer) / UInt64(info.denom))
-    }
-
-    static func nowNanos() -> Int64 {
-        Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
-    }
-}
-
 // MARK: - Commands and control state
 
 /// Everything that has to reach the mixer: only the audio render callback may mutate the mixer, so
@@ -32,134 +13,6 @@ nonisolated enum ChuniChartAudioCommand: Sendable {
     case seek(frame: Int64, playAfterSeek: Bool, token: UInt64)
     case setEvents([ChuniChartMixEvent])
     case stopVoices
-}
-
-/// Lock-guarded control block shared by the UI thread (writer) and the audio render callback
-/// (reader). Values the mixer needs on every buffer live here so the callback takes the lock exactly
-/// once per buffer, and the critical sections are field copies only — never blocking work.
-nonisolated final class ChuniChartAudioControl: @unchecked Sendable {
-    struct Snapshot: Sendable {
-        var musicVolume: Float = 1
-        var sfxVolume: Float = 1
-        var sfxEnabled = true
-        var playbackSpeed: Float = 1
-        var mixPlaying = false
-
-        /// Chart clock, seeded by the render callback. Optional because the sample rate is only
-        /// known once the track format has been decoded.
-        var clock: ChuniChartAudioClock?
-
-        /// Chart position published the moment a seek is requested, so the UI never shows the old
-        /// position while the render thread catches up.
-        var requestedSeekPositionMs: Double = 0
-        var requestedSeekToken: UInt64 = 0
-        var appliedSeekToken: UInt64 = 0
-        var seekGeneration: UInt64 = 0
-
-        var commands: [ChuniChartAudioCommand] = []
-    }
-
-    private let lock = OSAllocatedUnfairLock(initialState: Snapshot())
-
-    var snapshot: Snapshot { lock.withLockUnchecked { $0 } }
-
-    func mutate<T>(_ body: (inout Snapshot) -> T) -> T { lock.withLockUnchecked(body) }
-
-    /// Copies the control values and clears the command mailbox in one critical section. The drained
-    /// array keeps its storage, so the callback never has to allocate for the hand-off itself.
-    func beginBuffer() -> Snapshot {
-        lock.withLockUnchecked { state in
-            let drained = state
-            if !state.commands.isEmpty { state.commands = [] }
-            return drained
-        }
-    }
-
-    /// Releases the clock and the mailbox but keeps the user's mix settings (volume, speed, mute).
-    /// Used when a track is replaced by another one.
-    func resetTransport() {
-        lock.withLockUnchecked { state in
-            state.commands = []
-            state.clock = nil
-            state.mixPlaying = false
-            state.requestedSeekPositionMs = 0
-            state.requestedSeekToken = 0
-            state.appliedSeekToken = 0
-            state.seekGeneration = 0
-        }
-    }
-
-    /// Full reset used when the preview page goes away: also returns the mix settings to defaults so
-    /// a later preview cannot inherit values from the previous page.
-    func resetAll() {
-        lock.withLockUnchecked { state in
-            state = Snapshot()
-        }
-    }
-}
-
-// MARK: - Render-thread scratch
-
-/// Mutable state owned exclusively by the audio render callback.
-nonisolated final class ChuniChartRenderThreadState: @unchecked Sendable {
-    var timestampCounter = 0
-    /// Set for the first rendered buffer after play/seek so the clock is seeded immediately instead
-    /// of one poll interval into playback (which would leave the chart at 0 while the music runs).
-    var needsClockSeed = true
-    var mixScratch: [Float]
-
-    init(maxOutputFrames: Int) {
-        mixScratch = [Float](repeating: 0, count: max(1, maxOutputFrames) * 2)
-    }
-}
-
-// MARK: - Graph
-
-/// One prepared audio graph. Everything except `engine` / `sourceNode` (touched from the UI thread
-/// while the graph is being created or torn down) is driven exclusively by the render callback.
-nonisolated private final class ChuniChartAudioGraph: @unchecked Sendable {
-    let engine: AVAudioEngine
-    let sourceNode: AVAudioSourceNode
-    let mixer: ChuniChartMixer
-    let track: ChuniChartPcmTrack
-    let bank: ChuniChartSfxSampleBank
-    let sampleRate: Int
-
-    init(
-        engine: AVAudioEngine,
-        sourceNode: AVAudioSourceNode,
-        mixer: ChuniChartMixer,
-        track: ChuniChartPcmTrack,
-        bank: ChuniChartSfxSampleBank,
-        sampleRate: Int
-    ) {
-        self.engine = engine
-        self.sourceNode = sourceNode
-        self.mixer = mixer
-        self.track = track
-        self.bank = bank
-        self.sampleRate = sampleRate
-    }
-
-    var isRunning: Bool { engine.isRunning }
-
-    func start() throws {
-        guard !engine.isRunning else { return }
-        try engine.start()
-    }
-
-    func pause() {
-        if engine.isRunning { engine.pause() }
-    }
-
-    func teardown() {
-        if engine.isRunning { engine.pause() }
-        engine.stop()
-        engine.disconnectNodeOutput(sourceNode)
-        engine.detach(sourceNode)
-        mixer.release()
-        track.close()
-    }
 }
 
 // MARK: - Renderer
@@ -174,7 +27,7 @@ nonisolated private final class ChuniChartAudioGraph: @unchecked Sendable {
 /// graph reports, so the visible chart follows the audible mix.
 ///
 /// Threading: the UI thread only publishes commands (`play`/`pause`/`seek`/settings) through
-/// `ChuniChartAudioControl` and reads `chartPositionMs`; it never touches the mixer. The render callback
+/// `ChartAudioControl` and reads `chartPositionMs`; it never touches the mixer. The render callback
 /// drains that mailbox and is the single writer of all mixer and clock state.
 nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     private static let outputChunkFrames = 1_024
@@ -183,7 +36,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     /// Main-thread state. Guarded because `prepare` is asynchronous and may resume off the main
     /// actor while the UI keeps calling `play`/`pause`/`seek`.
     private struct RendererState: @unchecked Sendable {
-        var graph: ChuniChartAudioGraph?
+        var graph: ChartAudioGraph?
         var isReady = false
         var preparedKey: String?
         var generation: UInt64 = 0
@@ -201,17 +54,9 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         var pendingSeek: (chartTimeMs: Double, playAfterSeek: Bool)?
     }
 
-    private struct SessionState {
-        var isActivated = false
-        var category: AVAudioSession.Category = .soloAmbient
-        var mode: AVAudioSession.Mode = .default
-        var options: AVAudioSession.CategoryOptions = []
-    }
-
-    private let control = ChuniChartAudioControl()
+    private let control = ChartAudioControl<ChuniChartAudioCommand>()
     private let stateLock = OSAllocatedUnfairLock(initialState: RendererState())
-    private let sessionLock = NSLock()
-    private var session = SessionState()
+    private let audioSession = ChartAudioSession()
     private let errorLock = OSAllocatedUnfairLock<String?>(initialState: nil)
 
     /// Download progress sink updated by the shared downloader's callbacks; read by the engine.
@@ -227,11 +72,11 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     /// calls it synchronously on the main actor before starting this asynchronous preparation), so
     /// only sendable values cross into the concurrent preparation. Returns false when the track
     /// cannot be played; the chart then runs silently.
-    func prepare(source: PreviewSource, audioPath: String, durationMs: Double) async -> Bool {
+    func prepare(source: PreviewSource, audioPath: String) async -> Bool {
         // Same track already decoded (e.g. another difficulty of the same song): keep the PCM,
         // rebuild the SFX timeline for the new chart (already queued by `configure`), stop playback
         // voices and reset the position to 0, paused.
-        let sameTrack = stateLock.withLockUnchecked { state -> ChuniChartAudioGraph? in
+        let sameTrack = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             guard state.isReady, state.preparedKey == audioPath, let graph = state.graph else { return nil }
             state.desiredPlaying = false
             state.pendingSeek = nil
@@ -240,7 +85,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         if let graph = sameTrack {
             control.mutate { state in
                 state.mixPlaying = false
-                state.clock?.setPlaying(false, nanoTime: ChuniChartAudioHostTime.nowNanos())
+                state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
                 state.seekGeneration &+= 1
                 state.requestedSeekPositionMs = 0
                 state.requestedSeekToken = state.seekGeneration
@@ -261,7 +106,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         // A different track replaces the current one: tear the old graph down first so it cannot
         // keep playing (or leak) while the new track is being decoded and downloaded.
-        let stale = stateLock.withLockUnchecked { state -> ChuniChartAudioGraph? in
+        let stale = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             let previous = state.graph
             state.graph = nil
             state.isReady = false
@@ -285,7 +130,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         // Resolve a decodable file. A corrupt / truncated cached file is evicted and the track is
         // downloaded again, so a bad cache can never permanently block the preview.
-        var track: ChuniChartPcmTrack?
+        var track: ChartPcmTrack?
         var lastFailure = "Unable to load chart audio"
         var attempt = 0
         while attempt < 2 {
@@ -314,7 +159,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
                 return false
             }
 
-            let candidate = ChuniChartPcmTrack(url: fileURL)
+            let candidate = ChartPcmTrack(url: fileURL, codec: .vorbis)
             candidate.start()
             let ready = await candidate.awaitReady()
             if Task.isCancelled || !isCurrent(generation) {
@@ -379,13 +224,13 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         let initialSpeed = control.snapshot.playbackSpeed
         control.mutate { state in
-            var clock = ChuniChartAudioClock(sampleRate: graph.sampleRate)
+            var clock = ChartAudioClock(sampleRate: graph.sampleRate, maximumSpeed: 3)
             // The speed may have been set while the track was still decoding; the clock has to start
             // at that rate or the chart would run at 1x against a faster music stream.
-            clock.setSpeed(initialSpeed, nanoTime: ChuniChartAudioHostTime.nowNanos())
+            clock.setSpeed(initialSpeed, nanoTime: ChartAudioHostTime.nowNanos())
             state.clock = clock
             if state.mixPlaying {
-                state.clock?.setPlaying(true, nanoTime: ChuniChartAudioHostTime.nowNanos())
+                state.clock?.setPlaying(true, nanoTime: ChartAudioHostTime.nowNanos())
             }
         }
         publishEvents()
@@ -407,7 +252,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
     /// Tears the audio graph down; called when the preview page goes away.
     func release() {
-        let graph = stateLock.withLockUnchecked { state -> ChuniChartAudioGraph? in
+        let graph = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             let stale = state.graph
             state.graph = nil
             state.isReady = false
@@ -424,18 +269,18 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         control.resetAll()
         tracker.begin()
         setError(nil)
-        deactivateSession()
+        audioSession.deactivate()
     }
 
     // MARK: - Transport
 
     func play() {
-        let snapshot = stateLock.withLockUnchecked { state -> (ChuniChartAudioGraph?, Bool) in
+        let snapshot = stateLock.withLockUnchecked { state -> (ChartAudioGraph?, Bool) in
             state.desiredPlaying = true
             return (state.graph, state.isReady)
         }
         guard let graph = snapshot.0, snapshot.1 else { return }
-        activateSessionIfNeeded()
+        audioSession.activateIfNeeded { setError($0) }
         control.mutate { $0.commands.append(.play) }
         do {
             try graph.start()
@@ -453,7 +298,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         }
         control.mutate { state in
             state.mixPlaying = false
-            state.clock?.setPlaying(false, nanoTime: ChuniChartAudioHostTime.nowNanos())
+            state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
         }
         guard let graph else { return }
         control.mutate { $0.commands.append(.pause) }
@@ -495,7 +340,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         }
         if playAfterSeek {
             stateLock.withLockUnchecked { $0.desiredPlaying = true }
-            activateSessionIfNeeded()
+            audioSession.activateIfNeeded { setError($0) }
             do {
                 try graph.start()
                 setError(nil)
@@ -541,34 +386,17 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         let live = control.snapshot
         if live.requestedSeekToken > live.appliedSeekToken { return live.requestedSeekPositionMs }
         guard let clock = live.clock, clock.sampleRate > 0 else { return 0 }
-        let frame = Int64(max(0, clock.positionFrameAt(ChuniChartAudioHostTime.nowNanos()).rounded(.down)))
+        let frame = Int64(max(0, clock.positionFrameAt(ChartAudioHostTime.nowNanos()).rounded(.down)))
         let chart = Double(frame) * 1000.0 / Double(clock.sampleRate)
         let limit = state.chartDurationMs > 0 ? state.chartDurationMs : Double.greatestFiniteMagnitude
         return min(max(0, chart), limit)
     }
 
     /// Download progress snapshot while the network download is in flight, else nil.
-    var downloadProgress: ChuniChartDownloadProgress? { tracker.progress }
+    var downloadProgress: ChartDownloadProgress? { tracker.progress }
 
     /// Last failure message, for the engine's `.failed` state.
     var failureDescription: String? { errorLock.withLockUnchecked { $0 } }
-
-    /// One-line diagnostics for debug logging.
-    var debugSummary: String {
-        let state = stateLock.withLockUnchecked { $0 }
-        guard let graph = state.graph else {
-            let error = errorLock.withLockUnchecked { $0 }.map { " error=\($0)" } ?? ""
-            return "pcm=not-ready\(error)"
-        }
-        let stats = graph.mixer.stats
-        let live = control.snapshot
-        return "pcm sr=\(graph.sampleRate) due=\(stats.eventsDue) mixed=\(stats.eventsMixed) "
-            + "starved=\(stats.starvedBuffers) decodeDone=\(graph.track.isComplete) "
-            + "muted=\(stats.eventsMuted) noSample=\(stats.eventsWithoutSamples) "
-            + "maxVoices=\(stats.maxVoices) "
-            + "sfxSamples=\(graph.bank.samples.count)/\(ChuniChartSfxCache.cueIndices.count) "
-            + "speed=\(live.playbackSpeed) seekLatched=\(live.requestedSeekToken > live.appliedSeekToken)"
-    }
 
     // MARK: - Configuration plumbing
 
@@ -607,10 +435,10 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     // MARK: - Graph construction
 
     private func makeGraph(
-        track: ChuniChartPcmTrack,
+        track: ChartPcmTrack,
         bank: ChuniChartSfxSampleBank,
         sampleRate: Int
-    ) -> ChuniChartAudioGraph? {
+    ) -> ChartAudioGraph? {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 2) else {
             return nil
         }
@@ -623,7 +451,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         mixer.sfxEnabled = live.sfxEnabled
 
         mixer.setSpeed(Double(live.playbackSpeed))
-        let renderState = ChuniChartRenderThreadState(maxOutputFrames: chunkFrames)
+        let renderState = ChartRenderThreadState(maxOutputFrames: chunkFrames)
         let pollBuffers = Self.timestampPollBuffers
         let engine = AVAudioEngine()
         // Capture the control block, not `self`: the engine keeps the block alive for the lifetime of
@@ -632,7 +460,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         let renderBlock: AVAudioSourceNodeRenderBlock = { isSilence, timestamp, frameCount, audioBufferList in
             let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-            let hostNanos = ChuniChartAudioHostTime.nanos(from: timestamp.pointee)
+            let hostNanos = ChartAudioHostTime.nanos(from: timestamp.pointee)
             let live = control.beginBuffer()
             var playing = live.mixPlaying
             for command in live.commands {
@@ -742,59 +570,9 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
             return noErr
         }
 
-        let sourceNode = AVAudioSourceNode(format: format, renderBlock: renderBlock)
-        engine.attach(sourceNode)
-        engine.connect(sourceNode, to: engine.mainMixerNode, format: format)
-        engine.prepare()
-        return ChuniChartAudioGraph(
-            engine: engine,
-            sourceNode: sourceNode,
-            mixer: mixer,
-            track: track,
-            bank: bank,
-            sampleRate: sampleRate
-        )
-    }
-
-    // MARK: - Audio session
-
-    private func activateSessionIfNeeded() {
-        sessionLock.lock()
-        let alreadyActive = session.isActivated
-        sessionLock.unlock()
-        guard !alreadyActive else { return }
-        let shared = AVAudioSession.sharedInstance()
-        sessionLock.lock()
-        session.category = shared.category
-        session.mode = shared.mode
-        session.options = shared.categoryOptions
-        sessionLock.unlock()
-        do {
-            try shared.setCategory(.playback, mode: .default, options: [])
-            try shared.setActive(true)
-            sessionLock.lock()
-            session.isActivated = true
-            sessionLock.unlock()
-        } catch {
-            // Keep the app's previous session configuration when activation fails; otherwise every
-            // later preview would inherit a half-applied category.
-            sessionLock.lock()
-            let previous = session
-            sessionLock.unlock()
-            try? shared.setCategory(previous.category, mode: previous.mode, options: previous.options)
-            setError("Unable to activate the audio session: \(error.localizedDescription)")
+        return ChartAudioGraph(engine: engine, format: format, sampleRate: sampleRate, renderBlock: renderBlock) {
+            mixer.release()
+            track.close()
         }
-    }
-
-    private func deactivateSession() {
-        sessionLock.lock()
-        let active = session.isActivated
-        let previous = session
-        session.isActivated = false
-        sessionLock.unlock()
-        guard active else { return }
-        let shared = AVAudioSession.sharedInstance()
-        try? shared.setActive(false, options: .notifyOthersOnDeactivation)
-        try? shared.setCategory(previous.category, mode: previous.mode, options: previous.options)
     }
 }

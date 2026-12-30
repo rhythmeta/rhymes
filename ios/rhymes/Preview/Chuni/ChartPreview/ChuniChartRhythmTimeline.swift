@@ -341,8 +341,8 @@ nonisolated enum ChuniChartRhythmPainter {
         let textRight = anchorX - bpmGap
         guard textRight > 0 else { return }
 
-        let captionWidth = ChuniChartTimelineText.width(bpmCaption, size: textSizes.bpmCaption, in: context)
-        ChuniChartTimelineText.draw(
+        let captionWidth = ChartTimelineText.width(bpmCaption, size: textSizes.bpmCaption, in: context)
+        ChartTimelineText.draw(
             bpmCaption,
             left: textRight - captionWidth,
             baseline: bpmCaptionBaseline,
@@ -353,8 +353,8 @@ nonisolated enum ChuniChartRhythmPainter {
 
         let bpm = data.analysis.bpmAt(timeMs: position)
         let value = formatBpm(bpm)
-        let valueWidth = ChuniChartTimelineText.width(value, size: textSizes.bpmValue, in: context)
-        ChuniChartTimelineText.draw(
+        let valueWidth = ChartTimelineText.width(value, size: textSizes.bpmValue, in: context)
+        ChartTimelineText.draw(
             value,
             left: textRight - valueWidth,
             baseline: bpmValueBaseline,
@@ -406,7 +406,7 @@ nonisolated enum ChuniChartRhythmPainter {
             }
 
             if isCurrent || x >= lastNumberX + numberGap {
-                ChuniChartTimelineText.drawCentered(
+                ChartTimelineText.drawCentered(
                     formatDivisor(step.divisor),
                     center: CGPoint(x: x, y: dotCenterY),
                     size: textSizes.number,

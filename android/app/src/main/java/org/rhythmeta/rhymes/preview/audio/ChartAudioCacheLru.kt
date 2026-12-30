@@ -1,22 +1,14 @@
-package org.rhythmeta.rhymes.preview.chuni.audio
+package org.rhythmeta.rhymes.preview.audio
 
 import java.io.File
 
-/**
- * Bounds `filesDir/chart-audio` to at most [MAX_TRACKS] downloaded songs, mirroring maimaid's
- * chart-audio LRU policy. Only OGG files (and their temporary `.part` siblings) live here; decoded
- * PCM stays in memory.
- *
- * Eviction works on song groups: every file whose name starts with the audio id — `<id>.ogg`,
- * `<id>.ogg.part` and any leftovers from older layouts — is deleted together, so a re-download can
- * never mix files from two generations of the same song.
- */
+/** Evict a song and all its partial files together, keyed by audio ID or SHA-256. */
 object ChartAudioCacheLru {
     const val MAX_TRACKS = 5
 
     /**
      * Deletes the least recently used song groups until at most [maxTracks] remain.
-     * [keepKeys] (audio ids) are never deleted; pass the track being prepared now.
+     * [keepKeys] are never deleted; pass the track being prepared now.
      */
     fun prune(
         directory: File,
@@ -44,7 +36,7 @@ object ChartAudioCacheLru {
         }
     }
 
-    /** Deletes file types cached by older versions; audio is only cached as OGG now. */
+    /** Remove obsolete decoded PCM and its metadata. */
     fun purgeLegacyFiles(directory: File): Int {
         val files = directory.listFiles() ?: return 0
         var removed = 0
@@ -58,7 +50,7 @@ object ChartAudioCacheLru {
     }
 
     private fun groupKey(name: String): String? {
-        // Every cache file starts with the numeric audio id followed by '.', so the first segment
+        // Every cache file starts with the song key followed by '.', so the first segment
         // is the song identity. Files without a prefix (e.g. dot-files) are ignored.
         val key = name.substringBefore('.').lowercase()
         return key.takeIf { it.isNotEmpty() }

@@ -150,7 +150,7 @@ struct MaiChartDensityTimeline: View {
             }
             .accessibilityElement()
             .accessibilityLabel(Text(String(localized: "chart.preview.density.label")))
-            .accessibilityValue(Text(MaiChartDensityPainter.timeText(positionMs)))
+            .accessibilityValue(Text(ChartDensityPainter.timeText(positionMs)))
             .accessibilityHint(Text(String(localized: "chart.preview.density.hint")))
         }
     }
@@ -200,93 +200,13 @@ struct MaiChartDensityTimeline: View {
 /// drawn verbatim instead of going through the string catalog.
 struct MaiChartDensityLegend: View {
     var body: some View {
-        MaiChartDensityLegendFlow(horizontalSpacing: 12, verticalSpacing: 4) {
-            MaiChartDensityLegendItem(color: MaiChartTimelineColors.tap.color, label: "Tap")
-            MaiChartDensityLegendItem(color: MaiChartTimelineColors.hold.color, label: "Hold")
-            MaiChartDensityLegendItem(color: MaiChartTimelineColors.slide.color, label: "Slide")
-            MaiChartDensityLegendItem(color: MaiChartTimelineColors.touch.color, label: "Touch")
-            MaiChartDensityLegendItem(color: MaiChartTimelineColors.breakNote.color, label: "Break")
+        FilterFlowLayout(spacing: 12, rowSpacing: 4, fillsWidth: true) {
+            ChartDensityLegendItem(color: MaiChartTimelineColors.tap.color, label: "Tap")
+            ChartDensityLegendItem(color: MaiChartTimelineColors.hold.color, label: "Hold")
+            ChartDensityLegendItem(color: MaiChartTimelineColors.slide.color, label: "Slide")
+            ChartDensityLegendItem(color: MaiChartTimelineColors.touch.color, label: "Touch")
+            ChartDensityLegendItem(color: MaiChartTimelineColors.breakNote.color, label: "Break")
         }
-    }
-}
-
-/// One dot + name pair of the legend.
-struct MaiChartDensityLegendItem: View {
-    let color: Color
-    let label: String
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            Text(verbatim: label)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// Wrapping row for the legend, the SwiftUI counterpart of the Compose `FlowRow` the Android
-/// legend uses (12 pt between items, 4 pt between rows).
-///
-/// The chart-preview widgets have to stay self-contained so they can be type-checked on their own,
-/// so this keeps a local flow layout instead of reaching for the catalog's `FlowLayout`.
-nonisolated struct MaiChartDensityLegendFlow: Layout {
-    var horizontalSpacing: CGFloat
-    var verticalSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-        let rows = rows(subviews: subviews, maxWidth: proposal.width ?? .infinity)
-        let contentWidth = rows.map(\.width).max() ?? 0
-        let height = rows.reduce(0) { $0 + $1.height } + verticalSpacing * CGFloat(max(rows.count - 1, 0))
-        // The Android legend is a `FlowRow(fillMaxWidth())`, so it fills the row and lays its items
-        // out from the leading edge instead of shrinking to its content.
-        return CGSize(width: proposal.width ?? contentWidth, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
-        var rowOriginY = bounds.minY
-        for row in rows(subviews: subviews, maxWidth: bounds.width) {
-            var itemOriginX = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(
-                    at: CGPoint(x: itemOriginX, y: rowOriginY),
-                    anchor: .topLeading,
-                    proposal: ProposedViewSize(size)
-                )
-                itemOriginX += size.width + horizontalSpacing
-            }
-            rowOriginY += row.height + verticalSpacing
-        }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func rows(subviews: Subviews, maxWidth: CGFloat) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-        for index in 0..<subviews.count {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let spacing = current.indices.isEmpty ? 0 : horizontalSpacing
-            let widthIfPlaced = current.width + spacing + size.width
-            if !current.indices.isEmpty, widthIfPlaced > maxWidth {
-                rows.append(current)
-                current = Row(indices: [index], width: size.width, height: size.height)
-            } else {
-                current.indices.append(index)
-                current.width = widthIfPlaced
-                current.height = max(current.height, size.height)
-            }
-        }
-        if !current.indices.isEmpty { rows.append(current) }
-        return rows
     }
 }
 
@@ -294,35 +214,13 @@ nonisolated struct MaiChartDensityLegendFlow: Layout {
 
 /// Canvas drawing of the density strip, a 1:1 port of the Android widget's `Canvas` block.
 nonisolated enum MaiChartDensityPainter {
-    /// Grid line and time-label interval, `markerIntervalMs` in Kotlin.
-    private static let markerIntervalMs = 30_000.0
-    /// Nominal bucket length. `DensityBarPaths` hard-codes the same 500 ms for the bar width, which
-    /// keeps the bar rhythm independent of how many buckets the chart produced.
-    private static let bucketMs = 500.0
-
-    private static let barsTop: CGFloat = 14
-    private static let barsHeight: CGFloat = 32
-    /// Bars grow upwards from this line (`barsTop + barsHeight`).
-    private static var barsBottom: CGFloat { barsTop + barsHeight }
-    private static let markerTop: CGFloat = 12
-    private static let labelBaseline: CGFloat = 10
-    private static let minBarHeight: CGFloat = 2
-    private static let minBarWidth: CGFloat = 1
-
-    private static let badgeHeight: CGFloat = 16
-    private static let badgeTextPadding: CGFloat = 8
-    private static let badgeCornerRadius: CGFloat = 4
-    private static let gridDash: [CGFloat] = [2, 2]
-    private static let gridWidth: CGFloat = 1
-    private static let playheadWidth: CGFloat = 2
-
-    private static let barColors: [MaiChartColor] = [
+    private static let barColors: [Color] = [
         MaiChartTimelineColors.tap,
         MaiChartTimelineColors.hold,
         MaiChartTimelineColors.slide,
         MaiChartTimelineColors.touch,
         MaiChartTimelineColors.breakNote
-    ]
+    ].map(\.color)
 
     static func draw(
         data: MaiChartDensityData,
@@ -338,189 +236,22 @@ nonisolated enum MaiChartDensityPainter {
         // already returned nothing for it.
         guard width > 0, height > 0, data.durationMs > 0 else { return }
 
-        drawTimeGrid(durationMs: data.durationMs, width: width, height: height, in: context)
-        drawBars(data, width: width, in: context)
-        drawTimeLabels(durationMs: data.durationMs, width: width, fontSize: labelFontSize, in: context)
-        drawPlayhead(
-            data: data,
+        ChartDensityPainter.drawTimeGrid(durationMs: data.durationMs, width: width, height: height,
+                                         color: .primary.opacity(0.12), in: context)
+        ChartDensityPainter.drawBars(data.buckets, duration: data.durationMs, bucketMs: 500,
+                                     maxCount: Double(data.maxCount), colors: barColors, width: width, in: context) {
+            ($0.startMs, $0.total, [$0.tap, $0.hold, $0.slide, $0.touch, $0.breakNote])
+        }
+        ChartDensityPainter.drawTimeLabels(durationMs: data.durationMs, width: width, fontSize: labelFontSize,
+                                           color: .secondary, in: context)
+        ChartDensityPainter.drawPlayhead(
+            duration: data.durationMs,
             positionMs: positionMs,
             width: width,
             height: height,
             fontSize: badgeFontSize,
+            primary: .accentColor,
             in: context
         )
-    }
-
-    /// `m:ss` chart time, the Kotlin `formatDensityTime`.
-    static func timeText(_ timeMs: Double) -> String {
-        let totalSeconds = max(Int(timeMs / 1000), 0)
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        // Zero-padded by hand so the label keeps ASCII digits in every locale, like `padStart`.
-        return "\(minutes):\(seconds < 10 ? "0" : "")\(seconds)"
-    }
-
-    /// 30 s grid lines behind the bars.
-    private static func drawTimeGrid(durationMs: Double, width: CGFloat, height: CGFloat, in context: GraphicsContext) {
-        var markerMs = markerIntervalMs
-        while markerMs < durationMs {
-            let lineX = CGFloat(markerMs / durationMs) * width
-            var line = Path()
-            line.move(to: CGPoint(x: lineX, y: markerTop))
-            line.addLine(to: CGPoint(x: lineX, y: height))
-            context.stroke(
-                line,
-                with: .color(.primary.opacity(0.12)),
-                style: StrokeStyle(lineWidth: gridWidth, dash: gridDash)
-            )
-            markerMs += markerIntervalMs
-        }
-    }
-
-    /// Stacked bars, bottom-up: tap, hold, slide, touch, break.
-    ///
-    /// The geometry is accumulated into one path per note type, the same idea as the Android
-    /// widget's `DensityBarPaths`: hundreds of per-bar draws were the frame-time hotspot there, and
-    /// five fills keep the per-frame cost flat.
-    private static func drawBars(_ data: MaiChartDensityData, width: CGFloat, in context: GraphicsContext) {
-        let duration = data.durationMs
-        let bucketWidth = max(minBarWidth, CGFloat(bucketMs / duration) * width)
-        var paths = [Path](repeating: Path(), count: barColors.count)
-        for bucket in data.buckets {
-            guard bucket.total > 0 else { continue }
-            let left = CGFloat(bucket.startMs / duration) * width
-            let barHeight = max(minBarHeight, CGFloat(Double(bucket.total) / Double(data.maxCount)) * barsHeight)
-            let segments = [bucket.tap, bucket.hold, bucket.slide, bucket.touch, bucket.breakNote]
-            var stackBottom = barsBottom
-            for index in segments.indices {
-                let count = segments[index]
-                guard count > 0 else { continue }
-                let segmentHeight = barHeight * CGFloat(count) / CGFloat(bucket.total)
-                paths[index].addRect(
-                    CGRect(x: left, y: stackBottom - segmentHeight, width: bucketWidth, height: segmentHeight)
-                )
-                stackBottom -= segmentHeight
-            }
-        }
-        for index in barColors.indices {
-            context.fill(paths[index], with: .color(barColors[index].color))
-        }
-    }
-
-    /// Time labels, edge-clamped like the reference: the first label is left-aligned, the last one
-    /// right-aligned, everything in between is centred on its grid line.
-    private static func drawTimeLabels(
-        durationMs: Double,
-        width: CGFloat,
-        fontSize: CGFloat,
-        in context: GraphicsContext
-    ) {
-        var labelMs = 0.0
-        while labelMs <= durationMs {
-            let text = timeText(labelMs)
-            let textWidth = MaiChartTimelineText.width(text, size: fontSize, in: context)
-            let labelX: CGFloat
-            if labelMs == 0 {
-                labelX = 0
-            } else if labelMs >= durationMs {
-                labelX = width - textWidth
-            } else {
-                labelX = CGFloat(labelMs / durationMs) * width - textWidth / 2
-            }
-            MaiChartTimelineText.draw(
-                text,
-                left: labelX,
-                baseline: labelBaseline,
-                size: fontSize,
-                color: .secondary,
-                in: context
-            )
-            labelMs += markerIntervalMs
-        }
-    }
-
-    /// Playhead line plus its current-time badge.
-    private static func drawPlayhead(
-        data: MaiChartDensityData,
-        positionMs: Double,
-        width: CGFloat,
-        height: CGFloat,
-        fontSize: CGFloat,
-        in context: GraphicsContext
-    ) {
-        let playhead = min(max(positionMs, 0), data.durationMs)
-        let playheadX = CGFloat(playhead / data.durationMs) * width
-
-        var line = Path()
-        line.move(to: CGPoint(x: playheadX, y: markerTop))
-        line.addLine(to: CGPoint(x: playheadX, y: height))
-        context.stroke(line, with: .color(.accentColor), style: StrokeStyle(lineWidth: playheadWidth))
-
-        let text = timeText(playhead)
-        let textWidth = MaiChartTimelineText.width(text, size: fontSize, in: context)
-        let badgeWidth = textWidth + badgeTextPadding
-        let badgeLeft = min(max(playheadX - badgeWidth / 2, 0), max(width - badgeWidth, 0))
-        let badge = Path(
-            roundedRect: CGRect(x: badgeLeft, y: 0, width: badgeWidth, height: badgeHeight),
-            cornerRadius: badgeCornerRadius
-        )
-        context.fill(badge, with: .color(.accentColor))
-        MaiChartTimelineText.drawCentered(
-            text,
-            center: CGPoint(x: badgeLeft + badgeWidth / 2, y: badgeHeight / 2),
-            size: fontSize,
-            color: .white,
-            in: context
-        )
-    }
-}
-
-// MARK: - Text helpers
-
-/// Small-text drawing shared by both timeline canvases.
-///
-/// `GraphicsContext` only places text by anchor, while the Android widgets place it by baseline
-/// (`drawText(text, x, baselineY, paint)`), so these helpers resolve the text first and offset the
-/// draw by its first baseline to land the glyphs on the same rows as the reference.
-nonisolated enum MaiChartTimelineText {
-    /// Generous single-line proposal for measurement; both widgets only draw short labels.
-    private static let measurementBox = CGSize(width: 4096, height: 4096)
-
-    /// Width of `text`, the equivalent of `Paint.measureText`.
-    static func width(_ text: String, size: CGFloat, in context: GraphicsContext) -> CGFloat {
-        context.resolve(makeText(text, size: size)).measure(in: measurementBox).width
-    }
-
-    /// Draws `text` with its baseline on `baseline` and its left edge on `left`.
-    static func draw(
-        _ text: String,
-        left: CGFloat,
-        baseline: CGFloat,
-        size: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var resolved = context.resolve(makeText(text, size: size))
-        resolved.shading = .color(color)
-        let firstBaseline = resolved.firstBaseline(in: measurementBox)
-        context.draw(resolved, at: CGPoint(x: left, y: baseline - firstBaseline), anchor: .topLeading)
-    }
-
-    /// Draws `text` centred on `center`, for the places where the Android paint is centre-aligned.
-    static func drawCentered(
-        _ text: String,
-        center: CGPoint,
-        size: CGFloat,
-        color: Color,
-        in context: GraphicsContext
-    ) {
-        var resolved = context.resolve(makeText(text, size: size))
-        resolved.shading = .color(color)
-        context.draw(resolved, at: center, anchor: .center)
-    }
-
-    private static func makeText(_ text: String, size: CGFloat) -> Text {
-        // `verbatim:` because these strings are chart data (times, divisors), not localized copy.
-        Text(verbatim: text).font(.system(size: size))
     }
 }

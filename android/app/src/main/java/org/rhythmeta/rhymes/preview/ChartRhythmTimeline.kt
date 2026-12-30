@@ -1,7 +1,5 @@
-package org.rhythmeta.rhymes.preview.mai
+package org.rhythmeta.rhymes.preview
 
-import org.rhythmeta.rhymes.R
-import org.rhythmeta.rhymes.core.localization.appString
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,11 +13,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -27,6 +25,12 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.preview.chuni.ChartAnalysis
+import org.rhythmeta.rhymes.preview.chuni.RhythmLane
+import org.rhythmeta.rhymes.preview.chuni.RhythmLine as ChuniLine
+import org.rhythmeta.rhymes.preview.chuni.RhythmStepKind as ChuniKind
 import org.rhythmeta.rhymes.preview.mai.Chart
 import org.rhythmeta.rhymes.preview.mai.ChartNote
 import org.rhythmeta.rhymes.preview.mai.HoldStartNote
@@ -35,16 +39,15 @@ import org.rhythmeta.rhymes.preview.mai.TapNote
 import org.rhythmeta.rhymes.preview.mai.TimingTimeline
 import org.rhythmeta.rhymes.preview.mai.TouchHoldStartNote
 import org.rhythmeta.rhymes.preview.mai.TouchNote
-import org.rhythmeta.rhymes.preview.mai.render.BpmChangeFlash
 import ui.feice.mochi.theme.MochiTheme
 
 /** Note family of a rhythm step, coloured like the density legend. */
-internal enum class RhythmStepKind(val priority: Int) {
-    TAP(1),
-    TOUCH(2),
-    HOLD(3),
-    SLIDE(4),
-    BREAK(5),
+private enum class RhythmStepKind(val color: Color, val priority: Int) {
+    TAP(DensityColors.tap, 1),
+    TOUCH(DensityColors.touch, 2),
+    HOLD(DensityColors.hold, 3),
+    SLIDE(DensityColors.slide, 4),
+    BREAK(DensityColors.breakNote, 5),
 }
 
 /** Side of the note dot the duration line is drawn on. */
@@ -54,15 +57,16 @@ internal enum class DurationLineSide { NONE, ABOVE, BELOW }
 internal data class RhythmStep(
     val timeMs: Double,
     val divisor: Double,
-    val kind: RhythmStepKind,
+    val color: Color,
+    val priority: Int = 0,
     /** Notes stacked on this time; more than one is a chord and gets the yellow ring. */
     val noteCount: Int,
     /** Total length in ms (hold time, or slide launch + travel); 0 for instant notes. */
-    val durationMs: Double,
+    val durationMs: Double = 0.0,
     /** Slide launch (delay) length in ms before the travel starts; 0 for holds. */
-    val launchMs: Double,
+    val launchMs: Double = 0.0,
     /** Holds trail above the dot, slides below it. */
-    val lineSide: DurationLineSide,
+    val lineSide: DurationLineSide = DurationLineSide.NONE,
 )
 
 /** A BPM change point already resolved to chart time. */
@@ -76,13 +80,15 @@ internal data class BpmMark(val timeMs: Double, val bpm: Double)
  * single step so chords read as one rhythm event; the strongest note family wins the colour, the
  * merged note count marks the step as a chord, and its duration feeds the hold / slide line.
  */
-internal class ChartRhythmData(
+internal class ChartRhythmData private constructor(
     val steps: List<RhythmStep>,
     val measureTicks: List<Double>,
-    private val bpmMarks: List<BpmMark>,
+    private val bpmMarks: List<BpmMark> = emptyList(),
+    val analysis: ChartAnalysis? = null,
 ) {
     /** BPM in effect at [timeMs], following the chart's own BPM events. */
     fun bpmAt(timeMs: Double): Double {
+        analysis?.let { return it.bpmAt(timeMs) }
         var low = 0
         var high = bpmMarks.size - 1
         var bpm = bpmMarks.firstOrNull()?.bpm ?: DEFAULT_BPM
@@ -99,33 +105,34 @@ internal class ChartRhythmData(
     }
 
     companion object {
+        fun from(data: ChartAnalysis) = ChartRhythmData(
+            steps = data.steps.map { RhythmStep(it.timeMs, it.divisor, it.kind.color(), noteCount = it.noteCount) },
+            measureTicks = data.measureTicks,
+            analysis = data,
+        )
+
         fun from(chart: Chart, timeline: TimingTimeline): ChartRhythmData {
             val byTime = LinkedHashMap<Long, RhythmStep>()
             for (note in chart.notes) {
                 val kind = note.rhythmKind() ?: continue
                 val key = (note.timingMs * 1_000.0).roundToLong()
                 val existing = byTime[key]
-                val line = note.rhythmLine()
-                byTime[key] = when {
-                    existing == null -> RhythmStep(
-                        timeMs = note.timingMs,
-                        divisor = timeline.divisorAtBeat(note.timing),
-                        kind = kind,
-                        noteCount = 1,
-                        durationMs = line.durationMs,
-                        launchMs = line.launchMs,
-                        lineSide = line.side,
-                    )
-                    kind.priority > existing.kind.priority -> existing.copy(
-                        divisor = timeline.divisorAtBeat(note.timing),
-                        kind = kind,
-                        noteCount = existing.noteCount + 1,
-                        durationMs = line.durationMs,
-                        launchMs = line.launchMs,
-                        lineSide = line.side,
-                    )
-                    else -> existing.copy(noteCount = existing.noteCount + 1)
+                val count = (existing?.noteCount ?: 0) + 1
+                if (existing != null && existing.priority >= kind.priority) {
+                    byTime[key] = existing.copy(noteCount = count)
+                    continue
                 }
+                val line = note.rhythmLine()
+                byTime[key] = RhythmStep(
+                    timeMs = existing?.timeMs ?: note.timingMs,
+                    divisor = timeline.divisorAtBeat(note.timing),
+                    color = kind.color,
+                    priority = kind.priority,
+                    noteCount = count,
+                    durationMs = line.durationMs,
+                    launchMs = line.launchMs,
+                    lineSide = line.side,
+                )
             }
             return ChartRhythmData(
                 steps = byTime.values.sortedBy { it.timeMs },
@@ -194,12 +201,12 @@ private fun ChartNote.rhythmLine(): RhythmLine = when (this) {
     else -> RhythmLine(0.0, 0.0, DurationLineSide.NONE)
 }
 
-private fun RhythmStepKind.color(): Color = when (this) {
-    RhythmStepKind.TAP -> DensityColors.tap
-    RhythmStepKind.HOLD -> DensityColors.hold
-    RhythmStepKind.SLIDE -> DensityColors.slide
-    RhythmStepKind.TOUCH -> DensityColors.touch
-    RhythmStepKind.BREAK -> DensityColors.breakNote
+private fun ChuniKind.color(): Color = when (this) {
+    ChuniKind.TAP -> NoteColors.tap
+    ChuniKind.HOLD -> NoteColors.hold
+    ChuniKind.SLIDE -> NoteColors.slide
+    ChuniKind.AIR -> NoteColors.air
+    ChuniKind.FLICK -> NoteColors.flick
 }
 
 /**
@@ -215,7 +222,7 @@ private fun RhythmStepKind.color(): Color = when (this) {
  */
 @Composable
 internal fun ChartRhythmTimeline(
-	  modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
     data: ChartRhythmData,
     positionMs: () -> Double,
     speedScale: Double = 1.0,
@@ -291,6 +298,8 @@ internal fun ChartRhythmTimeline(
         }
         drawLine(primary, Offset(anchorX, 0f), Offset(anchorX, size.height), 2.dp.toPx())
 
+        data.analysis?.let { drawChuniLines(it.lines, position, anchorX, pxPerMs) }
+
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
 
@@ -318,7 +327,7 @@ internal fun ChartRhythmTimeline(
                 // Keep the step around until its tail passes so the line runs to completion.
                 if (tailMs < position) continue
                 if (xAt(step.timeMs) > width + chordRingRadius) break
-                val color = step.kind.color()
+                val color = step.color
 
                 if (step.durationMs > 0.0 && step.lineSide != DurationLineSide.NONE) {
                     val lineY = if (step.lineSide == DurationLineSide.ABOVE) holdLineY else slideLineY
@@ -374,6 +383,47 @@ internal fun ChartRhythmTimeline(
     }
 }
 
+private fun DrawScope.drawChuniLines(lines: List<ChuniLine>, position: Double, anchorX: Float, pxPerMs: Float) {
+    val width = size.width
+    fun xAt(timeMs: Double) = anchorX + ((timeMs - position) * pxPerMs).toFloat()
+
+    // Clip after laying out the dashes, so crossing the playhead never
+    // resets their phase. Separate rows keep simultaneous inputs readable.
+    clipRect(left = anchorX, right = width) {
+        for (line in lines) {
+            if (line.endMs <= position) continue
+            val start = xAt(line.startMs)
+            if (start >= width) break
+            val y = when (line.lane) {
+                RhythmLane.ACTION -> 1.5.dp
+                RhythmLane.HOLD -> 5.dp
+                RhythmLane.AIR_HOLD -> 8.5.dp
+                RhythmLane.SLIDE -> 35.dp
+                RhythmLane.AIR_SLIDE -> 39.dp
+            }.toPx()
+            val color = line.lane.kind.color()
+            val split = xAt(line.dashMs)
+            val end = xAt(line.endMs)
+            if (split > start) {
+                drawLine(color.copy(alpha = .65f), Offset(start, y), Offset(split, y), 2.5.dp.toPx())
+            }
+            if (end <= split) continue
+            // Fit at least two marks into a short release. Align the last
+            // mark with the actual endpoint even when the view clips it.
+            val length = ((line.endMs - line.dashMs) * pxPerMs).toFloat()
+            val count = (length / 5.dp.toPx()).roundToInt().coerceAtLeast(2)
+            val unit = length / (count * 2 - 1)
+            val dashColor = color.copy(alpha = .85f)
+            val first = ((anchorX - split) / (2 * unit)).toInt().coerceAtLeast(0)
+            for (i in first until count) {
+                val x = split + i * 2 * unit
+                if (x >= width) break
+                drawLine(dashColor, Offset(x, y), Offset(x + unit, y), 2.5.dp.toPx())
+            }
+        }
+    }
+}
+
 /**
  * Draws the duration line of one step, clipped to the playhead and to the lane edge.
  *
@@ -395,39 +445,12 @@ private fun DrawScope.drawDurationLine(
     val endMs = step.timeMs + step.durationMs
     if (endMs <= startMs) return
 
-    when (step.lineSide) {
-        // Hold: solid body, dashed release.
-        DurationLineSide.ABOVE -> {
-            val splitMs = (endMs - HOLD_TAIL_DASH_MS).coerceAtLeast(step.timeMs)
-            drawSegment(xAt(startMs), xAt(splitMs), lineY, color, strokeWidth, clipLeft, clipRight)
-            drawSegment(
-                xAt(splitMs),
-                xAt(endMs),
-                lineY,
-                color,
-                strokeWidth,
-                clipLeft,
-                clipRight,
-                dashEffect,
-            )
-        }
-        // Slide: dashed launch beat, solid travel.
-        DurationLineSide.BELOW -> {
-            val splitMs = (step.timeMs + step.launchMs).coerceAtMost(endMs)
-            drawSegment(
-                xAt(startMs),
-                xAt(splitMs),
-                lineY,
-                color,
-                strokeWidth,
-                clipLeft,
-                clipRight,
-                dashEffect,
-            )
-            drawSegment(xAt(splitMs), xAt(endMs), lineY, color, strokeWidth, clipLeft, clipRight)
-        }
-        DurationLineSide.NONE -> Unit
-    }
+    val hold = step.lineSide == DurationLineSide.ABOVE
+    val splitMs = if (hold) (endMs - HOLD_TAIL_DASH_MS).coerceAtLeast(step.timeMs)
+        else (step.timeMs + step.launchMs).coerceAtMost(endMs)
+    val split = xAt(splitMs)
+    drawSegment(xAt(startMs), split, lineY, color, strokeWidth, clipLeft, clipRight, if (hold) null else dashEffect)
+    drawSegment(split, xAt(endMs), lineY, color, strokeWidth, clipLeft, clipRight, if (hold) dashEffect else null)
 }
 
 /** One horizontal piece of a duration line; a non-null [dashEffect] draws it dashed. */

@@ -5,11 +5,14 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import androidx.core.graphics.withSave
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import org.rhythmeta.rhymes.preview.BpmChangeFlash
 import org.rhythmeta.rhymes.preview.mai.Chart
 import org.rhythmeta.rhymes.preview.mai.ChartConstants
 import org.rhythmeta.rhymes.preview.mai.ChartKeyDensity
@@ -19,8 +22,6 @@ import org.rhythmeta.rhymes.preview.mai.PreparedChart
 import org.rhythmeta.rhymes.preview.mai.SlideNote
 import org.rhythmeta.rhymes.preview.mai.TapNote
 import org.rhythmeta.rhymes.preview.mai.TimingTimeline
-import androidx.core.graphics.withSave
-import kotlin.math.roundToInt
 
 /**
  * Frame driver for the chart stage, a direct port of the reference `MainRenderer.renderFrame`

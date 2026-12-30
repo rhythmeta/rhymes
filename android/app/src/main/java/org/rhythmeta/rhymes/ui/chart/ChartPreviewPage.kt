@@ -46,20 +46,22 @@ import kotlinx.coroutines.*
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
+import org.rhythmeta.rhymes.preview.BpmChangeFlash
+import org.rhythmeta.rhymes.preview.ChartDensityData
+import org.rhythmeta.rhymes.preview.ChartDensityLegend
+import org.rhythmeta.rhymes.preview.ChartDensityTimeline
+import org.rhythmeta.rhymes.preview.ChartRhythmData
+import org.rhythmeta.rhymes.preview.ChartRhythmTimeline
 import org.rhythmeta.rhymes.preview.chuni.ChartArt
-import org.rhythmeta.rhymes.preview.chuni.HudTitle
-import org.rhythmeta.rhymes.preview.chuni.HudPlayerArt
-import org.rhythmeta.rhymes.ui.collectibles.CollectibleImages
-import org.rhythmeta.rhymes.ui.collectibles.trophyImageBytes
-import org.rhythmeta.rhymes.preview.chuni.ChartDensityLegend as ChuniLegend
-import org.rhythmeta.rhymes.preview.chuni.ChartDensityTimeline as ChuniDensity
 import org.rhythmeta.rhymes.preview.chuni.ChartRenderer as ChuniRenderer
-import org.rhythmeta.rhymes.preview.chuni.ChartRhythmTimeline as ChuniRhythm
 import org.rhythmeta.rhymes.preview.chuni.ChartUnavailable
+import org.rhythmeta.rhymes.preview.chuni.HudPlayerArt
+import org.rhythmeta.rhymes.preview.chuni.HudTitle
 import org.rhythmeta.rhymes.preview.mai.*
-import org.rhythmeta.rhymes.preview.mai.render.BpmChangeFlash
 import org.rhythmeta.rhymes.preview.mai.render.ChartRenderer
 import org.rhythmeta.rhymes.preview.mai.render.TempoPainter
+import org.rhythmeta.rhymes.ui.collectibles.CollectibleImages
+import org.rhythmeta.rhymes.ui.collectibles.trophyImageBytes
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.chuniAjRibbon
 import ui.feice.mochi.basic.*
@@ -74,13 +76,18 @@ import ui.feice.mochi.theme.MochiTheme
 // analysis and renderer preparation scoped to the loaded difficulty.
 internal class PreviewVisuals(private val data: PreviewData) {
     val maiRenderer by lazy { ChartRenderer() }
+    val analysis = (data as? PreviewData.Chuni)?.let { it.chart.analysis(it.duration) }
     val density by lazy {
-        val source = data as PreviewData.Mai
-        ChartDensityData.from(source.chart.notes, source.duration.toDouble())
+        when (val source = data) {
+            is PreviewData.Mai -> ChartDensityData.from(source.chart.notes, source.duration.toDouble())
+            is PreviewData.Chuni -> ChartDensityData.from(requireNotNull(analysis).density)
+        }
     }
     val rhythm by lazy {
-        val source = data as PreviewData.Mai
-        ChartRhythmData.from(source.chart, source.timeline)
+        when (val source = data) {
+            is PreviewData.Mai -> ChartRhythmData.from(source.chart, source.timeline)
+            is PreviewData.Chuni -> ChartRhythmData.from(requireNotNull(analysis))
+        }
     }
 
     private data class StageKey(val art: ChartArt, val width: Float, val height: Float, val name: String, val rating: Double)
@@ -248,18 +255,10 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
             item { Density(clock, false) }
             item {
                 val scale = options.rhythm / if (options.keep) options.speed * (if (!options.mai && clock.boost) 1.5f else 1f) else 1f
-                when (clock.data) {
-                    is PreviewData.Mai -> {
-                        ChartRhythmTimeline(data = clock.visuals.rhythm,
-                            positionMs = { clock.position }, speedScale = scale, isPlaying = clock.playing)
-                    }
-                    is PreviewData.Chuni -> {
-                        ChuniRhythm(data = requireNotNull(clock.analysis), positionMs = { clock.position },
-                            speedScale = scale, isPlaying = clock.playing)
-                    }
-                }
+                ChartRhythmTimeline(data = clock.visuals.rhythm,
+                    positionMs = { clock.position }, speedScale = scale, isPlaying = clock.playing)
             }
-            item { if (options.mai) ChartDensityLegend() else ChuniLegend() }
+            item { ChartDensityLegend(clock.visuals.density.style) }
             if (clock.audioError || clock.data.track == null) item {
                 MochiListSection {
                     if (clock.audioError) MochiListRow(appString(R.string.text_audio_failed_to_load_tap_to_retry), onClick = { clock.attempt++ })
@@ -453,13 +452,17 @@ private fun MaiStage(data: PreviewData.Mai, clock: PreviewPlayback, options: Pre
 
 @Composable
 private fun Density(clock: PreviewPlayback, full: Boolean, modifier: Modifier = Modifier, reveal: () -> Unit = {}) {
-    val start: (Double) -> Unit = { reveal(); clock.scrub(it) }
-    when (clock.data) {
-        is PreviewData.Mai -> ChartDensityTimeline(clock.visuals.density,
-            { clock.position }, start, clock::scrub, clock::finish, modifier = modifier, onDarkBackground = full, enabled = !clock.waiting)
-        is PreviewData.Chuni -> ChuniDensity(requireNotNull(clock.analysis).density,
-            { clock.position }, start, clock::scrub, clock::finish, modifier = modifier, enabled = !clock.waiting, onDarkBackground = full)
-    }
+    ChartDensityTimeline(
+        data = clock.visuals.density,
+        positionMs = { clock.position },
+        onScrubStart = { reveal(); clock.scrub(it) },
+        onScrub = clock::scrub,
+        onScrubEnd = clock::finish,
+        modifier = modifier,
+        enabled = !clock.waiting,
+        onDarkBackground = full,
+    )
+
 }
 
 @Composable

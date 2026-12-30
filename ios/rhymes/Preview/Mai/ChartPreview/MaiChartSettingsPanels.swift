@@ -16,8 +16,8 @@ struct MaiChartSpeedSettingsPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: MaiChartSettingsBinder {
-        MaiChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<MaiChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {
@@ -80,8 +80,8 @@ struct MaiChartDisplaySettingsPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: MaiChartSettingsBinder {
-        MaiChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<MaiChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {
@@ -112,7 +112,7 @@ struct MaiChartDisplaySettingsPanel: View {
                 ]
             )
 
-            MaiChartSettingsGroup(title: String(localized: "chart.preview.settings.effects")) {
+            ChartSettingsGroup(title: String(localized: "chart.preview.settings.effects")) {
                 Toggle(
                     String(localized: "chart.preview.settings.slideRotation"),
                     isOn: binder.binding(\.slideRotation)
@@ -139,7 +139,7 @@ struct MaiChartDisplaySettingsPanel: View {
                 )
             }
 
-            MaiChartSettingsGroup(title: String(localized: "chart.preview.settings.counts")) {
+            ChartSettingsGroup(title: String(localized: "chart.preview.settings.counts")) {
                 Toggle(
                     String(localized: "chart.preview.settings.noteTotal"),
                     isOn: binder.binding(\.showNoteTotal)
@@ -160,8 +160,8 @@ struct MaiChartAudioSettingsPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: MaiChartSettingsBinder {
-        MaiChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<MaiChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {

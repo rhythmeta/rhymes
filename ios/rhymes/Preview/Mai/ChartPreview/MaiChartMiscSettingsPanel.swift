@@ -6,7 +6,7 @@ struct MaiChartMiscSettingsPanel: View {
     @State private var expanded = false
 
     var body: some View {
-        let binder = MaiChartSettingsBinder(settings: settings, onChange: onChange)
+        let binder = ChartSettingsBinder(settings: settings, onChange: onChange)
         MaiChartSettingsCard(
             title: String(localized: "chart.preview.settings.misc"),
             systemImage: "slider.horizontal.3",

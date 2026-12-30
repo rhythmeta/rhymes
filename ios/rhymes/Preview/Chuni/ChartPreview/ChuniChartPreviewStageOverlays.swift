@@ -47,7 +47,7 @@ struct ChuniChartPreviewStageOverlay: View {
 /// Streaming music download percentage and transfer rate, shown at the stage's bottom-left like
 /// maimaid and Android. Plain white text so the stage stays readable through it.
 struct ChuniChartMusicDownloadOverlay: View {
-    let progress: ChuniChartDownloadProgress
+    let progress: ChartDownloadProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

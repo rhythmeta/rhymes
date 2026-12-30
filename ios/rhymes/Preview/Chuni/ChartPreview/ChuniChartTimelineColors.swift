@@ -103,9 +103,6 @@ nonisolated enum ChuniChartTimelineColors {
             : Color(.sRGB, red: 0.0, green: 122.0 / 255.0, blue: 1.0, opacity: 1)
     }
 
-    /// Text drawn on top of `primary` (the current-time badge).
-    static var onPrimary: Color { Color.white }
-
     /// Base colour of the BPM readout and other primary text as concrete components, so the BPM
     /// flash can blend into it (Android `onSurface`: black on light, white on dark).
     static func activeRGB(for scheme: ColorScheme) -> ChuniChartRGBAColor {

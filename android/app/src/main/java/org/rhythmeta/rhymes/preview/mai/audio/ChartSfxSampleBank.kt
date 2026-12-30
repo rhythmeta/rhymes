@@ -13,10 +13,9 @@ import org.rhythmeta.rhymes.preview.mai.ChartSfxKind
  * cannot silence the layer.
  */
 class ChartSfxSampleBank private constructor(
-    override val sampleRate: Int,
     private val samples: Map<ChartSfxKind, ShortArray>,
-) : SfxSampleBank {
-    override fun sample(kind: ChartSfxKind): ShortArray? = samples[kind]
+) {
+    fun sample(kind: ChartSfxKind): ShortArray? = samples[kind]
 
     companion object {
         private const val TAG = "ChartSfxSampleBank"
@@ -35,7 +34,7 @@ class ChartSfxSampleBank private constructor(
                     Log.w(TAG, "Unable to load ${kind.assetName}", error)
                 }
             }
-            return ChartSfxSampleBank(sampleRate, loaded)
+            return ChartSfxSampleBank(loaded)
         }
 
         private class Wav(val sampleRate: Int, val samples: ShortArray)

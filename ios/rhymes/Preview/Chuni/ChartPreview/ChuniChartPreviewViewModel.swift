@@ -74,7 +74,7 @@ final class ChuniChartPreviewViewModel {
         return false
     }
 
-    var downloadProgress: ChuniChartDownloadProgress? { audioEngine.downloadProgress }
+    var downloadProgress: ChartDownloadProgress? { audioEngine.downloadProgress }
 
     private let jacketURL: URL?
 

@@ -35,7 +35,6 @@ nonisolated enum ChuniChartRenderConstants {
 
     static let mineClockUpper = 49
     static let judgeLift: Float = -65
-    static let farLift: Float = -550
 }
 
 /// One note marker or ribbon segment placed in the painter's-order layer stack.

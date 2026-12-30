@@ -26,7 +26,7 @@ final class MaiChartPreviewViewModel {
     private var maidata = ""
     private var selectionTask: Task<Void, Never>?
     private(set) var hasAudioAsset = false
-    private(set) var downloadProgress: MaiTrackDownloadProgress?
+    private(set) var downloadProgress: ChartDownloadProgress?
     private(set) var coverImage: MaiChartImage?
     private(set) var sensorImage: MaiChartImage? = MaiChartImageLoader.sensorImage()
 

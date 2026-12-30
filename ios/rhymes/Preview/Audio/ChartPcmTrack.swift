@@ -1,27 +1,6 @@
 import AVFoundation
 import Foundation
 import os
-import Shared
-
-/// Read-only random access to the decoded music PCM cache. Frames are interleaved stereo 16-bit,
-/// addressed by music frame so seeking never has to rewind a decoder by hand.
-nonisolated protocol ChuniChartPcmFrameSource: AnyObject {
-    var frameCount: Int64 { get }
-
-    /// False while a background decoder may still deliver frames (used for starvation metrics).
-    var isComplete: Bool { get }
-
-    /// Reads up to `frames` frames starting at `startFrame`; returns the frames actually written.
-    func readFrames(startFrame: Int64, into out: inout [Int16], outOffset: Int, frames: Int) -> Int
-
-    func close()
-}
-
-nonisolated extension ChuniChartPcmFrameSource {
-    var isComplete: Bool { true }
-
-    func close() {}
-}
 
 /// Structural completeness check for the Ogg container. `stb_vorbis` happily returns the frames it
 /// decoded so far for a truncated stream, so the software fallback validates every page's declared
@@ -66,15 +45,14 @@ nonisolated enum ChuniChartPcmConversion {
     }
 }
 
-/// Thread-safe, append-only store for interleaved stereo 16-bit samples (port of maimaid's
-/// `ChuniChartPcmChunkBuffer`).
+/// Thread-safe, append-only store for interleaved stereo 16-bit samples.
 ///
 /// The decode task appends while the audio thread reads, so every access is guarded by one lock;
 /// both operations are pure array copies, which keeps the audio thread's critical section far below
 /// one output buffer. The buffer is append-only (and therefore unbounded for a whole track) because
 /// a fixed ring would force decoder backpressure and would make "seek anywhere" impossible without
 /// a full decoder restart.
-nonisolated final class ChuniChartPcmChunkBuffer: @unchecked Sendable {
+nonisolated final class ChartPcmChunkBuffer: @unchecked Sendable {
     static let defaultChunkSamples = 1 << 15
 
     private struct Storage: Sendable {
@@ -88,7 +66,7 @@ nonisolated final class ChuniChartPcmChunkBuffer: @unchecked Sendable {
     private let chunkSamples: Int
     private let lock: OSAllocatedUnfairLock<Storage>
 
-    init(chunkSamples: Int = ChuniChartPcmChunkBuffer.defaultChunkSamples) {
+    init(chunkSamples: Int = ChartPcmChunkBuffer.defaultChunkSamples) {
         let size = max(1, chunkSamples)
         self.chunkSamples = size
         lock = OSAllocatedUnfairLock(initialState: Storage(current: [Int16](repeating: 0, count: size)))
@@ -172,23 +150,12 @@ nonisolated final class ChuniChartPcmChunkBuffer: @unchecked Sendable {
     }
 }
 
-/// Decodes a downloaded Ogg Vorbis track from the cache into memory on a background task and
-/// exposes the growing PCM buffer to the mixer.
-///
-/// Primary decoder: `AVAudioFile` (native Ogg Vorbis support on iOS 26+ / macOS). It decodes
-/// progressively: `awaitReady` returns after a short lead is decoded and the mixer simply reads
-/// whatever is available afterwards. A seek past the decoded frontier restarts `AVAudioFile` at the
-/// target frame.
-///
-/// Fallback decoder: the bundled `stb_vorbis` C helper (`chunithm_decode_vorbis`), used when
-/// `AVAudioFile` cannot open/read the file (notably the iOS simulator runtime, whose AVFoundation
-/// has no Vorbis decoder). It decodes the whole file into memory at once.
-nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked Sendable {
+/// Both codecs feed interleaved stereo PCM into the same seekable buffer.
+/// Vorbis can fall back to a full-file software decode if AVAudioFile cannot read it.
+nonisolated final class ChartPcmTrack: @unchecked Sendable {
     /// Lead time decoded before playback is allowed to start.
     static let prerollMs: Int64 = 400
-    /// Generous budget: the AVAudioFile path normally needs well under a second, and the software
-    /// fallback decodes the whole file before publishing any frames.
-    private static let readyTimeout: Duration = .seconds(15)
+    enum Codec { case mp3, vorbis }
     private static let decodeChunkFrames: AVAudioFrameCount = 16_384
 
     private struct State: Sendable {
@@ -204,10 +171,12 @@ nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked
     }
 
     private let url: URL
-    private let buffer = ChuniChartPcmChunkBuffer()
+    private let codec: Codec
+    private let buffer = ChartPcmChunkBuffer()
     private let lock = OSAllocatedUnfairLock(initialState: State())
 
-    init(url: URL) {
+    init(url: URL, codec: Codec) {
+        self.codec = codec
         self.url = url
     }
 
@@ -256,13 +225,14 @@ nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked
 
     /// Suspends until the format is known and a short lead is decoded, or the track failed.
     func awaitReady() async -> Bool {
-        let deadline = ContinuousClock.now + Self.readyTimeout
+        let timeout: Duration = codec == .vorbis ? .seconds(15) : .milliseconds(3_000)
+        let deadline = ContinuousClock.now + timeout
         while true {
             let snapshot = lock.withLockUnchecked { $0 }
             if snapshot.failure != nil || snapshot.isClosed { return false }
             let prerollFrames = Int64(snapshot.sampleRate) * Self.prerollMs / 1000
             if snapshot.sampleRate > 0, buffer.availableFrames >= prerollFrames { return true }
-            if snapshot.isComplete { return snapshot.sampleRate > 0 && buffer.availableFrames > 0 }
+            if snapshot.isComplete { return codec == .mp3 || (snapshot.sampleRate > 0 && buffer.availableFrames > 0) }
             if ContinuousClock.now >= deadline {
                 // A slow decode may not have delivered a full preroll in time; start with what is
                 // decoded if anything at all is available.
@@ -295,15 +265,53 @@ nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked
     // MARK: - Decoding
 
     private func decodeLoop() async {
-        if await decodeWithAVAudioFile() { return }
+        if codec == .mp3 { return await decodeMP3() }
+        if await decodeVorbisWithAVAudioFile() { return }
         if lock.withLockUnchecked({ $0.isClosed }) { return }
         decodeWithSoftwareVorbis()
+    }
+
+    private func decodeMP3() async {
+        do {
+            let file = try AVAudioFile(forReading: url)
+            let format = file.processingFormat
+            let rate = Int(format.sampleRate.rounded())
+            guard rate > 0 else {
+                throw MaiChartSfxSampleError(message: "Invalid sample rate for \(url.lastPathComponent)")
+            }
+            let length = file.length
+            lock.withLockUnchecked { state in
+                state.sampleRate = rate
+                state.declaredFrameCount = length
+                state.durationMs = length > 0 ? Double(length) * 1000.0 / Double(rate) : 0
+            }
+            guard let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: Self.decodeChunkFrames) else {
+                throw MaiChartSfxSampleError(message: "Unable to allocate a decode buffer")
+            }
+            let channels = Int(format.channelCount)
+            while true {
+                if lock.withLockUnchecked({ $0.isClosed }) { break }
+                if let target = takePendingSeek() {
+                    file.framePosition = min(max(0, target), file.length)
+                    buffer.resetAt(startFrame: file.framePosition)
+                }
+                pcm.frameLength = 0
+                try file.read(into: pcm, frameCount: Self.decodeChunkFrames)
+                if pcm.frameLength == 0 { break }
+                append(pcm, channels: channels)
+                // Keep the cooperative pool responsive while decoding several megabytes.
+                await Task.yield()
+            }
+            lock.withLockUnchecked { $0.isComplete = true }
+        } catch {
+            markFailure(error.localizedDescription)
+        }
     }
 
     /// Returns true when the track was decoded (or the track was closed); false when AVAudioFile
     /// could not decode anything, in which case nothing has been published and the caller falls back
     /// to `stb_vorbis`.
-    private func decodeWithAVAudioFile() async -> Bool {
+    private func decodeVorbisWithAVAudioFile() async -> Bool {
         do {
             let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
             let format = file.processingFormat
@@ -449,19 +457,26 @@ nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked
         guard let channelData = source.floatChannelData else { return }
         let frames = Int(source.frameLength)
         guard frames > 0, channels > 0 else { return }
+        // The MP3 path rounds in Float at 32767, Vorbis in Double at 32768.
+        func sample(_ value: Float) -> Int16 {
+            if codec == .vorbis { return ChuniChartPcmConversion.int16Sample(value) }
+            let scaled = (value * 32_767.0).rounded()
+            guard scaled.isFinite else { return 0 }
+            return Int16(clamping: Int(max(-32_768.0, min(32_767.0, scaled))))
+        }
         var stereo = [Int16](repeating: 0, count: frames * 2)
         let left = channelData[0]
         if channels == 1 {
             for frame in 0..<frames {
-                let value = ChuniChartPcmConversion.int16Sample(left[frame])
+                let value = sample(left[frame])
                 stereo[frame * 2] = value
                 stereo[frame * 2 + 1] = value
             }
         } else if channels == 2 {
             let right = channelData[1]
             for frame in 0..<frames {
-                stereo[frame * 2] = ChuniChartPcmConversion.int16Sample(left[frame])
-                stereo[frame * 2 + 1] = ChuniChartPcmConversion.int16Sample(right[frame])
+                stereo[frame * 2] = sample(left[frame])
+                stereo[frame * 2 + 1] = sample(right[frame])
             }
         } else {
             for frame in 0..<frames {
@@ -469,7 +484,7 @@ nonisolated final class ChuniChartPcmTrack: ChuniChartPcmFrameSource, @unchecked
                 for channel in 0..<channels {
                     sum += channelData[channel][frame]
                 }
-                let value = ChuniChartPcmConversion.int16Sample(sum / Float(channels))
+                let value = sample(sum / Float(channels))
                 stereo[frame * 2] = value
                 stereo[frame * 2 + 1] = value
             }

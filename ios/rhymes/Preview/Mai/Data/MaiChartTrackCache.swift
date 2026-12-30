@@ -138,7 +138,7 @@ final class MaiChartTrackCache {
     /// main actor with streaming progress (received/total bytes + a short-window speed estimate).
     func trackFile(
         for asset: MaiAudioAsset,
-        onProgress: @escaping @MainActor (MaiTrackDownloadProgress) -> Void
+        onProgress: @escaping @MainActor (ChartDownloadProgress) -> Void
     ) async throws -> URL {
         let destination = fileURL(for: asset)
         if await matches(destination, asset: asset) {
@@ -159,7 +159,7 @@ final class MaiChartTrackCache {
     /// know the file is missing (the ZIP export re-uses the same path).
     func download(
         _ asset: MaiAudioAsset,
-        onProgress: @escaping @MainActor (MaiTrackDownloadProgress) -> Void
+        onProgress: @escaping @MainActor (ChartDownloadProgress) -> Void
     ) async throws -> URL {
         let destination = fileURL(for: asset)
         let reporter = MaiChartTrackProgressReporter(handler: onProgress)
@@ -219,11 +219,11 @@ final class MaiChartTrackCache {
     }
 }
 
-/// Turns the raw byte counters of `URLSession` into the UI's `MaiTrackDownloadProgress`, including the
+/// Turns the raw byte counters of `URLSession` into the UI's `ChartDownloadProgress`, including the
 /// short-window speed estimate. Main-actor isolated so the reported numbers stay ordered.
 @MainActor
 private final class MaiChartTrackProgressReporter {
-    private let handler: @MainActor (MaiTrackDownloadProgress) -> Void
+    private let handler: @MainActor (ChartDownloadProgress) -> Void
 
     private var windowStart = ContinuousClock.now
     private var windowBytes: Int64 = 0
@@ -231,7 +231,7 @@ private final class MaiChartTrackProgressReporter {
     private var lastReport = ContinuousClock.now
     private var speed: Int64 = 0
 
-    init(handler: @escaping @MainActor (MaiTrackDownloadProgress) -> Void) {
+    init(handler: @escaping @MainActor (ChartDownloadProgress) -> Void) {
         self.handler = handler
     }
 
@@ -253,7 +253,7 @@ private final class MaiChartTrackProgressReporter {
         if now - lastReport < .milliseconds(80) && receivedBytes != totalBytes { return }
         lastReport = now
         handler(
-            MaiTrackDownloadProgress(
+            ChartDownloadProgress(
                 receivedBytes: receivedBytes,
                 totalBytes: totalBytes,
                 bytesPerSecond: speed

@@ -435,8 +435,8 @@ nonisolated enum MaiChartRhythmPainter {
         let textRight = anchorX - bpmGap
         guard textRight > 0 else { return }
 
-        let captionWidth = MaiChartTimelineText.width(bpmCaption, size: textSizes.bpmCaption, in: context)
-        MaiChartTimelineText.draw(
+        let captionWidth = ChartTimelineText.width(bpmCaption, size: textSizes.bpmCaption, in: context)
+        ChartTimelineText.draw(
             bpmCaption,
             left: textRight - captionWidth,
             baseline: bpmCaptionBaseline,
@@ -446,8 +446,8 @@ nonisolated enum MaiChartRhythmPainter {
         )
 
         let value = formatBpm(data.bpmAt(position))
-        let valueWidth = MaiChartTimelineText.width(value, size: textSizes.bpmValue, in: context)
-        MaiChartTimelineText.draw(
+        let valueWidth = ChartTimelineText.width(value, size: textSizes.bpmValue, in: context)
+        ChartTimelineText.draw(
             value,
             left: textRight - valueWidth,
             baseline: bpmValueBaseline,
@@ -519,7 +519,7 @@ nonisolated enum MaiChartRhythmPainter {
             }
 
             if isCurrent || dotX >= lastNumberX + numberGap {
-                MaiChartTimelineText.drawCentered(
+                ChartTimelineText.drawCentered(
                     formatDivisor(step.divisor),
                     center: CGPoint(x: dotX, y: dotCenterY),
                     size: textSizes.number,

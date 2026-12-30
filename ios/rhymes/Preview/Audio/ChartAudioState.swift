@@ -1,7 +1,7 @@
 import Foundation
 
 /// State of the preview's music track as seen by the UI (port of Android `ChartAudioState`).
-nonisolated enum ChuniChartAudioStateKind: Equatable, Sendable {
+nonisolated enum ChartAudioState: Equatable, Sendable {
     case idle
     case preparing
     /// The decoded track is ready to play; `durationMs` is the decoded track length in milliseconds.
@@ -12,18 +12,12 @@ nonisolated enum ChuniChartAudioStateKind: Equatable, Sendable {
         if case .ready = self { return true }
         return false
     }
-
-    /// Failure message when `failed`, otherwise nil.
-    var failureMessage: String? {
-        if case let .failed(message) = self { return message }
-        return nil
-    }
 }
 
-/// Live download statistics published while the whole `.ogg` is being fetched into the cache.
+/// Live download statistics published while fetching a track.
 ///
 /// Mirrors Android `TrackDownloadProgress`; `receivedBytes`/`bytesPerSecond` are bytes (not bits).
-nonisolated struct ChuniChartDownloadProgress: Equatable, Sendable {
+nonisolated struct ChartDownloadProgress: Equatable, Sendable {
     var receivedBytes: Int64
     var totalBytes: Int64
     var bytesPerSecond: Int64

@@ -56,13 +56,6 @@ nonisolated final class MaiChartCanvas {
         graphics.translateBy(x: -pivotX, y: -pivotY)
     }
 
-    func withRotation(degrees: CGFloat, pivotX: CGFloat, pivotY: CGFloat, _ body: (MaiChartCanvas) -> Void) {
-        withSave { canvas in
-            canvas.rotate(degrees: degrees, pivotX: pivotX, pivotY: pivotY)
-            body(canvas)
-        }
-    }
-
     func clipPath(_ path: Path, evenOdd: Bool = false) {
         graphics.clip(to: path, style: FillStyle(eoFill: evenOdd))
     }
@@ -105,10 +98,6 @@ nonisolated final class MaiChartCanvas {
 
     func drawRect(_ rect: CGRect, _ paint: MaiChartPaint) {
         drawPath(Path(rect), paint)
-    }
-
-    func drawOval(_ rect: CGRect, _ paint: MaiChartPaint) {
-        drawPath(Path(ellipseIn: rect), paint)
     }
 
     func drawCircle(centerX: CGFloat, centerY: CGFloat, radius: CGFloat, _ paint: MaiChartPaint) {

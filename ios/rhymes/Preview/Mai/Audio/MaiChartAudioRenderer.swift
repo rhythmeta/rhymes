@@ -2,25 +2,6 @@ import AVFoundation
 import Foundation
 import os
 
-// MARK: - Host time
-
-/// Converts the audio graph's render timestamps into the monotonic nanosecond clock the chart clock
-/// runs on. `AudioTimeStamp.mHostTime` is `mach_absolute_time` ticks, and `CLOCK_UPTIME_RAW` is the
-/// same time base expressed in nanoseconds, so both can be mixed without an extra epoch.
-nonisolated enum MaiChartAudioHostTime {
-    static func nanos(from timestamp: AudioTimeStamp) -> Int64 {
-        guard timestamp.mFlags.contains(.hostTimeValid) else { return nowNanos() }
-        var info = mach_timebase_info_data_t()
-        guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom != 0 else { return nowNanos() }
-        let ticks = timestamp.mHostTime
-        return Int64(ticks * UInt64(info.numer) / UInt64(info.denom))
-    }
-
-    static func nowNanos() -> Int64 {
-        Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
-    }
-}
-
 // MARK: - Commands and control state
 
 /// Everything that has to reach the mixer: only the audio render callback may mutate the mixer, so
@@ -34,129 +15,6 @@ nonisolated enum MaiChartAudioCommand: Sendable {
     case restoreLoop
 }
 
-/// Lock-guarded control block shared by the UI thread (writer) and the audio render callback
-/// (reader). Values the mixer needs on every buffer live here so the callback takes the lock exactly
-/// once per buffer, and the critical sections are field copies only — never blocking work.
-nonisolated final class MaiChartAudioControl: @unchecked Sendable {
-    struct Snapshot: Sendable {
-        var musicVolume: Float = 1
-        var answerVolume: Float = 1
-        var judgeVolume: Float = 1
-        var sfxEnabled = true
-        var playbackSpeed: Float = 1
-        var mixPlaying = false
-
-        /// MaiChart clock, seeded by the render callback. Optional because the sample rate is only known
-        /// once the track format has been decoded.
-        var clock: MaiChartAudioClock?
-
-        /// MaiChart position published the moment a seek is requested, so the UI never shows the old
-        /// position while the render thread catches up (the reference engine does the same).
-        var requestedSeekPositionMs: Double = 0
-        var requestedSeekToken: UInt64 = 0
-        var appliedSeekToken: UInt64 = 0
-        var seekGeneration: UInt64 = 0
-
-        var commands: [MaiChartAudioCommand] = []
-    }
-
-    private let lock = OSAllocatedUnfairLock(initialState: Snapshot())
-
-    var snapshot: Snapshot { lock.withLockUnchecked { $0 } }
-
-    func mutate<T>(_ body: (inout Snapshot) -> T) -> T { lock.withLockUnchecked(body) }
-
-    /// Copies the control values and clears the command mailbox in one critical section. The drained
-    /// array keeps its storage, so the callback never has to allocate for the hand-off itself.
-    func beginBuffer() -> Snapshot {
-        lock.withLockUnchecked { state in
-            let drained = state
-            if !state.commands.isEmpty { state.commands = [] }
-            return drained
-        }
-    }
-
-    /// Releases the clock and the mailbox but keeps the user's mix settings (volume, speed, mute).
-    func resetTransport() {
-        lock.withLockUnchecked { state in
-            state.commands = []
-            state.clock = nil
-            state.mixPlaying = false
-            state.requestedSeekPositionMs = 0
-            state.requestedSeekToken = 0
-            state.appliedSeekToken = 0
-            state.seekGeneration = 0
-        }
-    }
-}
-
-// MARK: - Render-thread scratch
-
-/// Mutable state owned exclusively by the audio render callback.
-nonisolated final class MaiChartRenderThreadState: @unchecked Sendable {
-    var timestampCounter = 0
-    /// Set for the first rendered buffer after play/seek so the clock is seeded immediately instead of
-    /// one poll interval into playback (which would leave the chart at 0 while the music already runs).
-    var needsClockSeed = true
-    var mixScratch: [Float]
-
-    init(maxOutputFrames: Int) {
-        mixScratch = [Float](repeating: 0, count: max(1, maxOutputFrames) * 2)
-    }
-}
-
-// MARK: - Graph
-
-/// One prepared audio graph. Everything except `engine`/`sourceNode` (touched from the UI thread while
-/// the graph is being created or torn down) is driven exclusively by the render callback.
-nonisolated private final class MaiChartAudioGraph: @unchecked Sendable {
-    let engine: AVAudioEngine
-    let sourceNode: AVAudioSourceNode
-    let mixer: MaiChartMixer
-    let stream: MaiChartPcmStream
-    let resampler: MaiChartPlaybackResampler
-    let bank: MaiChartSfxSampleBank
-    let sampleRate: Int
-
-    init(
-        engine: AVAudioEngine,
-        sourceNode: AVAudioSourceNode,
-        mixer: MaiChartMixer,
-        stream: MaiChartPcmStream,
-        resampler: MaiChartPlaybackResampler,
-        bank: MaiChartSfxSampleBank,
-        sampleRate: Int
-    ) {
-        self.engine = engine
-        self.sourceNode = sourceNode
-        self.mixer = mixer
-        self.stream = stream
-        self.resampler = resampler
-        self.bank = bank
-        self.sampleRate = sampleRate
-    }
-
-    var isRunning: Bool { engine.isRunning }
-
-    func start() throws {
-        guard !engine.isRunning else { return }
-        try engine.start()
-    }
-
-    func pause() {
-        if engine.isRunning { engine.pause() }
-    }
-
-    func teardown() {
-        if engine.isRunning { engine.pause() }
-        engine.stop()
-        engine.disconnectNodeOutput(sourceNode)
-        engine.detach(sourceNode)
-        mixer.release()
-        stream.close()
-    }
-}
-
 // MARK: - Renderer
 
 /// PCM music + SFX renderer for the chart preview.
@@ -168,7 +26,7 @@ nonisolated private final class MaiChartAudioGraph: @unchecked Sendable {
 /// reported player position.
 ///
 /// Threading: the UI thread only publishes commands (`play`/`pause`/`seek`/settings) through
-/// `MaiChartAudioControl` and reads `chartPositionMs`; it never touches the mixer. The render callback
+/// `ChartAudioControl` and reads `chartPositionMs`; it never touches the mixer. The render callback
 /// drains that mailbox and is the single writer of all mixer, resampler and clock state.
 nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
     private static let fallbackSampleRate = 48_000
@@ -181,7 +39,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
     /// `@unchecked Sendable` is deliberate: `MaiChartAudioEvent` is the reference engine's mutable event
     /// class, and every access to this state happens inside `stateLock`.
     private struct RendererState: @unchecked Sendable {
-        var graph: MaiChartAudioGraph?
+        var graph: ChartAudioGraph?
         var isReady = false
         var preparedKey: String?
         var generation: UInt64 = 0
@@ -200,18 +58,9 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         var pendingSeek: (chartTimeMs: Double, playAfterSeek: Bool)?
     }
 
-    private struct SessionState {
-        var isActivated = false
-        var category: AVAudioSession.Category = .soloAmbient
-        var mode: AVAudioSession.Mode = .default
-        var options: AVAudioSession.CategoryOptions = []
-    }
-
-    private let control = MaiChartAudioControl()
+    private let control = ChartAudioControl<MaiChartAudioCommand>()
     private let stateLock = OSAllocatedUnfairLock(initialState: RendererState())
-    private let sessionLock = NSLock()
-    private var session = SessionState()
-    private var lastErrorDescription: String?
+    private let audioSession = ChartAudioSession()
 
     // MARK: - Lifecycle
 
@@ -221,7 +70,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         let current = stateLock.withLockUnchecked { $0 }
         if current.isReady, current.preparedKey == key, current.graph != nil { return true }
 
-        let stale = stateLock.withLockUnchecked { state -> MaiChartAudioGraph? in
+        let stale = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             let previous = state.graph
             state.graph = nil
             state.isReady = false
@@ -236,12 +85,11 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         control.resetTransport()
         let generation = stateLock.withLockUnchecked { $0.generation }
 
-        let stream = MaiChartPcmStream(url: fileURL)
+        let stream = ChartPcmTrack(url: fileURL, codec: .mp3)
         stream.start()
         let ready = await stream.awaitReady()
         guard ready, stream.sampleRate > 0 else {
             stream.close()
-            lastErrorDescription = stream.failureDescription ?? "Unable to decode the chart track"
             return false
         }
         guard stateLock.withLockUnchecked({ $0.generation }) == generation else {
@@ -258,7 +106,6 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         }
         guard let graph = makeGraph(stream: stream, bank: bank, sampleRate: sampleRate) else {
             stream.close()
-            lastErrorDescription = "Unable to start the audio graph for the chart track"
             return false
         }
         let duration = stream.durationMs > 0 ? stream.durationMs : 0
@@ -277,20 +124,19 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         }
         let initialSpeed = control.snapshot.playbackSpeed
         control.mutate { state in
-            var clock = MaiChartAudioClock(sampleRate: sampleRate)
+            var clock = ChartAudioClock(sampleRate: sampleRate, maximumSpeed: 2)
             // The speed may have been set while the track was still decoding; the clock has to start
             // at that rate or the chart would run at 1x against a faster music stream.
-            clock.setSpeed(initialSpeed, nanoTime: MaiChartAudioHostTime.nowNanos())
+            clock.setSpeed(initialSpeed, nanoTime: ChartAudioHostTime.nowNanos())
             state.clock = clock
             // `play()` may already have started the graph (it is latched before the track is ready);
             // seed the clock as playing so the first timestamp anchors a running clock.
             if state.mixPlaying {
-                state.clock?.setPlaying(true, nanoTime: MaiChartAudioHostTime.nowNanos())
+                state.clock?.setPlaying(true, nanoTime: ChartAudioHostTime.nowNanos())
             }
         }
         publishEvents()
         flushLatchedRequests()
-        lastErrorDescription = nil
         return true
     }
 
@@ -310,7 +156,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
 
     /// Tears the audio graph down; called when the preview page goes away.
     func release() {
-        let graph = stateLock.withLockUnchecked { state -> MaiChartAudioGraph? in
+        let graph = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             let stale = state.graph
             state.graph = nil
             state.isReady = false
@@ -323,7 +169,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         }
         graph?.teardown()
         control.resetTransport()
-        deactivateSession()
+        audioSession.deactivate()
     }
 
     // MARK: - Transport
@@ -334,24 +180,19 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
             return (state.graph, state.isReady)
         }
         guard let graph = snapshot.0, snapshot.1 else { return }
-        activateSessionIfNeeded()
+        audioSession.activateIfNeeded()
         control.mutate { $0.commands.append(.play) }
-        do {
-            try graph.start()
-            lastErrorDescription = nil
-        } catch {
-            lastErrorDescription = "Unable to start audio playback: \(error.localizedDescription)"
-        }
+        try? graph.start()
     }
 
     func pause() {
-        let graph = stateLock.withLockUnchecked { state -> MaiChartAudioGraph? in
+        let graph = stateLock.withLockUnchecked { state -> ChartAudioGraph? in
             state.desiredPlaying = false
             return state.graph
         }
         control.mutate { state in
             state.mixPlaying = false
-            state.clock?.setPlaying(false, nanoTime: MaiChartAudioHostTime.nowNanos())
+            state.clock?.setPlaying(false, nanoTime: ChartAudioHostTime.nowNanos())
         }
         guard let graph else { return }
         // Stopping the engine stops the render callback, so the clock is frozen here and the queued
@@ -397,12 +238,8 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         }
         if playAfterSeek {
             stateLock.withLockUnchecked { $0.desiredPlaying = true }
-            activateSessionIfNeeded()
-            do {
-                try graph.start()
-            } catch {
-                lastErrorDescription = "Unable to start audio playback: \(error.localizedDescription)"
-            }
+            audioSession.activateIfNeeded()
+            try? graph.start()
         }
     }
 
@@ -469,7 +306,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         let live = control.snapshot
         if live.requestedSeekToken > live.appliedSeekToken { return live.requestedSeekPositionMs }
         guard let clock = live.clock else { return 0 }
-        let frame = Int64(max(0, clock.positionFrameAt(MaiChartAudioHostTime.nowNanos()).rounded(.down)))
+        let frame = Int64(max(0, clock.positionFrameAt(ChartAudioHostTime.nowNanos()).rounded(.down)))
         let chart = MaiAudioTimeline.chartTimeForFrame(
             frame,
             leadInMs: state.leadInMs,
@@ -478,25 +315,6 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
         )
         let limit = state.chartDurationMs > 0 ? state.chartDurationMs : Double.greatestFiniteMagnitude
         return min(max(0, chart), limit)
-    }
-
-    /// One-line diagnostics for debug logging.
-    var debugSummary: String {
-        let state = stateLock.withLockUnchecked { $0 }
-        guard let graph = state.graph else {
-            let error = lastErrorDescription.map { " error=\($0)" } ?? ""
-            return "pcm=not-ready\(error)"
-        }
-        let stats = graph.mixer.stats
-        let live = control.snapshot
-        let speed = live.playbackSpeed
-        return "pcm sr=\(graph.sampleRate) due=\(stats.eventsDue) mixed=\(stats.eventsMixed) "
-            + "starved=\(stats.starvedBuffers) decodeDone=\(graph.stream.isComplete) "
-            + "muted=\(stats.eventsMuted) noSample=\(stats.eventsWithoutSamples) "
-            + "maxFrameError=\(stats.maxFrameError) maxVoices=\(stats.maxVoices) "
-            + "evictions=\(stats.voiceEvictions) hardStops=\(stats.voiceHardStops) "
-            + "sfxSamples=\(graph.bank.loadedKinds.count)/\(MaiChartSfxKind.allCases.count) "
-            + "speed=\(speed) seekLatched=\(live.requestedSeekToken > live.appliedSeekToken)"
     }
 
     // MARK: - Configuration plumbing
@@ -534,7 +352,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
 
     // MARK: - Graph construction
 
-    private func makeGraph(stream: MaiChartPcmStream, bank: MaiChartSfxSampleBank, sampleRate: Int) -> MaiChartAudioGraph? {
+    private func makeGraph(stream: ChartPcmTrack, bank: MaiChartSfxSampleBank, sampleRate: Int) -> ChartAudioGraph? {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 2) else {
             return nil
         }
@@ -553,7 +371,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
 
         let resampler = MaiChartPlaybackResampler(maxOutputFrames: Self.outputChunkFrames)
         resampler.setStep(Double(live.playbackSpeed))
-        let renderState = MaiChartRenderThreadState(maxOutputFrames: Self.outputChunkFrames)
+        let renderState = ChartRenderThreadState(maxOutputFrames: Self.outputChunkFrames)
         let chunkFrames = Self.outputChunkFrames
         let pollBuffers = Self.timestampPollBuffers
         let engine = AVAudioEngine()
@@ -563,7 +381,7 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
 
         let renderBlock: AVAudioSourceNodeRenderBlock = { isSilence, timestamp, frameCount, audioBufferList in
             let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
-            let hostNanos = MaiChartAudioHostTime.nanos(from: timestamp.pointee)
+            let hostNanos = ChartAudioHostTime.nanos(from: timestamp.pointee)
             let live = control.beginBuffer()
             var playing = live.mixPlaying
             for command in live.commands {
@@ -680,65 +498,14 @@ nonisolated final class MaiChartAudioRenderer: @unchecked Sendable {
             return noErr
         }
 
-        let sourceNode = AVAudioSourceNode(format: format, renderBlock: renderBlock)
-        engine.attach(sourceNode)
-        engine.connect(sourceNode, to: engine.mainMixerNode, format: format)
-        engine.prepare()
-        return MaiChartAudioGraph(
-            engine: engine,
-            sourceNode: sourceNode,
-            mixer: mixer,
-            stream: stream,
-            resampler: resampler,
-            bank: bank,
-            sampleRate: sampleRate
-        )
+        return ChartAudioGraph(engine: engine, format: format, sampleRate: sampleRate, renderBlock: renderBlock) {
+            mixer.release()
+            stream.close()
+        }
     }
 
     private static func validSampleRate(_ sampleRate: Int) -> Int {
         guard sampleRate >= 8_000, sampleRate <= 192_000 else { return fallbackSampleRate }
         return sampleRate
-    }
-
-    // MARK: - Audio session
-
-    private func activateSessionIfNeeded() {
-        sessionLock.lock()
-        let alreadyActive = session.isActivated
-        sessionLock.unlock()
-        guard !alreadyActive else { return }
-        let shared = AVAudioSession.sharedInstance()
-        sessionLock.lock()
-        session.category = shared.category
-        session.mode = shared.mode
-        session.options = shared.categoryOptions
-        sessionLock.unlock()
-        do {
-            try shared.setCategory(.playback, mode: .default, options: [])
-            try shared.setActive(true)
-            sessionLock.lock()
-            session.isActivated = true
-            sessionLock.unlock()
-        } catch {
-            // Keep the app's previous session configuration when activation fails; otherwise every
-            // later preview would inherit a half-applied category.
-            sessionLock.lock()
-            let previous = session
-            sessionLock.unlock()
-            try? shared.setCategory(previous.category, mode: previous.mode, options: previous.options)
-            lastErrorDescription = "Unable to activate the audio session: \(error.localizedDescription)"
-        }
-    }
-
-    private func deactivateSession() {
-        sessionLock.lock()
-        let active = session.isActivated
-        let previous = session
-        session.isActivated = false
-        sessionLock.unlock()
-        guard active else { return }
-        let shared = AVAudioSession.sharedInstance()
-        try? shared.setActive(false, options: .notifyOthersOnDeactivation)
-        try? shared.setCategory(previous.category, mode: previous.mode, options: previous.options)
     }
 }

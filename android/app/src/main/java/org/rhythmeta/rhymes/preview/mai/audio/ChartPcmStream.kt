@@ -10,10 +10,12 @@ import java.nio.ByteOrder
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
+import org.rhythmeta.rhymes.preview.audio.PcmChunkBuffer
 
 /**
  * Decodes a chart track into memory on a background thread and exposes the decoded part as a
- * [PcmFrameSource].
+ * [ChartTrackSource].
  *
  * Decoding a whole track takes a few seconds because MediaCodec hands back one small buffer per MP3
  * frame; blocking the preview on that would delay playback. Instead the decode runs concurrently with
@@ -41,39 +43,17 @@ class ChartPcmStream(private val source: File) : ChartTrackSource {
         private set
 
     @Volatile
-    private var durationUs: Long = 0L
-
-    @Volatile
     private var thread: Thread? = null
 
     /** Frame the decoder should restart from, or -1 when decoding continues sequentially. */
     @Volatile
     private var pendingSeekFrame: Long = -1L
 
-    override val frameCount: Long
-        get() {
-            val rate = sampleRate
-            if (rate > 0 && durationUs > 0) return durationUs * rate / 1_000_000
-            return buffer.base / 2 + buffer.availableFrames()
-        }
-
-    override val durationMillis: Int get() = (durationUs / 1_000).toInt()
-
-    override val error: Throwable? get() = failure
-
     override suspend fun awaitReady(): Boolean =
         withContext(Dispatchers.IO) {
             if (!awaitFormat(FORMAT_TIMEOUT_MS)) return@withContext false
             awaitPreroll(sampleRate.toLong() * PREROLL_MS / 1_000, PREROLL_TIMEOUT_MS)
         }
-
-    override val isComplete: Boolean get() = complete
-
-    /** First frame the buffer can still serve (moves forward after a decoder restart). */
-    override val baseFrame: Long get() = buffer.base / 2
-
-    /** One past the last decodable frame currently in memory. */
-    override val decodedFrames: Long get() = baseFrame + buffer.availableFrames()
 
     override fun readFrames(startFrame: Long, out: ShortArray, outOffset: Int, frames: Int): Int =
         buffer.readFrames(startFrame, out, outOffset, frames)
@@ -116,7 +96,10 @@ class ChartPcmStream(private val source: File) : ChartTrackSource {
      */
     override fun requestSeek(frame: Long) {
         if (complete) return
-        pendingSeekFrame = frame.coerceAtLeast(0L)
+        val base = buffer.base / 2
+        if (frame < base || frame >= base + buffer.availableFrames()) {
+            pendingSeekFrame = frame.coerceAtLeast(0L)
+        }
     }
 
     override fun close() {
@@ -145,9 +128,6 @@ class ChartPcmStream(private val source: File) : ChartTrackSource {
             }
             require(trackIndex >= 0 && format != null) { "No audio track in ${source.name}" }
             extractor.selectTrack(trackIndex)
-            if (format.containsKey(MediaFormat.KEY_DURATION)) {
-                durationUs = format.getLong(MediaFormat.KEY_DURATION)
-            }
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("No MIME")
 
             val created = MediaCodec.createDecoderByType(mime)

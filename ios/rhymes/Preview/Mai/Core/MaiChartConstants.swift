@@ -61,7 +61,6 @@ nonisolated enum MaiChartConstants {
     static let hiSpeedConversionFactor = (2.0 / 3.0) * 0.9
     static let noteLightenRatio = 0.18
     static let ddrDarkenRatio = 0.25
-    static let rainbowSpeedDegPerSec = 60.0
 
     /// Colors lifted from the reference palette.
     enum Colors {
@@ -85,10 +84,6 @@ nonisolated enum MaiChartConstants {
         static let touchCyan = MaiChartColor(argb: 0xFF00_FFFF)
         static let touchBlue = MaiChartColor(argb: 0xFF00_80FF)
         static let touchSimultaneousYellow = MaiChartColor(argb: 0xFFFF_FF00)
-        static let touchHoldRed = MaiChartColor(argb: 0xFFF7_4601)
-        static let touchHoldYellow = MaiChartColor(argb: 0xFFF6_ED00)
-        static let touchHoldGreen = MaiChartColor(argb: 0xFF12_A86A)
-        static let touchHoldBlue = MaiChartColor(argb: 0xFF00_97F6)
 
         static let exOverlayBreak = MaiChartColor(argb: 0xCCFF_C878)
         static let exOverlaySimultaneous = MaiChartColor(argb: 0xCCFF_F596)
@@ -104,8 +99,5 @@ nonisolated enum MaiChartConstants {
         static let ddrCyan = MaiChartColor(argb: 0xFF00_DDFF)
 
         static let hudMuted = MaiChartColor(argb: 0xFF94_A3B8)
-        static let fpsGood = MaiChartColor(argb: 0xFF22_C55E)
-        static let fpsOk = MaiChartColor(argb: 0xFFEA_B308)
-        static let fpsBad = MaiChartColor(argb: 0xFFEF_4444)
     }
 }

@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes.preview.mai.render
+package org.rhythmeta.rhymes.preview
 
 import android.os.SystemClock
 import kotlin.math.roundToInt

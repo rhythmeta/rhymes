@@ -1,14 +1,5 @@
 import Foundation
 
-nonisolated final class ChuniChartMixerStats {
-    var eventsDue = 0
-    var eventsMixed = 0
-    var eventsMuted = 0
-    var eventsWithoutSamples = 0
-    var maxVoices = 0
-    var starvedBuffers = 0
-}
-
 /// The chart clock advances at playback speed. Output, SFX samples and releases run at 48 kHz.
 nonisolated final class ChuniChartMixer: @unchecked Sendable {
     private let voices = ChuniChartVoicePool()
@@ -16,7 +7,7 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
     private let sourceRatio: Double
     private var music: [Int16]
     private var mix: [Float]
-    private var source: ChuniChartPcmFrameSource?
+    private var source: ChartPcmTrack?
     private var events: [ChuniChartMixEvent] = []
     private var cursor = 0
     private var restoreLoopsOnly: Bool?
@@ -27,7 +18,6 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
     var sfxEnabled = true
     private var musicGain = Float.nan
     private var soundGain = Float.nan
-    let stats = ChuniChartMixerStats()
 
     init(sampleRate: Int, bank: ChuniChartSfxSampleBank, maxFramesPerBuffer: Int) {
         self.bank = bank
@@ -36,7 +26,7 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
         mix = [Float](repeating: 0, count: maxFramesPerBuffer * 2)
     }
 
-    func setMusicSource(_ value: ChuniChartPcmFrameSource?) { source = value }
+    func setMusicSource(_ value: ChartPcmTrack?) { source = value }
 
     func setEvents(_ newEvents: [ChuniChartMixEvent]) {
         events = newEvents
@@ -91,11 +81,10 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
 
     private func start(_ event: ChuniChartMixEvent, offset: Double) {
         guard let sample = bank.samples[event.sampleID] else {
-            stats.eventsWithoutSamples += 1
             return
         }
         let stop = event.stopFrame < 0 ? Double.infinity : (Double(event.stopFrame) - position) / speed
-        if voices.start(event, sample: sample, offset: offset, stop: stop) { stats.eventsMixed += 1 }
+        voices.start(event, sample: sample, offset: offset, stop: stop)
     }
 
     func render(into out: inout [Float], frames: Int) -> Int64 {
@@ -108,11 +97,8 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
             let offset = (Double(event.frame) - position) / speed
             if offset > Double(frames - 1) { break }
             cursor += 1
-            stats.eventsDue += 1
-            if !sfxEnabled { stats.eventsMuted += 1 }
             start(event, offset: offset)
         }
-        stats.maxVoices = max(stats.maxVoices, voices.count)
         voices.render(into: &mix, frames: frames)
         let step = speed * sourceRatio
         let origin = position * sourceRatio
@@ -120,7 +106,6 @@ nonisolated final class ChuniChartMixer: @unchecked Sendable {
         let fraction = origin - Double(base)
         let needed = Int(fraction + Double(frames - 1) * step) + 2
         let read = source?.readFrames(startFrame: base, into: &music, outOffset: 0, frames: needed) ?? 0
-        if read == 0 && source?.isComplete == false { stats.starvedBuffers += 1 }
         if musicGain.isNaN { musicGain = musicVolume }
         if soundGain.isNaN { soundGain = sfxVolume }
         for frame in 0..<frames {

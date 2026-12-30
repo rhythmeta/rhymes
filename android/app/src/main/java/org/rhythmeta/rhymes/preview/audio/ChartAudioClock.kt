@@ -1,6 +1,4 @@
-package org.rhythmeta.rhymes.preview.mai.audio
-
-import kotlin.math.abs
+package org.rhythmeta.rhymes.preview.audio
 
 /**
  * Extrapolates the audible music position from `AudioTrack.getTimestamp()` samples.
@@ -13,6 +11,7 @@ import kotlin.math.abs
  */
 class ChartAudioClock(
     private val sampleRate: Int,
+    private val maximumSpeed: Double,
     private val convergenceSeconds: Double = 2.0,
     private val maximumRelativeCorrection: Double = 0.03,
     private val snapThresholdMs: Double = 50.0,
@@ -23,10 +22,7 @@ class ChartAudioClock(
     private var correction = 0.0
     private var seeded = false
 
-    var isPlaying: Boolean = false
-        private set
-
-    val playbackSpeed: Double get() = speed
+    private var isPlaying = false
 
     fun reset(frame: Double, nanoTime: Long, playing: Boolean) {
         anchorFrame = frame
@@ -45,7 +41,7 @@ class ChartAudioClock(
     }
 
     fun setSpeed(newSpeed: Float, nanoTime: Long) {
-        val clamped = newSpeed.toDouble().coerceIn(0.1, 2.0)
+        val clamped = newSpeed.toDouble().coerceIn(0.1, maximumSpeed)
         if (clamped == speed) return
         anchorFrame = positionFrameAt(nanoTime)
         anchorNanos = nanoTime

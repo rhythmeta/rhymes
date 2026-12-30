@@ -6,9 +6,8 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.rhythmeta.rhymes.preview.mai.audio.ChartAudioCacheLru
-import org.rhythmeta.rhymes.preview.mai.ChartAssetIndex
 import org.rhythmeta.rhymes.ChartPreviews
+import org.rhythmeta.rhymes.preview.audio.ChartAudioCacheLru
 
 /**
  * Verified on-disk cache for chart tracks. Only the downloaded MP3 is cached, at
@@ -45,7 +44,7 @@ object ChartTrackCache {
         return withContext(Dispatchers.IO) {
             val directory = cacheDirectory(context)
             destination.setLastModified(System.currentTimeMillis())
-            ChartAudioCacheLru.purgeLegacyPcmFiles(directory)
+            ChartAudioCacheLru.purgeLegacyFiles(directory)
             ChartAudioCacheLru.prune(directory, keepKeys = setOf(asset.sha256.lowercase()))
             destination
         }
@@ -73,7 +72,7 @@ object ChartTrackCache {
             val directory = cacheDirectory(context)
             destination.setLastModified(System.currentTimeMillis())
             // Drop PCM files left behind by older versions; nothing writes them any more.
-            ChartAudioCacheLru.purgeLegacyPcmFiles(directory)
+            ChartAudioCacheLru.purgeLegacyFiles(directory)
             ChartAudioCacheLru.prune(directory, keepKeys = setOf(asset.sha256.lowercase()))
             destination
         }

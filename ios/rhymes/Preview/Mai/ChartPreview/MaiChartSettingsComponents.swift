@@ -9,38 +9,11 @@ nonisolated enum MaiChartSettingsLayout {
     static let cardCornerRadius: CGFloat = 16
     /// Gap between two controls inside an expanded card (reference: 14–16dp blocks).
     static let contentSpacing: CGFloat = 16
-    /// Gap between a group title and the controls it introduces (reference: 6dp).
-    static let groupSpacing: CGFloat = 6
     /// Width of the editable audio-offset field; the reference uses 72dp, enough for "−500".
     static let offsetFieldWidth: CGFloat = 72
     /// Audio offset editing range and increment, copied from the reference offset row.
     static let offsetRange = -500...500
     static let offsetStep = 10
-}
-
-/// Applies the panels' "mutate a copy, hand the copy back" contract to `MaiChartPreviewSettings`.
-///
-/// The panels never mutate the settings they are given; every control builds a modified copy and
-/// passes it to `onChange`, like the reference panel's `settings.copy(...)` calls. Redundant copies
-/// are dropped so a control cannot spam the owner, mirroring the settings store's equality guard.
-struct MaiChartSettingsBinder {
-    let settings: MaiChartPreviewSettings
-    let onChange: (MaiChartPreviewSettings) -> Void
-
-    func mutate(_ transform: (inout MaiChartPreviewSettings) -> Void) {
-        var next = settings
-        transform(&next)
-        guard next != settings else { return }
-        onChange(next)
-    }
-
-    /// Two-way binding for a single settings field, routed through `mutate`.
-    func binding<Value>(_ keyPath: WritableKeyPath<MaiChartPreviewSettings, Value>) -> Binding<Value> {
-        Binding(
-            get: { settings[keyPath: keyPath] },
-            set: { newValue in mutate { $0[keyPath: keyPath] = newValue } }
-        )
-    }
 }
 
 /// Collapsible settings card mirroring the reference `SettingsCard`: an icon + title header that
@@ -107,27 +80,6 @@ struct MaiChartSettingsCardHeader: View {
     }
 }
 
-/// Title + controls block inside a card (the reference panel's chip and toggle groups).
-struct MaiChartSettingsGroup<Content: View>: View {
-    let title: String
-    private let content: Content
-
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: MaiChartSettingsLayout.groupSpacing) {
-            Text(title)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// Exclusive choice rendered as a native segmented control.
 ///
 /// The reference draws wrapping chips for these; on iOS an exclusive choice with up to four short
@@ -139,7 +91,7 @@ struct MaiChartSettingsSegmentedPicker<Value: Hashable>: View {
     let options: [(label: String, value: Value)]
 
     var body: some View {
-        MaiChartSettingsGroup(title: title) {
+        ChartSettingsGroup(title: title) {
             Picker(title, selection: selection) {
                 ForEach(options.indices, id: \.self) { index in
                     Text(options[index].label)
@@ -220,11 +172,11 @@ struct MaiChartSettingsSlider: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MaiChartSettingsLayout.groupSpacing) {
+        VStack(alignment: .leading, spacing: ChartSettingsLayout.groupSpacing) {
             HStack {
                 Text(title)
                     .font(.body)
-                Spacer(minLength: MaiChartSettingsLayout.groupSpacing)
+                Spacer(minLength: ChartSettingsLayout.groupSpacing)
                 Text(valueStyle.string(for: sliderValue))
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -310,10 +262,10 @@ struct MaiChartSettingsOffsetRow: View {
     }
 
     var body: some View {
-        HStack(spacing: MaiChartSettingsLayout.groupSpacing) {
+        HStack(spacing: ChartSettingsLayout.groupSpacing) {
             Text(title)
                 .font(.body)
-            Spacer(minLength: MaiChartSettingsLayout.groupSpacing)
+            Spacer(minLength: ChartSettingsLayout.groupSpacing)
 
             Button { apply(value - step) } label: { Image(systemName: "minus") }
                 .buttonStyle(.borderless)

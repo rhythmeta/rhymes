@@ -12,44 +12,13 @@ nonisolated struct MaiDivisorEvent: Sendable {
     var divisor: Double
 }
 
-/// Fully parsed chart.
+/// Chart fields consumed by the native preview.
 nonisolated struct MaiChart {
-    var title: String
-    var artist: String
-    var designer: String
     var bpm: Double
-    var level: [Int: String]
-    var designers: [Int: String]
-    var difficulty: Int?
-    var availableDifficulties: Set<Int>
     var measures: Int
     var notes: [MaiChartNote]
     var bpmEvents: [MaiBpmEvent]
     var divisorEvents: [MaiDivisorEvent]
-    var firstMs: Double?
-    /// Designer of the parsed difficulty, when the maidata carries one.
-    var sheetDesigner: String?
-
-    init(title: String = "", artist: String = "", designer: String = "", bpm: Double = 0,
-         level: [Int: String] = [:], designers: [Int: String] = [:], difficulty: Int? = nil,
-         availableDifficulties: Set<Int> = [], measures: Int = 0, notes: [MaiChartNote] = [],
-         bpmEvents: [MaiBpmEvent] = [], divisorEvents: [MaiDivisorEvent] = [], firstMs: Double? = nil,
-         sheetDesigner: String? = nil) {
-        self.title = title
-        self.artist = artist
-        self.designer = designer
-        self.bpm = bpm
-        self.level = level
-        self.designers = designers
-        self.difficulty = difficulty
-        self.availableDifficulties = availableDifficulties
-        self.measures = measures
-        self.notes = notes
-        self.bpmEvents = bpmEvents
-        self.divisorEvents = divisorEvents
-        self.firstMs = firstMs
-        self.sheetDesigner = sheetDesigner
-    }
 
     /// Total playable length in ms, including hold tails and slide paths.
     var endTimeMs: Double {
@@ -82,11 +51,3 @@ nonisolated struct MaiChart {
     /// One measure of lead-in at the chart's initial BPM.
     var leadInMs: Double { 60_000.0 * 4.0 / bpm }
 }
-
-/// Button position on the judgment ring for an angle.
-nonisolated func ringPoint(centerX: Double, centerY: Double, radius: Double, angle: Double) -> MaiChartPoint {
-    MaiChartPoint(centerX + cos(angle) * radius, centerY + sin(angle) * radius)
-}
-
-/// Full turn in radians, kept for readability of angle math.
-nonisolated let twoPi = Double.pi * 2

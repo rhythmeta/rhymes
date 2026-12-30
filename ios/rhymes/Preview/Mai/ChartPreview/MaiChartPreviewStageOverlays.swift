@@ -34,7 +34,7 @@ struct MaiChartPreviewStageOverlay: View {
 /// Debug overlay for the track download: percentage on the first line and the transfer rate below,
 /// plain white text so the stage stays visible.
 struct MaiChartMusicDownloadOverlay: View {
-    let progress: MaiTrackDownloadProgress
+    let progress: ChartDownloadProgress
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

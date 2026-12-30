@@ -39,21 +39,20 @@ nonisolated final class ChuniChartVoicePool {
         }
     }
 
-    func start(_ event: ChuniChartMixEvent, sample: ChuniChartSfxSample, offset: Double, stop: Double) -> Bool {
+    func start(_ event: ChuniChartMixEvent, sample: ChuniChartSfxSample, offset: Double, stop: Double) {
         let frames = sample.samples.count / sample.channels
-        guard frames > 0 else { return false }
+        guard frames > 0 else { return }
         let end = event.looping && sample.loopEndFrame > sample.loopStartFrame ? sample.loopEndFrame : frames
         let start = max(0, Int(ceil(offset)))
         let elapsed = Double(start) - offset
         var pos = Int(elapsed)
         let fraction = Float(elapsed - Double(pos))
         if pos >= end {
-            guard event.looping else { return false }
+            guard event.looping else { return }
             pos = sample.loopStartFrame + (pos - sample.loopStartFrame) % (end - sample.loopStartFrame)
         }
         voices.append(Voice(sample: sample, loop: event.looping, position: pos, start: start,
                             fraction: fraction, untilRelease: stop - Double(start), release: event.releaseFrames, curved: event.curved))
-        return true
     }
 
     func render(into mix: inout [Float], frames: Int) {

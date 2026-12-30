@@ -1,28 +1,30 @@
 package org.rhythmeta.rhymes.preview.chuni.audio
 
 import kotlin.math.ceil
+import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
+import org.rhythmeta.rhymes.preview.audio.PcmMixer
 import org.rhythmeta.rhymes.preview.chuni.ChartSound
 
 /**
  * Chart position advances at playback speed, output always runs at 48 kHz. Only the music
  * reader changes stride. SFX sample positions and release durations are in output frames.
  */
-class ChartMixer(
+internal class ChartMixer(
     private val sampleRate: Int,
-    private val bank: SfxSampleBank,
+    private val bank: ChartSfxSampleBank,
     private val maxFramesPerBuffer: Int = 2048,
-) {
+) : PcmMixer<ChartSound> {
     private val voices = VoicePool()
     private val sourceRatio = sampleRate / 48_000.0
     private val music = ShortArray((ceil(maxFramesPerBuffer * sourceRatio * 3).toInt() + 2) * 2)
     private val mix = FloatArray(maxFramesPerBuffer * 2)
-    private var source: PcmFrameSource? = null
+    private var source: ChartTrackSource? = null
     private var events: List<ChartSound> = emptyList()
     private var cursor = 0
     // Several transport commands may arrive between buffers. Only restore the final position.
     private var restoreLoopsOnly: Boolean? = null
     private var position = 0.0
-    val currentFrame get() = position.toLong()
+    override val currentFrame get() = position.toLong()
     var speed = 1.0
         private set
     var musicVolume = 1f
@@ -31,19 +33,9 @@ class ChartMixer(
     private var musicGain = Float.NaN
     private var soundGain = Float.NaN
 
-    class Stats {
-        var eventsDue = 0L
-        var eventsMixed = 0L
-        var eventsMuted = 0L
-        var eventsWithoutSamples = 0L
-        var maxVoices = 0
-        var starvedBuffers = 0L
-    }
-    val stats = Stats()
+    fun setMusicSource(value: ChartTrackSource?) { source = value }
 
-    fun setMusicSource(value: PcmFrameSource?) { source = value }
-
-    fun setEvents(newEvents: List<ChartSound>) {
+    override fun setEvents(newEvents: List<ChartSound>) {
         events = newEvents
         restoreAtCurrentFrame()
     }
@@ -64,7 +56,7 @@ class ChartMixer(
 
     val hasTail get() = voices.count > 0
 
-    fun pause() {
+    override fun stopAllVoices() {
         voices.cut()
         restoreLoopsOnly = null
     }
@@ -77,7 +69,7 @@ class ChartMixer(
         }
     }
 
-    fun restoreAtCurrentFrame() {
+    override fun restoreAtCurrentFrame() {
         voices.clear()
         restoreLoopsOnly = false
     }
@@ -94,39 +86,30 @@ class ChartMixer(
     }
 
     private fun start(event: ChartSound, offset: Double) {
-        val sample = bank.sample(event.kind)
-        if (sample == null) {
-            stats.eventsWithoutSamples++
-            return
-        }
+        val sample = bank.sample(event.kind) ?: return
         val stop = if (event.stopFrame < 0) Double.POSITIVE_INFINITY else (event.stopFrame - position) / speed
-        if (voices.start(event, sample, offset, stop)) stats.eventsMixed++
+        voices.start(event, sample, offset, stop)
     }
 
-    fun render(out: ShortArray, frames: Int): Long {
+    fun render(out: ShortArray, frames: Int) {
         require(frames in 1..maxFramesPerBuffer && out.size >= frames * 2)
         restoreLoopsOnly?.let { anchor(it) }
         restoreLoopsOnly = null
-        val first = currentFrame
         mix.fill(0f, 0, frames * 2)
         while (cursor < events.size) {
             val event = events[cursor]
             val offset = (event.frame - position) / speed
             if (offset > frames - 1) break
             cursor++
-            stats.eventsDue++
-            if (!sfxEnabled) stats.eventsMuted++
             // Keep the silent bus running so unmuting also resumes in-progress holds.
             start(event, offset)
         }
-        stats.maxVoices = maxOf(stats.maxVoices, voices.count)
         voices.render(mix, frames)
         val step = speed * sourceRatio
         val origin = position * sourceRatio
         val base = origin.toLong()
         val needed = (origin - base + (frames - 1) * step).toInt() + 2
         val read = source?.readFrames(base, music, 0, needed) ?: 0
-        if (read == 0 && source?.isComplete == false) stats.starvedBuffers++
         if (musicGain.isNaN()) musicGain = musicVolume
         if (soundGain.isNaN()) soundGain = sfxVolume
         for (frame in 0 until frames) {
@@ -148,10 +131,9 @@ class ChartMixer(
             }
         }
         position += frames * speed
-        return first
     }
 
-    fun release() {
+    override fun release() {
         voices.clear()
         source?.close()
         source = null

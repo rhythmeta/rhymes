@@ -19,39 +19,12 @@ nonisolated enum ChuniChartSettingsLayout {
     static let cardHeaderPadding: CGFloat = 14
     /// Gap between two controls inside an expanded card.
     static let contentSpacing: CGFloat = 16
-    /// Gap between a group title and the controls it introduces (reference: 6dp).
-    static let groupSpacing: CGFloat = 6
     /// Gap between chips in the flow layout (reference: 8dp).
     static let chipSpacing: CGFloat = 8
     /// Horizontal padding inside a chip (reference: 14dp).
     static let chipHorizontalPadding: CGFloat = 14
     /// Vertical padding inside a chip (reference: 8dp, trimmed for the compact iOS capsule).
     static let chipVerticalPadding: CGFloat = 7
-}
-
-/// Applies the panels' "mutate a copy, hand the copy back" contract to `ChuniChartPreviewSettings`.
-///
-/// The panels never mutate the settings they are given; every control builds a modified copy and
-/// passes it to `onChange`, like the reference panel's `settings.copy(...)` calls. Redundant copies
-/// are dropped so a control cannot spam the owner, mirroring the settings store's equality guard.
-struct ChuniChartSettingsBinder {
-    let settings: ChuniChartPreviewSettings
-    let onChange: (ChuniChartPreviewSettings) -> Void
-
-    func mutate(_ transform: (inout ChuniChartPreviewSettings) -> Void) {
-        var next = settings
-        transform(&next)
-        guard next != settings else { return }
-        onChange(next)
-    }
-
-    /// Two-way binding for a single settings field, routed through `mutate`.
-    func binding<Value>(_ keyPath: WritableKeyPath<ChuniChartPreviewSettings, Value>) -> Binding<Value> {
-        Binding(
-            get: { settings[keyPath: keyPath] },
-            set: { newValue in mutate { $0[keyPath: keyPath] = newValue } }
-        )
-    }
 }
 
 /// Numeric presentation and commit-time rounding for the settings sliders, ported from the private
@@ -158,81 +131,6 @@ struct ChuniChartSettingsCardHeader: View {
     }
 }
 
-/// Title + controls block inside a card (the reference panel's chip groups).
-struct ChuniChartSettingsGroup<Content: View>: View {
-    let title: String
-    private let content: Content
-
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: ChuniChartSettingsLayout.groupSpacing) {
-            Text(title)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Wraps chips onto as many leading-aligned rows as the proposed width needs, like the Android
-/// `FlowRow` used by `SettingChipRow`. Both passes compute the same rows from the same proposal, so
-/// placement stays consistent even when the view is narrower than its ideal width.
-struct ChuniChartSettingsFlowLayout: Layout {
-    var spacing: CGFloat = ChuniChartSettingsLayout.chipSpacing
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        computeLayout(subviews: subviews, maxWidth: proposal.width ?? .infinity).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = computeLayout(subviews: subviews, maxWidth: proposal.width ?? .infinity).frames
-        for (index, frame) in frames.enumerated() {
-            subviews[index].place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(frame.size)
-            )
-        }
-    }
-
-    private struct LayoutResult {
-        var frames: [CGRect] = []
-        var size: CGSize = .zero
-    }
-
-    private func computeLayout(subviews: Subviews, maxWidth: CGFloat) -> LayoutResult {
-        var result = LayoutResult()
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        var widestRow: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > maxWidth {
-                widestRow = max(widestRow, x - spacing)
-                x = 0
-                y += rowHeight + spacing
-                rowHeight = 0
-            }
-            result.frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
-
-        if !subviews.isEmpty {
-            widestRow = max(widestRow, x - spacing)
-            y += rowHeight
-        }
-        result.size = CGSize(width: widestRow, height: y)
-        return result
-    }
-}
-
 /// Pill-shaped choice chip, ported from the reference `SettingChip`: the selected chip uses the
 /// accent fill with white text; unselected chips keep a quiet primary-tinted fill and border.
 struct ChuniChartSettingsChip: View {
@@ -279,8 +177,8 @@ struct ChuniChartSettingsChipRow<Value: Hashable>: View {
     }
 
     var body: some View {
-        ChuniChartSettingsGroup(title: title) {
-            ChuniChartSettingsFlowLayout(spacing: ChuniChartSettingsLayout.chipSpacing) {
+        ChartSettingsGroup(title: title) {
+            FilterFlowLayout(spacing: ChuniChartSettingsLayout.chipSpacing) {
                 ForEach(options.indices, id: \.self) { index in
                     let option = options[index]
                     ChuniChartSettingsChip(label: option.label, isSelected: selection == option.value) {
@@ -343,11 +241,11 @@ struct ChuniChartSettingsSlider: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ChuniChartSettingsLayout.groupSpacing) {
-            HStack(spacing: ChuniChartSettingsLayout.groupSpacing) {
+        VStack(alignment: .leading, spacing: ChartSettingsLayout.groupSpacing) {
+            HStack(spacing: ChartSettingsLayout.groupSpacing) {
                 Text(title)
                     .font(.body)
-                Spacer(minLength: ChuniChartSettingsLayout.groupSpacing)
+                Spacer(minLength: ChartSettingsLayout.groupSpacing)
                 Text(format(sliderValue))
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.secondary)

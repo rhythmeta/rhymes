@@ -35,8 +35,8 @@ struct ChuniChartSpeedPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: ChuniChartSettingsBinder {
-        ChuniChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<ChuniChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {
@@ -88,8 +88,8 @@ struct ChuniChartDisplayPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: ChuniChartSettingsBinder {
-        ChuniChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<ChuniChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {
@@ -142,8 +142,8 @@ struct ChuniChartAudioPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: ChuniChartSettingsBinder {
-        ChuniChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<ChuniChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {
@@ -178,8 +178,8 @@ struct ChuniChartMiscPanel: View {
 
     @State private var isExpanded = false
 
-    private var binder: ChuniChartSettingsBinder {
-        ChuniChartSettingsBinder(settings: settings, onChange: onChange)
+    private var binder: ChartSettingsBinder<ChuniChartPreviewSettings> {
+        ChartSettingsBinder(settings: settings, onChange: onChange)
     }
 
     var body: some View {

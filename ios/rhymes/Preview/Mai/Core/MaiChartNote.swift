@@ -11,11 +11,7 @@ nonisolated enum MaiChartNoteKind: String, Sendable, CaseIterable {
     case touchHoldEnd
 }
 
-/// One parsed note of a simai chart.
-///
-/// The reference implementation models every note class separately, but every renderer only needs a
-/// handful of shared fields plus a category switch. This flat shape keeps the render loop free of
-/// existential casts while preserving all payload fields of each note class.
+/// Flatten the shared note types once to keep casts out of the render loop.
 nonisolated struct MaiChartNote: Identifiable {
     /// Index of this note in `MaiChart.notes`, used as the render-metadata key.
     var id: Int = 0
@@ -24,9 +20,6 @@ nonisolated struct MaiChartNote: Identifiable {
     // Shared by every note class.
     var timing: Double
     var timingMs: Double
-    var measure: Int
-    var positionInMeasure: Int
-    var scale: Double
     var bpm: Double
     var hasDelayMarker: Bool
     var hiSpeed: Double?
@@ -62,71 +55,12 @@ nonisolated struct MaiChartNote: Identifiable {
     var delayMs: Double = 0
     var slideSegments: [MaiSlideSegment] = []
     var allSlideSegments: [[MaiSlideSegment]] = []
-    var allDurations: [Double] = []
     var allDurationMs: [Double] = []
     var allDelayMs: [Double] = []
-    var allCustomLengths: [Double?] = []
     var isSplitSlide: Bool = false
-    var customLength: Double?
-
-    init(kind: MaiChartNoteKind, timing: Double, timingMs: Double, measure: Int, positionInMeasure: Int,
-         scale: Double, bpm: Double, hasDelayMarker: Bool) {
-        self.kind = kind
-        self.timing = timing
-        self.timingMs = timingMs
-        self.measure = measure
-        self.positionInMeasure = positionInMeasure
-        self.scale = scale
-        self.bpm = bpm
-        self.hasDelayMarker = hasDelayMarker
-    }
-
-    /// New note with the parsed lead-in already applied.
-    func withLeadIn(beatOffset: Double, msOffset: Double) -> MaiChartNote {
-        var note = self
-        note.timing += beatOffset
-        note.timingMs += msOffset
-        if kind == .holdEnd || kind == .touchHoldEnd {
-            note.holdStartTiming += beatOffset
-        }
-        return note
-    }
-
-    /// New note carrying the current hi-speed marker.
-    func withHiSpeed(_ value: Double?) -> MaiChartNote {
-        var note = self
-        note.hiSpeed = value
-        return note
-    }
-
-    /// Button position or touch sensor name, whichever this note uses.
-    var displayPosition: String {
-        switch kind {
-        case .touch, .touchHoldStart, .touchHoldEnd:
-            return touchPosition
-        default:
-            return String(position)
-        }
-    }
-}
-
-// MARK: - Type guards mirroring the reference engine
-
-nonisolated extension MaiChartNote {
-    var isTap: Bool { kind == .tap }
-    var isHoldStart: Bool { kind == .holdStart }
-    var isHoldEnd: Bool { kind == .holdEnd }
-    var isSlide: Bool { kind == .slide }
-    var isTouch: Bool { kind == .touch }
-    var isTouchHoldStart: Bool { kind == .touchHoldStart }
-    var isTouchHoldEnd: Bool { kind == .touchHoldEnd }
-    var isTouchHold: Bool { kind == .touchHoldStart || kind == .touchHoldEnd }
 
     /// Hold length in milliseconds for a button hold start.
     var holdLengthMs: Double { 60_000.0 * duration / bpm }
-
-    /// Timestamp of the hold release for a button hold start.
-    var holdEndMs: Double { timingMs + holdLengthMs }
 
     /// Whether this note counts as a break for the break counters.
     var isBreakNote: Bool {

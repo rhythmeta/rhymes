@@ -8,6 +8,7 @@ import com.jcraft.jorbis.Block
 import com.jcraft.jorbis.Comment
 import com.jcraft.jorbis.DspState
 import com.jcraft.jorbis.Info
+import org.rhythmeta.rhymes.preview.audio.PcmChunkBuffer
 
 /**
  * Incremental Ogg Vorbis decoder backed by the pure-Java JOrbis codec.

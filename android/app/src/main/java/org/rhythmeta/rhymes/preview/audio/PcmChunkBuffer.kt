@@ -1,4 +1,4 @@
-package org.rhythmeta.rhymes.preview.mai.audio
+package org.rhythmeta.rhymes.preview.audio
 
 import kotlin.math.min
 
@@ -74,15 +74,7 @@ class PcmChunkBuffer(private val chunkSamples: Int = DEFAULT_CHUNK_SAMPLES) {
         }
     }
 
-    fun clear() {
-        synchronized(lock) {
-            chunks.clear()
-            current = ShortArray(chunkSamples)
-            used = 0
-            totalSamples = 0
-            baseSample = 0
-        }
-    }
+    fun clear() = resetAt(0)
 
     /** Drops everything and makes [startFrame] the first frame this buffer can serve. */
     fun resetAt(startFrame: Long) {

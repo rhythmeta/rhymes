@@ -16,20 +16,11 @@ import Shared
 @Observable
 final class ChuniChartAudioEngine {
     /// `.idle` → `.preparing` → `.ready(durationMs:)` or `.failed(message)`.
-    private(set) var state: ChuniChartAudioStateKind = .idle
+    private(set) var state: ChartAudioState = .idle
 
     /// Network download progress while the whole `.ogg` is being fetched into the cache; nil when
     /// the track is cached, decoding, or ready.
-    private(set) var downloadProgress: ChuniChartDownloadProgress?
-
-    /// Length of the decoded track in milliseconds (0 until ready).
-    private(set) var durationMs: Double = 0
-
-    // Read-only mirrors of the values the audible mix is using, so the page can inspect them.
-    private(set) var playbackSpeed: Float = 1
-    private(set) var musicVolume: Float = 1
-    private(set) var sfxVolume: Float = 1
-    private(set) var sfxEnabled = true
+    private(set) var downloadProgress: ChartDownloadProgress?
 
     /// True once the track is decoded and the graph is ready.
     var isReady: Bool { state.isReady }
@@ -38,16 +29,12 @@ final class ChuniChartAudioEngine {
     var chartPositionMs: Double { renderer.chartPositionMs }
 
     /// Renderer/audio graph owner.
-    private let renderer: ChuniChartAudioRenderer
+    private let renderer = ChuniChartAudioRenderer()
 
     /// Bumped on every `prepare`/`release`; only the newest preparation may publish state.
     private var prepareGeneration: UInt64 = 0
     /// Polls the renderer's thread-safe download tracker into the observable `downloadProgress`.
     private var progressTask: Task<Void, Never>?
-
-    init() {
-        renderer = ChuniChartAudioRenderer()
-    }
 
     /// Prepares the track for `audioPath` and configures the chart's SFX events.
     ///
@@ -88,7 +75,7 @@ final class ChuniChartAudioEngine {
         // (non-Sendable) KMP chart to the renderer. The asynchronous preparation only carries
         // sendable values into its concurrent execution.
         renderer.configure(chart: chart, durationMs: durationMs)
-        let ready = await renderer.prepare(source: source, audioPath: audioPath, durationMs: durationMs)
+        let ready = await renderer.prepare(source: source, audioPath: audioPath)
 
         monitor.cancel()
         guard generation == prepareGeneration else { return false }
@@ -96,21 +83,12 @@ final class ChuniChartAudioEngine {
         downloadProgress = nil
         if ready {
             let duration = renderer.trackDurationMs
-            self.durationMs = duration
             state = .ready(durationMs: duration)
             return true
         } else {
-            self.durationMs = 0
             state = .failed(renderer.failureDescription ?? "Unable to load chart audio")
             return false
         }
-    }
-
-    /// Publishes the chart whose SFX events are baked into the music PCM. `prepare` does this
-    /// itself; calling `configure` again (e.g. after replacing a chart without re-preparing the
-    /// track) rebuilds the event list at the current position. Safe before the track is ready.
-    func configure(chart: PreviewChart) {
-        renderer.configure(chart: chart, durationMs: Double(chart.durationMs))
     }
 
     func play() {
@@ -130,25 +108,21 @@ final class ChuniChartAudioEngine {
     /// Effective music + SFX playback rate (settings speed × 1.5 boost), clamped to 0.1...3.
     func setPlaybackSpeed(_ speed: Float) {
         let clamped = min(3, max(0.1, speed))
-        playbackSpeed = clamped
         renderer.setPlaybackSpeed(clamped)
     }
 
     func setMusicVolume(_ value: Float) {
         let clamped = min(1, max(0, value))
-        musicVolume = clamped
         renderer.setMusicVolume(clamped)
     }
 
     func setSfxVolume(_ value: Float) {
         let clamped = min(1, max(0, value))
-        sfxVolume = clamped
         renderer.setSfxVolume(clamped)
     }
 
     /// Mute the SFX bus while its samples continue advancing with the chart.
     func setSfxEnabled(_ enabled: Bool) {
-        sfxEnabled = enabled
         renderer.setSfxEnabled(enabled)
     }
 
@@ -166,13 +140,5 @@ final class ChuniChartAudioEngine {
         renderer.release()
         state = .idle
         downloadProgress = nil
-        durationMs = 0
-        playbackSpeed = 1
-        musicVolume = 1
-        sfxVolume = 1
-        sfxEnabled = true
     }
-
-    /// One-line diagnostics for debug logging.
-    var debugSummary: String { renderer.debugSummary }
 }

@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.preview.audio.TrackDownloadProgress
 import org.rhythmeta.rhymes.preview.chuni.audio.ChartStreamingVorbisTrack
 import org.rhythmeta.rhymes.preview.chuni.audio.ChartTrackCache as ChuniCache
 import org.rhythmeta.rhymes.preview.chuni.audio.PcmChartAudioEngine as ChuniEngine
@@ -20,6 +21,7 @@ import org.rhythmeta.rhymes.preview.mai.audio.PcmChartAudioEngine as MaiEngine
 
 interface PreviewEngine {
     val isReady: Boolean
+    fun downloadProgress(): TrackDownloadProgress?
     fun play()
     fun pause()
     fun stopSfx()
@@ -69,7 +71,6 @@ internal class PreviewPlayback(val data: PreviewData, val engine: PreviewEngine)
     var boost by mutableStateOf(false)
     var progress by mutableStateOf<String?>(null)
     val visuals = PreviewVisuals(data)
-    val analysis = (data as? PreviewData.Chuni)?.let { it.chart.analysis(it.duration) }
     var scrubbing by mutableStateOf(false)
         private set
     private var resume = false
@@ -103,7 +104,7 @@ internal class PreviewPlayback(val data: PreviewData, val engine: PreviewEngine)
 
     fun jump(previous: Boolean) {
         val target = when (data) {
-            is PreviewData.Chuni -> requireNotNull(analysis).jump(position.toFloat(), previous).toDouble()
+            is PreviewData.Chuni -> requireNotNull(visuals.analysis).jump(position.toFloat(), previous).toDouble()
             is PreviewData.Mai -> {
                 val measure = kotlin.math.floor(data.timeline.beatFromMs(position) / 4)
                 val start = data.timeline.msFromBeat(measure * 4)
@@ -202,11 +203,7 @@ internal fun PreviewPlayback.Bind(options: PreviewOptions, repository: ChartPrev
     }
     LaunchedEffect(this) {
         while (isActive) {
-            progress = when (engine) {
-                is MaiEngine -> engine.downloadProgress()?.let { "${it.percent}% · ${it.bytesPerSecond/1024} KB/s" }
-                is ChuniEngine -> engine.downloadProgress()?.let { "${it.percent}% · ${it.bytesPerSecond/1024} KB/s" }
-                else -> null
-            }
+            progress = engine.downloadProgress()?.let { "${it.percent}% · ${it.bytesPerSecond / 1024} KB/s" }
             delay(250)
         }
     }

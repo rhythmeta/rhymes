@@ -3,11 +3,23 @@ package org.rhythmeta.rhymes.preview.chuni.audio
 import android.content.Context
 import android.util.Log
 import java.io.File
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+
+/**
+ * One decoded cue sample. [samples] is interleaved signed 16-bit PCM at the
+ * bank's sample rate; [channels] is 1 (mono) or 2 (stereo). When
+ * [loopEndFrame] > [loopStartFrame], a looping voice wraps inside that sample
+ * range exactly like the reference Web Audio buffer source.
+ */
+data class SfxSample(
+    val samples: ShortArray,
+    val channels: Int = 1,
+    val loopStartFrame: Int = 0,
+    val loopEndFrame: Int = 0,
+)
 
 /**
  * Loads the CHUNPACK cue samples into memory for the PCM mixer.
@@ -17,34 +29,9 @@ import kotlinx.coroutines.withContext
  * directly. The mixer keeps the original 48 kHz loop points at every music rate.
  */
 class ChartSfxSampleBank private constructor(
-    override val sampleRate: Int,
     private val samples: Map<ChartSfxKind, SfxSample>,
-) : SfxSampleBank {
-    override fun sample(kind: ChartSfxKind): SfxSample? = samples[kind]
-
-    /** Returns the bank at another output rate, preserving loop regions in frame units. */
-    fun resampledTo(targetRate: Int): ChartSfxSampleBank {
-        if (targetRate == sampleRate) return this
-        val converted = HashMap<ChartSfxKind, SfxSample>(samples.size)
-        for ((kind, sample) in samples) {
-            val resampled = resample(sample.samples, sample.channels, sampleRate, targetRate)
-            val frames = resampled.size / sample.channels
-            val hasLoop = sample.loopEndFrame > sample.loopStartFrame
-            val loopStart = if (hasLoop) {
-                (sample.loopStartFrame.toLong() * targetRate / sampleRate).toInt().coerceIn(0, frames)
-            } else {
-                0
-            }
-            val loopEnd = if (hasLoop) {
-                (sample.loopEndFrame.toLong() * targetRate / sampleRate).toInt()
-                    .coerceIn(loopStart + 1, frames)
-            } else {
-                0
-            }
-            converted[kind] = SfxSample(resampled, sample.channels, loopStart, loopEnd)
-        }
-        return ChartSfxSampleBank(targetRate, converted)
-    }
+) {
+    fun sample(kind: ChartSfxKind): SfxSample? = samples[kind]
 
     companion object {
         private const val TAG = "ChartSfxSampleBank"
@@ -52,11 +39,11 @@ class ChartSfxSampleBank private constructor(
         private const val ASSET_CHANNELS = 2
 
         /**
-         * Prepares the persistent FLAC -> PCM cache at 48 kHz and loads the bank at [sampleRate].
+         * Prepares the persistent FLAC -> PCM cache at 48 kHz and loads the bank at its native rate.
          * Cancellation while converting propagates so leaving the preview stops work promptly;
          * other conversion failures degrade to an empty bank (the music still plays).
          */
-        suspend fun load(context: Context, sampleRate: Int = ASSET_RATE): ChartSfxSampleBank =
+        suspend fun load(context: Context): ChartSfxSampleBank =
             withContext(Dispatchers.IO) {
                 val workerContext = coroutineContext
                 val directory = ChartSfxCache.directory(context)
@@ -69,35 +56,29 @@ class ChartSfxSampleBank private constructor(
                             true
                         },
                     )
-                    loadFromCacheDirectory(directory, sampleRate)
+                    loadFromCacheDirectory(directory)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Throwable) {
                     Log.w(TAG, "Unable to prepare PCM cue cache", error)
-                    ChartSfxSampleBank(sampleRate, emptyMap())
+                    ChartSfxSampleBank(emptyMap())
                 }
             }
 
         /** Loads already converted PCM files from [directory]; missing cues are skipped. */
-        internal fun loadFromCacheDirectory(
-            directory: File,
-            sampleRate: Int = ASSET_RATE,
-        ): ChartSfxSampleBank {
+        private fun loadFromCacheDirectory(directory: File): ChartSfxSampleBank {
             val loaded = HashMap<ChartSfxKind, SfxSample>()
             val byIndex = HashMap<Int, SfxSample>()
             for (kind in ChartSfxKind.entries) {
                 try {
                     val sample = byIndex.getOrPut(kind.index) {
                         val shorts = ChartSfxCache.readPcm(directory, kind.index)
-                        val samples = if (sampleRate == ASSET_RATE) shorts else {
-                            resample(shorts, ASSET_CHANNELS, ASSET_RATE, sampleRate)
-                        }
                         val loop = LOOPS[kind.index]
                         SfxSample(
-                            samples = samples,
+                            samples = shorts,
                             channels = ASSET_CHANNELS,
-                            loopStartFrame = if (loop == null) 0 else (loop.first.toLong() * sampleRate / ASSET_RATE).toInt(),
-                            loopEndFrame = if (loop == null) 0 else (loop.second.toLong() * sampleRate / ASSET_RATE).toInt(),
+                            loopStartFrame = loop?.first ?: 0,
+                            loopEndFrame = loop?.second ?: 0,
                         )
                     }
                     loaded[kind] = sample
@@ -105,7 +86,7 @@ class ChartSfxSampleBank private constructor(
                     Log.w(TAG, "Unable to load cue ${kind.index}", error)
                 }
             }
-            return ChartSfxSampleBank(sampleRate, loaded)
+            return ChartSfxSampleBank(loaded)
         }
 
         // Loop ranges from the reference sfx/voices sample metadata (48 kHz frames).
@@ -114,25 +95,5 @@ class ChartSfxSampleBank private constructor(
             5 to (139_429 to 180_563),
             12 to (178_265 to 262_589),
         )
-
-        private fun resample(samples: ShortArray, channels: Int, from: Int, to: Int): ShortArray {
-            if (from == to || samples.isEmpty()) return samples
-            val inFrames = samples.size / channels
-            val outFrames = (inFrames.toLong() * to / from).toInt().coerceAtLeast(1)
-            val out = ShortArray(outFrames * channels)
-            val step = from.toDouble() / to
-            for (frame in 0 until outFrames) {
-                val position = frame * step
-                val left = position.toInt().coerceIn(0, inFrames - 1)
-                val right = (left + 1).coerceAtMost(inFrames - 1)
-                val fraction = position - left
-                for (channel in 0 until channels) {
-                    val value = samples[left * channels + channel] * (1.0 - fraction) +
-                        samples[right * channels + channel] * fraction
-                    out[frame * channels + channel] = value.roundToInt().coerceIn(-32768, 32767).toShort()
-                }
-            }
-            return out
-        }
     }
 }

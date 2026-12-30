@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Extrapolates the audible music position from the render timestamps the audio graph reports.
@@ -11,8 +12,9 @@ import Foundation
 /// The port keeps the reference's value semantics: the engine stores the clock inside its locked
 /// control snapshot, so a value type removes the need for a second lock (the Kotlin class is only
 /// ever mutated from one thread at a time for the same reason).
-nonisolated struct MaiChartAudioClock: Sendable {
+nonisolated struct ChartAudioClock: Sendable {
     let sampleRate: Int
+    let maximumSpeed: Double
     let convergenceSeconds: Double
     let maximumRelativeCorrection: Double
     let snapThresholdMs: Double
@@ -27,11 +29,13 @@ nonisolated struct MaiChartAudioClock: Sendable {
 
     init(
         sampleRate: Int,
+        maximumSpeed: Double,
         convergenceSeconds: Double = 2.0,
         maximumRelativeCorrection: Double = 0.03,
         snapThresholdMs: Double = 50.0
     ) {
         self.sampleRate = sampleRate
+        self.maximumSpeed = maximumSpeed
         self.convergenceSeconds = convergenceSeconds
         self.maximumRelativeCorrection = maximumRelativeCorrection
         self.snapThresholdMs = snapThresholdMs
@@ -54,7 +58,7 @@ nonisolated struct MaiChartAudioClock: Sendable {
     }
 
     mutating func setSpeed(_ newSpeed: Float, nanoTime: Int64) {
-        let clamped = min(2.0, max(0.1, Double(newSpeed)))
+        let clamped = min(maximumSpeed, max(0.1, Double(newSpeed)))
         guard clamped != playbackSpeed else { return }
         anchorFrame = positionFrameAt(nanoTime)
         anchorNanos = nanoTime
@@ -95,5 +99,24 @@ nonisolated struct MaiChartAudioClock: Sendable {
         // instant while the corrected rate converges over the next timestamp interval.
         anchorFrame = projected
         anchorNanos = nanoTime
+    }
+}
+
+// MARK: - Host time
+
+/// Converts the audio graph's render timestamps into the monotonic nanosecond clock the chart clock
+/// runs on. `AudioTimeStamp.mHostTime` is `mach_absolute_time` ticks, and `CLOCK_UPTIME_RAW` is the
+/// same time base expressed in nanoseconds, so both can be mixed without an extra epoch.
+nonisolated enum ChartAudioHostTime {
+    static func nanos(from timestamp: AudioTimeStamp) -> Int64 {
+        guard timestamp.mFlags.contains(.hostTimeValid) else { return nowNanos() }
+        var info = mach_timebase_info_data_t()
+        guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom != 0 else { return nowNanos() }
+        let ticks = timestamp.mHostTime
+        return Int64(ticks * UInt64(info.numer) / UInt64(info.denom))
+    }
+
+    static func nowNanos() -> Int64 {
+        Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
     }
 }

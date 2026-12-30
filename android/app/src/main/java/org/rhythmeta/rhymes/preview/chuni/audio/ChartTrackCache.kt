@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.rhythmeta.rhymes.ChartPreviews
+import org.rhythmeta.rhymes.preview.audio.ChartAudioCacheLru
 
 /**
  * Persistent on-disk cache for krtl chart audio, aligned with maimaid's `ChartTrackCache`.

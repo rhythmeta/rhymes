@@ -20,7 +20,7 @@ struct ChuniChartFullscreenView: View {
     let playerArt: ChuniPlayerArt
     let playerRating: Double
     let audioPending: Bool
-    let downloadProgress: ChuniChartDownloadProgress?
+    let downloadProgress: ChartDownloadProgress?
     let boosted: Bool
     let toggle: () -> Void
     let boost: (Bool) -> Void

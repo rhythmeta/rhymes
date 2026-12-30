@@ -4,24 +4,16 @@ import Shared
 // Flatten the shared parser's sealed note types once, outside the render loop.
 extension MaiChart {
     init(shared chart: Shared.Chart) throws {
-        let designers = Dictionary(uniqueKeysWithValues: chart.designers.map { ($0.key.intValue, $0.value) })
-        self.init(title: chart.title, artist: chart.artist, designer: chart.designer, bpm: chart.bpm,
-                  level: Dictionary(uniqueKeysWithValues: chart.level.map { ($0.key.intValue, $0.value) }),
-                  designers: designers, difficulty: chart.difficulty?.intValue,
-                  availableDifficulties: Set(chart.availableDifficulties.map(\.intValue)),
-                  measures: Int(chart.measures),
+        self.init(bpm: chart.bpm, measures: Int(chart.measures),
                   notes: try chart.notes.enumerated().map { try MaiChartNote(shared: $0.element, index: $0.offset) },
                   bpmEvents: chart.bpmEvents.map { MaiBpmEvent(timing: $0.timing, bpm: $0.bpm) },
-                  divisorEvents: chart.divisorEvents.map { MaiDivisorEvent(timing: $0.timing, divisor: $0.divisor) },
-                  firstMs: chart.firstMs?.doubleValue,
-                  sheetDesigner: chart.difficulty.flatMap { designers[$0.intValue] } ?? chart.designer)
+                  divisorEvents: chart.divisorEvents.map { MaiDivisorEvent(timing: $0.timing, divisor: $0.divisor) })
     }
 }
 
 private extension MaiChartNote {
     init(shared note: Shared.ChartNote_, index: Int) throws {
-        self.init(kind: .tap, timing: note.timing, timingMs: note.timingMs, measure: Int(note.measure),
-                  positionInMeasure: Int(note.positionInMeasure), scale: note.scale, bpm: note.bpm,
+        self.init(kind: .tap, timing: note.timing, timingMs: note.timingMs, bpm: note.bpm,
                   hasDelayMarker: note.hasDelayMarker)
         id = index
         hiSpeed = note.hiSpeed?.doubleValue
@@ -75,12 +67,9 @@ private extension MaiChartNote {
             durationMs = n.durationMs
             delayMs = n.delayMs
             allSlideBreaks = n.allSlideBreaks.map(\.boolValue)
-            allDurations = n.allDurations.map(\.doubleValue)
             allDurationMs = n.allDurationMs.map(\.doubleValue)
             allDelayMs = n.allDelayMs.map(\.doubleValue)
-            allCustomLengths = n.allCustomLengths.map { ($0 as? NSNumber)?.doubleValue }
             isSplitSlide = n.isSplitSlide
-            customLength = n.customLength?.doubleValue
             func segment(_ value: Shared.SlideSegment) throws -> MaiSlideSegment {
                 guard let type = MaiSlidePathType(rawValue: value.type.notation) else {
                     throw URLError(.cannotParseResponse)
