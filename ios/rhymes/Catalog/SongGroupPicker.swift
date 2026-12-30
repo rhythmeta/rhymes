@@ -1,8 +1,18 @@
 import SwiftUI
 
-struct SongGroupPicker: View {
-    static let verticalSpacing: CGFloat = 8
+enum PageTabLayout {
+    static let spacing: CGFloat = 8
+}
 
+extension View {
+    func pageTabList() -> some View {
+        listStyle(.insetGrouped)
+            .contentMargins(.top, PageTabLayout.spacing, for: .scrollContent)
+            .listSectionSpacing(PageTabLayout.spacing)
+    }
+}
+
+struct SongGroupPicker: View {
     @Binding var showingRecent: Bool
 
     var body: some View {

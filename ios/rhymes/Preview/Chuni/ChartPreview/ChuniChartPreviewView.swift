@@ -105,7 +105,7 @@ struct ChuniChartPreviewView: View {
     private var readyContent: some View {
         if let chart = model.chart, let art = model.art, let rhythm = model.rhythm, let controller = model.controller {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: PageTabLayout.spacing) {
                     if model.options.count > 1 {
                         PreviewDifficulty(
                             options: model.options,
@@ -114,44 +114,46 @@ struct ChuniChartPreviewView: View {
                         )
                     }
 
-                    inlineStage(chart: chart, art: art, controller: controller)
-                        .onScrollVisibilityChange(threshold: 0.001) { stageVisible = $0 }
+                    VStack(spacing: 12) {
+                        inlineStage(chart: chart, art: art, controller: controller)
+                            .onScrollVisibilityChange(threshold: 0.001) { stageVisible = $0 }
 
-                    PreviewTransport(
-                        controller: controller,
-                        soundEnabled: !sfxMuted,
-                        enabled: !model.audioPending,
-                        onTogglePlay: togglePlayback,
-                        onToggleSound: { sfxMuted.toggle() },
-                        onPreviousMeasure: { jumpMeasure(previous: true) },
-                        onNextMeasure: { jumpMeasure(previous: false) },
-                        fullscreen: enterFullscreen
-                    )
+                        PreviewTransport(
+                            controller: controller,
+                            soundEnabled: !sfxMuted,
+                            enabled: !model.audioPending,
+                            onTogglePlay: togglePlayback,
+                            onToggleSound: { sfxMuted.toggle() },
+                            onPreviousMeasure: { jumpMeasure(previous: true) },
+                            onNextMeasure: { jumpMeasure(previous: false) },
+                            fullscreen: enterFullscreen
+                        )
 
-                    ChuniPreviewTimelines(rhythm: rhythm, controller: controller,
-                                          speedScale: rhythmSpeedScale, enabled: !model.audioPending,
-                                          active: !fullscreen)
+                        ChuniPreviewTimelines(rhythm: rhythm, controller: controller,
+                                              speedScale: rhythmSpeedScale, enabled: !model.audioPending,
+                                              active: !fullscreen)
 
-                    ChuniChartDensityLegend()
-                        .padding(.vertical, 6)
+                        ChuniChartDensityLegend()
+                            .padding(.vertical, 6)
 
-                    if model.audioFailed {
-                        Text("音乐不可用，已切换到静音预览")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("chart-preview-audio-failure")
+                        if model.audioFailed {
+                            Text("音乐不可用，已切换到静音预览")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("chart-preview-audio-failure")
+                        }
+
+                        ChuniChartSettingsPanels(settings: model.settings) { next in
+                            model.updateSettings(next)
+                        }
+                        .padding(.top, 8)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("chart-preview-settings")
                     }
-
-                    ChuniChartSettingsPanels(settings: model.settings) { next in
-                        model.updateSettings(next)
-                    }
-                    .padding(.top, 8)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("chart-preview-settings")
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, PageTabLayout.spacing)
                 .padding(.bottom, 32)
             }
         }

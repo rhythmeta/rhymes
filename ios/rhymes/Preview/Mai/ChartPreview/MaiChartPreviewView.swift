@@ -111,7 +111,7 @@ struct MaiChartPreviewView: View {
     @ViewBuilder
     private var readyContent: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: PageTabLayout.spacing) {
                 if model.options.count > 1 {
                     PreviewDifficulty(
                         options: model.options,
@@ -120,35 +120,37 @@ struct MaiChartPreviewView: View {
                     )
                 }
 
-                if let scene, let controller {
-                    if fullscreen {
-                        Color.black.aspectRatio(1, contentMode: .fit)
-                    } else {
-                        stage(scene: scene, controller: controller)
+                VStack(spacing: 12) {
+                    if let scene, let controller {
+                        if fullscreen {
+                            Color.black.aspectRatio(1, contentMode: .fit)
+                        } else {
+                            stage(scene: scene, controller: controller)
+                        }
+                        PreviewTransport(
+                            controller: controller,
+                            soundEnabled: soundEnabled,
+                            enabled: !model.audioPending,
+                            onTogglePlay: { togglePlayback() },
+                            onToggleSound: {
+                                soundEnabled.toggle()
+                                model.audioEngine.setSfxEnabled(soundEnabled)
+                            },
+                            onPreviousMeasure: { jumpMeasure(-1) },
+                            onNextMeasure: { jumpMeasure(1) },
+                            fullscreen: toggleFullscreen
+                        )
+                        if let densityData, let rhythmData {
+                            MaiPreviewTimelines(controller: controller, densityData: densityData,
+                                                rhythmData: rhythmData, rhythmSpeedScale: rhythmSpeedScale)
+                        }
                     }
-                    PreviewTransport(
-                        controller: controller,
-                        soundEnabled: soundEnabled,
-                        enabled: !model.audioPending,
-                        onTogglePlay: { togglePlayback() },
-                        onToggleSound: {
-                            soundEnabled.toggle()
-                            model.audioEngine.setSfxEnabled(soundEnabled)
-                        },
-                        onPreviousMeasure: { jumpMeasure(-1) },
-                        onNextMeasure: { jumpMeasure(1) },
-                        fullscreen: toggleFullscreen
-                    )
-                    if let densityData, let rhythmData {
-                        MaiPreviewTimelines(controller: controller, densityData: densityData,
-                                            rhythmData: rhythmData, rhythmSpeedScale: rhythmSpeedScale)
-                    }
-                }
 
-                settingsSection
+                    settingsSection
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, PageTabLayout.spacing)
             .padding(.bottom, 32)
         }
     }

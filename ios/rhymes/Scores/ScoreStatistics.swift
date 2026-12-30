@@ -13,12 +13,14 @@ struct ScoreStatistics: View {
         let buckets = results.buckets(dimension: tabs[tab])
         let total = buckets.reduce(0) { $0 + Int($1.count) }
         VStack(alignment: .leading, spacing: 12) {
-            Picker("成绩统计", selection: $tab) {
-                ForEach(tabs.indices, id: \.self) { i in
-                    Text(tabs[i].title(game)).tag(i)
-                }
-            }.pickerStyle(.segmented)
-            Text("共 \(total) 条").font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: PageTabLayout.spacing) {
+                Picker("成绩统计", selection: $tab) {
+                    ForEach(tabs.indices, id: \.self) { i in
+                        Text(tabs[i].title(game)).tag(i)
+                    }
+                }.pickerStyle(.segmented)
+                Text("共 \(total) 条").font(.subheadline).foregroundStyle(.secondary)
+            }
             bar(buckets, total: total)
             HStack(alignment: .top, spacing: 2) {
                 ForEach(buckets.indices, id: \.self) { i in
@@ -32,7 +34,9 @@ struct ScoreStatistics: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-        }.padding(14)
+        }
+        .padding([.horizontal, .bottom], 14)
+        .padding(.top, PageTabLayout.spacing)
     }
 
     private func color(_ i: Int, _ count: Int) -> Color {

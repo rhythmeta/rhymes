@@ -41,7 +41,7 @@ struct BestTableView: View {
                 List {
                     Section {
                         BestSummary(table: result, game: game, settings: settings)
-                            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: SongGroupPicker.verticalSpacing, trailing: 0))
+                            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: PageTabLayout.spacing, trailing: 0))
                             .listRowSeparator(.hidden).listRowBackground(Color.clear)
                         SongGroupPicker(showingRecent: $showingRecent)
                     }
@@ -49,7 +49,7 @@ struct BestTableView: View {
                             entries: showingRecent ? result.recent : result.old, catalog: data.catalog)
                 }
                 .listStyle(.insetGrouped)
-                .listSectionSpacing(SongGroupPicker.verticalSpacing)
+                .listSectionSpacing(PageTabLayout.spacing)
             } else {
                 ProgressView("正在计算 Best 表…")
             }

@@ -42,14 +42,17 @@ private struct AliasBoard: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                Picker("社区别名", selection: $approved) {
-                    Text("候选").tag(false)
-                    Text("已通过").tag(true)
+                Section {
+                    Picker("社区别名", selection: $approved) {
+                        Text("候选").tag(false)
+                        Text("已通过").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .id("tabs")
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .id("tabs")
                 if let message = board.syncFailure {
                     Section {
                         CommunityMessageCard(title: "别名同步失败", message: message) {
@@ -60,6 +63,7 @@ private struct AliasBoard: View {
                 }
                 if approved { approvedList } else { candidateList }
             }
+            .pageTabList()
             .overlay {
                 if showLoading { ProgressView().allowsHitTesting(false) }
             }
@@ -90,11 +94,15 @@ private struct AliasBoard: View {
             }
         }
         if let message = board.failure {
-            CommunityMessageCard(title: "加载或投票失败", message: message) {
-                Button("重试") { Task { await board.load() } }.buttonStyle(.bordered)
+            Section {
+                CommunityMessageCard(title: "加载失败", message: message) {
+                    Button("重试") { Task { await board.load() } }.buttonStyle(.bordered)
+                }
             }
-        } else if ids.isEmpty && !showLoading {
-            CommunityMessageCard(title: "当前没有公示中的别名", message: "新的候选别名会在公示期显示于此。") { EmptyView() }
+        } else if user != nil && ids.isEmpty && !showLoading {
+            ContentUnavailableView("当前没有公示中的别名", systemImage: "bubble.left.and.bubble.right",
+                                   description: Text("新的候选别名会在公示期显示于此。"))
+                .listRowBackground(Color.clear)
         }
         ForEach(ids, id: \.self) { id in
             let rows = groups[id] ?? []
@@ -122,7 +130,9 @@ private struct AliasBoard: View {
 
     @ViewBuilder private var approvedList: some View {
         if approvedGroups.isEmpty && !showLoading && board.syncFailure == nil {
-            CommunityMessageCard(title: "暂无已通过的别名", message: "通过审核的社区别名会显示在这里。") { EmptyView() }
+            ContentUnavailableView("暂无已通过的别名", systemImage: "bubble.left.and.bubble.right",
+                                   description: Text("通过审核的社区别名会显示在这里。"))
+                .listRowBackground(Color.clear)
         }
         ForEach(approvedGroups) { group in
             Section {

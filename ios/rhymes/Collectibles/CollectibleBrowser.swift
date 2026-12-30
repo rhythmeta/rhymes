@@ -70,41 +70,46 @@ struct CollectibleBrowser: View {
         let wide = ["title", "plate", "frame"].contains(kind)
         return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: PageTabLayout.spacing) {
                     if kind == "title" {
                         Picker("稀有度", selection: $rarity) {
                             ForEach(Self.tiers, id: \.0) { Text($0.1).tag($0.0) }
                         }.pickerStyle(.segmented)
                     }
-                    if let results {
-                        Text("\(category) · 共 \(results.count) 件").font(.footnote).foregroundStyle(.secondary)
-                        if results.isEmpty {
-                            ContentUnavailableView("没有匹配的收藏品", systemImage: "magnifyingglass")
-                        } else {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 300 : 98), spacing: 10)], spacing: 10) {
-                                ForEach(results, id: \.key) { item in
-                                    NavigationLink {
-                                        CollectibleDetail(player: player, catalog: catalog, item: item)
-                                    } label: {
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            if item.kind == "title" {
-                                                TitleRibbon(item: item)
-                                            } else {
-                                                CollectibleArtwork(item: item)
-                                                Text(item.displayName).font(.subheadline).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let results {
+                            Text("\(category) · 共 \(results.count) 件").font(.footnote).foregroundStyle(.secondary)
+                            if results.isEmpty {
+                                ContentUnavailableView("没有匹配的收藏品", systemImage: "magnifyingglass")
+                            } else {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 300 : 98), spacing: 10)], spacing: 10) {
+                                    ForEach(results, id: \.key) { item in
+                                        NavigationLink {
+                                            CollectibleDetail(player: player, catalog: catalog, item: item)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                if item.kind == "title" {
+                                                    TitleRibbon(item: item)
+                                                } else {
+                                                    CollectibleArtwork(item: item)
+                                                    Text(item.displayName).font(.subheadline).lineLimit(1)
+                                                }
+                                                Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
                                             }
-                                            Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
-                                        }
-                                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
-                                    }.buttonStyle(.plain)
+                                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                                        }.buttonStyle(.plain)
+                                    }
                                 }
                             }
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity)
                         }
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
                     }
-                }.padding(16).id("top")
+                }
+                .padding([.horizontal, .bottom], 16)
+                .padding(.top, kind == "title" ? PageTabLayout.spacing : 16)
+                .id("top")
             }
             .scrollDismissesKeyboard(.immediately)
             .background(Color(.systemGroupedBackground))

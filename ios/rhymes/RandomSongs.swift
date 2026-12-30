@@ -58,54 +58,56 @@ struct RandomSongs: View {
         let query = Query(catalog: catalog, filters: filters, favorites: filters.favorites ? store.favorites(game) : [])
         let history = History(library: results.isEmpty ? nil : store.library, ids: Set(results.map(\.id)))
         return ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: PageTabLayout.spacing) {
                 Picker("曲目数", selection: $count) {
                     Text("一次 3 首").tag(3)
                     Text("一次 4 首").tag(4)
                 }
                 .pickerStyle(.segmented).padding(.horizontal, 24)
 
-                HStack(spacing: 8) {
-                    ForEach(0..<count, id: \.self) { index in
-                        RandomSongReel(catalog: catalog, game: game,
-                            target: results.indices.contains(index) ? results[index] : nil,
-                            fillers: reels.indices.contains(index) ? reels[index] : [],
-                            artwork: reelImages, start: start, index: index, compact: count == 4)
-                    }
-                }
-                .allowsHitTesting(false)
-                .frame(height: count == 4 ? 84 : 120)
-                .padding(16)
-                .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
-
-                Button(action: draw) {
-                    Label(spinning ? "直接跳过" : "立刻随机抽取", systemImage: spinning ? "forward.end.fill" : "dice.fill")
-                        .font(.headline.bold()).frame(maxWidth: .infinity).padding(.vertical, 8)
-                }
-                .buttonStyle(.borderedProminent).padding(.horizontal, 24)
-                .disabled(!spinning && pool?.isEmpty != false)
-
-                if let catalog, showResults && !results.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("抽选结果").font(.footnote.bold()).foregroundStyle(.secondary)
-                            .padding(.leading, 8).padding(.bottom, 8)
-                        ForEach(results.indices, id: \.self) { index in
-                            let song = results[index]
-                            SongDetailLink(player: player, song: song, catalog: catalog) {
-                                SongRow(song: song, catalog: catalog,
-                                        game: game, plays: plays[song.id] ?? [], scrollsText: true)
-                            }
-                            .transition(reduceMotion ? .identity : .asymmetric(
-                                insertion: .move(edge: .bottom).combined(with: .opacity)
-                                    .animation(.spring(response: 0.4, dampingFraction: 0.8)),
-                                removal: .opacity
-                            ))
+                VStack(spacing: 24) {
+                    HStack(spacing: 8) {
+                        ForEach(0..<count, id: \.self) { index in
+                            RandomSongReel(catalog: catalog, game: game,
+                                target: results.indices.contains(index) ? results[index] : nil,
+                                fillers: reels.indices.contains(index) ? reels[index] : [],
+                                artwork: reelImages, start: start, index: index, compact: count == 4)
                         }
                     }
-                    .transition(reduceMotion ? .identity : .opacity.animation(.easeInOut(duration: 0.5)))
+                    .allowsHitTesting(false)
+                    .frame(height: count == 4 ? 84 : 120)
+                    .padding(16)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+
+                    Button(action: draw) {
+                        Label(spinning ? "直接跳过" : "立刻随机抽取", systemImage: spinning ? "forward.end.fill" : "dice.fill")
+                            .font(.headline.bold()).frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+                    .buttonStyle(.borderedProminent).padding(.horizontal, 24)
+                    .disabled(!spinning && pool?.isEmpty != false)
+
+                    if let catalog, showResults && !results.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("抽选结果").font(.footnote.bold()).foregroundStyle(.secondary)
+                                .padding(.leading, 8).padding(.bottom, 8)
+                            ForEach(results.indices, id: \.self) { index in
+                                let song = results[index]
+                                SongDetailLink(player: player, song: song, catalog: catalog) {
+                                    SongRow(song: song, catalog: catalog,
+                                            game: game, plays: plays[song.id] ?? [], scrollsText: true)
+                                }
+                                .transition(reduceMotion ? .identity : .asymmetric(
+                                    insertion: .move(edge: .bottom).combined(with: .opacity)
+                                        .animation(.spring(response: 0.4, dampingFraction: 0.8)),
+                                    removal: .opacity
+                                ))
+                            }
+                        }
+                        .transition(reduceMotion ? .identity : .opacity.animation(.easeInOut(duration: 0.5)))
+                    }
                 }
             }
-            .padding(16).padding(.bottom, 24)
+            .padding(.horizontal, 16).padding(.top, PageTabLayout.spacing).padding(.bottom, 40)
         }
         .background(Color(.systemGroupedBackground))
         .toolbar {

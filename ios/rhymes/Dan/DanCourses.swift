@@ -32,33 +32,35 @@ struct DanCourses: View {
         let group = advanced || regular.isEmpty ? special : regular
         let courses = mai && hardestFirst ? DanCatalogKt.hardestFirst(group) : group
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: PageTabLayout.spacing) {
                 if tabs {
                     Picker("段位", selection: $advanced) {
                         Text("普通段位").tag(false)
                         Text("真段位").tag(true)
                     }.pickerStyle(.segmented)
                 }
-                if !mai {
-                    Text(catalog.versions.badge(game: player.game, version: version))
-                        .font(.subheadline.bold()).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-                }
-                if let detail {
-                    if courses.isEmpty { ContentUnavailableView("暂无段位数据", systemImage: "medal") }
-                    ForEach(courses.indices, id: \.self) { i in
-                        let course = courses[i]
-                        DanCourseCard(course: course, category: category.name) {
-                            ForEach(course.tracks.indices, id: \.self) { slot in
-                                row(course.tracks[slot], detail: detail)
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if !mai {
+                        Text(catalog.versions.badge(game: player.game, version: version))
+                            .font(.subheadline.bold()).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                    }
+                    if let detail {
+                        if courses.isEmpty { ContentUnavailableView("暂无段位数据", systemImage: "medal") }
+                        ForEach(courses.indices, id: \.self) { i in
+                            let course = courses[i]
+                            DanCourseCard(course: course, category: category.name) {
+                                ForEach(course.tracks.indices, id: \.self) { slot in
+                                    row(course.tracks[slot], detail: detail)
+                                }
                             }
                         }
+                    } else if let failure {
+                        ContentUnavailableView("无法读取段位数据", systemImage: "medal", description: Text(failure))
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity)
                     }
-                } else if let failure {
-                    ContentUnavailableView("无法读取段位数据", systemImage: "medal", description: Text(failure))
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
                 }
-            }.padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 24)
+            }.padding(.horizontal, 14).padding(.top, tabs ? PageTabLayout.spacing : 10).padding(.bottom, 24)
         }
         .scrollPosition(advanced ? $advancedScroll : $regularScroll)
         .background(Color(.systemGroupedBackground))
