@@ -1,6 +1,21 @@
 name: Build rhymes IPA
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'android/shared/**'
+      - 'android/gradle/**'
+      - 'android/gradlew'
+      - 'android/*.gradle.kts'
+      - 'android/gradle.properties'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/assets/**'
+      - 'android/app/src/main/resources/slide-bars.json'
+      - 'LICENSE'
+      - 'LICENSE.zh-CN'
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,26 +27,55 @@ concurrency:
 
 jobs:
   build-ipa:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
+    env:
+      ROOT: /tmp/idroid-work/root
+      IKERNEL: /tmp/idroid-work/build-ikernel/ikernel
+      GUEST_RUNNER: /tmp/idroid-work/run-xcodebuild-linux.sh
+      CACHE_PATHS: |
+        /tmp/idroid-work/root
+        /tmp/idroid-work/build-ikernel/ikernel
+        /tmp/idroid-work/run-xcodebuild-linux.sh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
+      # The upstream disk cleanup would otherwise run only on cache misses.
+      - name: Free space for the guest
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL "$HOME/.ghcup"
+
+      - name: Restore prepared iDroid guest
+        id: guest
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CACHE_PATHS }}
+          key: idroid-ubuntu24-arm64-06cedbf7-xcode27.3-jdk21.0.13.1-v1
+
+      - name: Discard incomplete guest restore
+        if: steps.guest.outputs.cache-hit != 'true'
+        run: rm -rf /tmp/idroid-work
+
       - name: Prepare iDroid and Xcode 27.3
+        if: steps.guest.outputs.cache-hit != 'true'
         id: xcode
         uses: owngoal-dev/xcodebuild-linux-action-arm64@06cedbf79494d5093870bc0a1c5e0f9b0b9dceef
         with:
           enable-network: 'true'
-          mount-workspace: 'true'
+          free-disk-space: 'false'
+          mount-workspace: 'false'
 
       # Xcode's Build Shared phase runs Gradle inside Darwin.
       - name: Install Temurin 21 for macOS arm64 in the guest
+        if: steps.guest.outputs.cache-hit != 'true'
         env:
-          ROOT: ${{ steps.xcode.outputs.root }}
+          RUNNER_SCRIPT: ${{ steps.xcode.outputs.runner }}
         run: |
           set -euo pipefail
+          install -m 755 "$RUNNER_SCRIPT" "$GUEST_RUNNER"
           cd "$RUNNER_TEMP"
           curl -fLsS --retry 3 -o jdk.tar.gz \
             'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz'
@@ -40,13 +84,21 @@ jobs:
           tar -xzf jdk.tar.gz --strip-components=1 -C "$ROOT/work/jdk"
           rm jdk.tar.gz
 
+      # Save before adding repository files or running any project code.
+      - name: Cache prepared iDroid guest
+        if: steps.guest.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CACHE_PATHS }}
+          key: ${{ steps.guest.outputs.cache-primary-key }}
+
       - name: Build unsigned iPhone Release app
-        env:
-          GUEST_RUNNER: ${{ steps.xcode.outputs.runner }}
-          ROOT: ${{ steps.xcode.outputs.root }}
-          IKERNEL: ${{ steps.xcode.outputs.ikernel }}
         run: |
           set -euo pipefail
+          cp /etc/ssl/certs/ca-certificates.crt "$ROOT/private/etc/ssl/idroid-host-ca.pem"
+          mkdir -p "$ROOT/work/workspace"
+          cp -a "$GITHUB_WORKSPACE/." "$ROOT/work/workspace/"
+          git rev-list --count HEAD > "$ROOT/work/build-number"
           cat > "$ROOT/work/build-ipa.sh" <<'GUEST'
             set -eu
             cd /work/workspace
@@ -57,17 +109,37 @@ jobs:
             xcodebuild -project ios/rhymes.xcodeproj -scheme rhymes \
               -configuration Release -destination "generic/platform=iOS" \
               -derivedDataPath /work/DerivedData -onlyUsePackageVersionsFromResolvedFile \
+              CURRENT_PROJECT_VERSION="$(cat /work/build-number)" \
               JAVA_HOME="$JAVA_HOME" CODE_SIGNING_ALLOWED=NO build
             mkdir -p Payload
             mv /work/DerivedData/Build/Products/Release-iphoneos/rhymes.app Payload/
           GUEST
           "$GUEST_RUNNER" --root "$ROOT" --ikernel "$IKERNEL" --timeout 5400 -- /bin/sh /work/build-ipa.sh
+          mv "$ROOT/work/workspace/Payload" .
 
-      - name: Unmount workspace
-        if: always() && steps.xcode.outputs.cleanup != ''
+      # Use the same resource script as Xcode, after the guest has exited.
+      - name: Bundle maimai and CHUNITHM configuration
         env:
-          CLEANUP: ${{ steps.xcode.outputs.cleanup }}
-        run: bash "$CLEANUP"
+          MAIMAID_SGWCMAID: ${{ secrets.MAIMAID_SGWCMAID }}
+          MAIMAID_SDGA: ${{ secrets.MAIMAID_SDGA }}
+          MAIMAID_KEYCHIPS_GZIP: ${{ secrets.MAIMAID_KEYCHIPS_GZIP }}
+          MAIMAID_SDGA_PLACES_GZIP: ${{ secrets.MAIMAID_SDGA_PLACES_GZIP }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${MAIMAID_SGWCMAID:?Missing MAIMAID_SGWCMAID}"
+          : "${MAIMAID_SDGA:?Missing MAIMAID_SDGA}"
+          : "${MAIMAID_KEYCHIPS_GZIP:?Missing MAIMAID_KEYCHIPS_GZIP}"
+          : "${MAIMAID_SDGA_PLACES_GZIP:?Missing MAIMAID_SDGA_PLACES_GZIP}"
+          export MAIMAID_KEYCHIPS_FILE="$RUNNER_TEMP/keychips.json"
+          export MAIMAID_SDGA_PLACES_FILE="$RUNNER_TEMP/sdga_places.json"
+          trap 'rm -f "$MAIMAID_KEYCHIPS_FILE" "$MAIMAID_SDGA_PLACES_FILE"' EXIT
+          printf '%s' "$MAIMAID_KEYCHIPS_GZIP" | base64 --decode | gzip -dc > "$MAIMAID_KEYCHIPS_FILE"
+          printf '%s' "$MAIMAID_SDGA_PLACES_GZIP" | base64 --decode | gzip -dc > "$MAIMAID_SDGA_PLACES_FILE"
+          test -s "$MAIMAID_KEYCHIPS_FILE"
+          test -s "$MAIMAID_SDGA_PLACES_FILE"
+          SRCROOT="$GITHUB_WORKSPACE/ios" TARGET_BUILD_DIR="$GITHUB_WORKSPACE/Payload" \
+            UNLOCALIZED_RESOURCES_FOLDER_PATH=rhymes.app sh ios/BundleSGWCMAID.sh
 
       - name: Package unsigned IPA
         run: |
