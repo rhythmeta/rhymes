@@ -58,6 +58,24 @@ internal class ThemePreferences(context: Context) {
         } ?: MochiTopBarStyle.Frosted,
     )
 
+    fun backup(order: Map<Game, String>, spans: Map<Game, String>) = with(load()) {
+        AndroidOptions(mode.name.startsWith("Monet"), fonts.western.name, fonts.cjk.name, preset.name,
+            accentColor.toArgb(), paletteStyle.name, predictiveBack, (pageScale * 100).roundToInt(),
+            glass, topBarStyle.name, order, spans)
+    }
+
+    fun restore(appearance: String, android: AndroidOptions?) {
+        val monet = android?.monet ?: load().mode.name.startsWith("Monet")
+        val mode = (if (monet) "Monet" else "") + appearance.replaceFirstChar { it.uppercase() }
+        val editor = preferences.edit().putString(KEY_MODE, mode)
+        if (android != null) with(android) {
+            editor.putString(KEY_WESTERN, western).putString(KEY_CJK, cjk).putString(KEY_PRESET, preset)
+                .putInt(KEY_ACCENT, accent).putString(KEY_STYLE, style).putBoolean(KEY_PREDICTIVE_BACK, predictiveBack)
+                .putInt(KEY_PAGE_SCALE, scale.coerceIn(80, 110)).putBoolean(KEY_GLASS, glass).putString(KEY_TOP_BAR, topBar)
+        }
+        editor.apply()
+    }
+
     fun save(settings: ThemeSettings) {
         preferences.edit()
             .putString(KEY_WESTERN, settings.fonts.western.name)

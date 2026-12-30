@@ -27,7 +27,7 @@ internal fun Setting(
 internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: () -> Unit, account: () -> Unit, theme: () -> Unit, widget: () -> Unit, about: () -> Unit, importScores: (ScoreSource) -> Unit, archive: () -> Unit, astroDx: () -> Unit, otogame: () -> Unit, importNet: () -> Unit, sgwcmaid: () -> Unit, sdga: () -> Unit) {
     val mai = profile?.game != Game.CHUNITHM
     val prefs = LocalContext.current.getSharedPreferences("appearance", 0)
-    var boxes by remember { mutableStateOf(prefs.getBoolean("boxes", false)) }
+    var boxes by remember((LocalContext.current.applicationContext as RhymesApplication).preferenceRevision) { mutableStateOf(prefs.getBoolean("boxes", false)) }
     MochiLargeTitleScaffold(appString(R.string.text_settings)) {
         MochiListSection(header = if (mai) appString(R.string.text_user_management) else appString(R.string.text_users)) {
             Setting("users", if (mai) appString(R.string.text_profiles_detail) else appString(R.string.text_user_profiles),

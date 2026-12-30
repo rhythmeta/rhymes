@@ -52,8 +52,9 @@ struct SongBrowser: View {
         return store.library?.collections[player.game]?.first { $0.id == folderID }
     }
     let prepared: PreparedSongs?
-    @AppStorage("catalog.gridColumns") private var columns = 5
-    @AppStorage("catalog.grid") private var grid = false
+    @AppStorage private var columns: Int
+    @AppStorage private var grid: Bool
+    private let filterKey: String
     @AppStorage private var sort: String
     @AppStorage private var ascending: Bool
     @State private var text = ""
@@ -67,8 +68,13 @@ struct SongBrowser: View {
         self.prepared = prepared
         self.player = player
         self.folderID = folderID
-        _filters = State(initialValue: SongFilters(game: player.game))
         let prefix = folderID != nil ? "collections.\(player.game.name)." : "catalog.\(player.game.name)."
+        filterKey = prefix + "filters"
+        let defaults = UserDefaults.standard
+        let saved = defaults.data(forKey: filterKey).flatMap { try? JSONDecoder().decode(SongFilters.self, from: $0) }
+        _filters = State(initialValue: saved ?? SongFilters(game: player.game))
+        _grid = AppStorage(wrappedValue: defaults.bool(forKey: "catalog.grid"), prefix + "grid")
+        _columns = AppStorage(wrappedValue: defaults.object(forKey: "catalog.gridColumns") as? Int ?? 5, prefix + "columns")
         _sort = AppStorage(wrappedValue: folderID != nil ? "default" : "versionDate", prefix + "sort")
         _ascending = AppStorage(wrappedValue: folderID != nil, prefix + "ascending")
     }
@@ -116,6 +122,9 @@ struct SongBrowser: View {
         .modifier(FolderDialogs(actions: actions, game: player.game, inFolder: true))
         .navigationBarTitleDisplayMode(.large)
         .task { store.cloud.syncAliases() }
+        .onChange(of: filters) {
+            UserDefaults.standard.set(try? JSONEncoder().encode(filters), forKey: filterKey)
+        }
         .task(id: store.cloud.user?.id) {
             guard store.cloud.user != nil else { return }
             _ = try? await store.cloud.aliases(player.game).refreshPersonal(store.cloud)

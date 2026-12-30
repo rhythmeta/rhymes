@@ -2,6 +2,9 @@ package org.rhythmeta.rhymes
 
 import android.app.Application
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import org.rhythmeta.rhymes.core.data.AndroidSecretStore
 import org.rhythmeta.rhymes.core.localization.installAppStrings
 import org.rhythmeta.rhymes.core.ml.ScanFiles
@@ -28,7 +31,17 @@ class RhymesApplication : Application() {
     internal val ratingWidgets by lazy { RatingWidgets(this) }
     internal val cloud by lazy { CloudAccount(this) }
     internal val communityAliases by lazy { CommunityAliases(this) }
-    internal val songPreferences by lazy { Game.entries.associateWith { SongPreferences(this, it) } }
+    internal var preferenceRevision by mutableIntStateOf(0)
+        private set
+    private var songs: Map<Game, SongPreferences>? = null
+    internal val songPreferences: Map<Game, SongPreferences>
+        @Synchronized get() = songs ?: Game.entries.associateWith { SongPreferences(this, it) }.also { songs = it }
+
+    @Synchronized
+    internal fun reloadPreferences() {
+        songs = Game.entries.associateWith { SongPreferences(this, it) }
+        preferenceRevision++
+    }
     internal val scanFiles by lazy { ScanFiles(noBackupFilesDir.resolve("scanner")) }
     val updates by lazy { CatalogUpdates(noBackupFilesDir.resolve("catalog").path) }
 }

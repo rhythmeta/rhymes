@@ -77,7 +77,7 @@ struct CloudSnapshots: View {
             Button("取消", role: .cancel) {}
         } message: { entry in
             if entry.game == "rhymes" {
-                Text("将替换两个游戏的本地档案、成绩与收藏。建议先备份当前数据。")
+                Text("将替换本地档案、成绩与收藏，并恢复备份中的偏好设置。建议先备份当前数据。")
             } else {
                 Text(L10n.format("下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。\n\n@1 只能引继一次。引继成功后将无法再选择其他备份。", "\(entry.game)"))
             }

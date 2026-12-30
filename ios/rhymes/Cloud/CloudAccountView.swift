@@ -26,7 +26,7 @@ struct CloudAccountView: View {
                 } header: {
                     Text("数据同步")
                 } footer: {
-                    Text("手动创建 rhymes 备份，保留最近三份。持有下载链接的人可读取备份，请勿分享。")
+                    Text("手动备份档案、成绩、收藏与偏好设置，保留最近三份。持有下载链接的人可读取备份，请勿分享。")
                 }
                 CloudSnapshots().id(user.id)
                 Section {

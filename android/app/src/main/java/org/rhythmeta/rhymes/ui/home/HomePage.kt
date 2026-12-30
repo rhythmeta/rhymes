@@ -79,8 +79,9 @@ internal fun HomePage(
     val store = remember(game) {
         context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)
     }
-    var order by remember(game) { mutableStateOf(decodeOrder(store.getString("order", null))) }
-    var spans by remember(game) { mutableStateOf(decodeSpans(store.getString("spans", null))) }
+    val revision = (context.applicationContext as RhymesApplication).preferenceRevision
+    var order by remember(game, revision) { mutableStateOf(decodeOrder(store.getString("order", null))) }
+    var spans by remember(game, revision) { mutableStateOf(decodeSpans(store.getString("spans", null))) }
     var editing by rememberSaveable(game) { mutableStateOf(false) }
     val orderedTools = remember(defaults, order) {
         val byId = defaults.associateBy { it.id }

@@ -113,7 +113,7 @@ internal fun SongBrowser(
         }
     }
     val communityAliases = communityStore.searchable(profile?.game ?: Game.MAIMAI, userId)
-    val preferences = remember(app, profile?.game, inFolder) {
+    val preferences = remember(app, profile?.game, inFolder, app.preferenceRevision) {
         profile?.let { if (inFolder) SongPreferences(app, it.game, collections = true) else app.songPreferences.getValue(it.game) }
     }
     val filter = preferences?.filter

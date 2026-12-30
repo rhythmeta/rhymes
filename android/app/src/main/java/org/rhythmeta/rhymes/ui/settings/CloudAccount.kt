@@ -190,7 +190,9 @@ internal class CloudAccount(private val app: RhymesApplication) {
             legacyStatusKey(userId, client)?.let { prefs[it] } == "transferred"
         }.toSet()
         val images = data.profiles.mapNotNull { p -> p.avatarFile?.let(avatars::bytes)?.let { p.id to it } }.toMap()
-        api.backup(BackupCodec.encode(data, images, transferred, bindings.export(data, userId)), data.profiles.size, Build.MODEL.ifBlank { "Android" })
+        val preferences = CloudPreferences(app).export(data)
+        val encoded = BackupCodec.encode(data, images, transferred, bindings.export(data, userId), preferences)
+        api.backup(encoded, data.profiles.size, Build.MODEL.ifBlank { "Android" })
         val entries = api.listBackups("rhymes")
         withContext(Dispatchers.Main) { backups = backups + ("rhymes" to entries) }
         appString(R.string.text_created_a_rhymes_backup)
@@ -208,6 +210,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         val completed = api.completedTransfers(backup, parts, legacy)
         val staged = mutableListOf<String>()
         var changes: BindingChanges? = null
+        var applyPreferences: (() -> Unit)? = null
         var merged = if (replace) Library(favorites = Game.entries.associateWith { emptySet() }) else local(baseline)
         try {
             for (part in parts) {
@@ -231,6 +234,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
                     throw BackupImportError(appString(R.string.text_could_not_merge_profiles_or_scores_local, part.game), e)
                 }
             }
+            if (replace) applyPreferences = BackupPreferences.read(parts)?.let { CloudPreferences(app).prepare(it, merged) }
             val encoded = merged.encode()
             val pending = bindings.prepare(parts, local(baseline), merged, userId, replace)
             changes = pending
@@ -253,6 +257,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
             }
             throw error
         }
+        applyPreferences?.let { withContext(NonCancellable + Dispatchers.Main) { it() } }
         if (replace) local(baseline).profiles.forEach { avatars.remove(it.avatarFile) }
         withContext(Dispatchers.Main) { backups = backups - completed }
         appString(R.string.text_complete_profiles_plays, if (replace) appString(R.string.text_restore) else appString(R.string.text_merge), merged.profiles.size, merged.plays.count { !it.bestOnly })

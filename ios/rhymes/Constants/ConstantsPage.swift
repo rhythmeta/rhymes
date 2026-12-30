@@ -18,7 +18,7 @@ struct ConstantsPage: View {
     }
 }
 
-private struct ConstantOptions: Hashable, Codable {
+struct ConstantOptions: Hashable, Codable {
     var filters: SongFilters
     var scores = false
     var special = false

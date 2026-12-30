@@ -36,7 +36,8 @@ class IosArchive(val library: Library, private val transfers: Set<String> = empt
     }
 }
 
-class IosImport(val archive: IosArchive, val staged: List<String>, val encoded: String, val bindings: BindingChanges) {
+class IosImport(val archive: IosArchive, val staged: List<String>, val encoded: String, val bindings: BindingChanges,
+                val preferences: BackupPreferences?) {
     val plays = archive.library.plays.count { !it.bestOnly }
 }
 
@@ -91,7 +92,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
     suspend fun moderate(game: Game, id: String, approve: Boolean) = api.moderateAlias(game, id, approve)
 
     @Throws(Exception::class)
-    suspend fun backup(archive: IosArchive, device: String) = withContext(Dispatchers.Default) {
+    suspend fun backup(archive: IosArchive, device: String, preferences: BackupPreferences) = withContext(Dispatchers.Default) {
         val owner = user?.id ?: throw RhythmetaApiError(401, "登录已过期，请重新登录。")
         val data = archive.library
         val transferred = Game.entries.map { it.backupName }.filter { archive.transferred(owner, it) }.toSet()
@@ -99,7 +100,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
             val name = profile.avatarFile?.takeIf(::isLocalAvatar) ?: return@mapNotNull null
             profile.id to fs.read(root / name) { readByteArray() }
         }.toMap()
-        api.backup(BackupCodec.encode(data, images, transferred, bindings.export(data, owner)), data.profiles.size, device)
+        api.backup(BackupCodec.encode(data, images, transferred, bindings.export(data, owner), preferences), data.profiles.size, device)
     }
 
     @Throws(Exception::class)
@@ -138,7 +139,8 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
             }
             checkBackup(user?.id == owner && data.active != null, "请刷新备份列表。")
             val result = baseline.merged(data, owner, completed)
-            IosImport(result, staged, result.encoded(), bindings.prepare(parts, baseline.library, data, owner, replace))
+            IosImport(result, staged, result.encoded(), bindings.prepare(parts, baseline.library, data, owner, replace),
+                if (replace) BackupPreferences.read(parts) else null)
         } catch (e: Exception) {
             staged.forEach { runCatching { fs.delete(root / it) }.getOrNull() }
             throw e

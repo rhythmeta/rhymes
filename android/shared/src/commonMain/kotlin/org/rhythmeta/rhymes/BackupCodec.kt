@@ -113,7 +113,7 @@ object BackupCodec {
     }
 
     fun encode(library: Library, avatars: Map<String, ByteArray>, transferred: Set<String> = emptySet(),
-               bindings: Map<String, ByteArray> = emptyMap()): ByteArray {
+               bindings: Map<String, ByteArray> = emptyMap(), preferences: BackupPreferences? = null): ByteArray {
         require(library.active != null)
         fun part(game: Game): ByteArray {
             val profiles = library.profiles.filter { it.game == game }
@@ -142,6 +142,7 @@ object BackupCodec {
                 collectionItems = library.collectionItems[game].orEmpty(),
                 favoriteSongIds = library.favorites[game].orEmpty().toList(),
                 settings = listOfNotNull(
+                    if (library.active?.game == game) preferences?.setting() else null,
                     if (game == Game.MAIMAI) BackupSetting(BINDINGS_KEY, "bool", boolValue = true) else null,
                     BackupSetting("rhymes.active", "bool", boolValue = library.active?.game == game),
                     // Repeat the complete set even when one game has no remaining profiles.

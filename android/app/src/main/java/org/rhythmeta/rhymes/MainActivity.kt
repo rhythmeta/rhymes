@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val preferences = remember { ThemePreferences(this@MainActivity) }
-            var theme by remember { mutableStateOf(preferences.load()) }
+            var theme by remember((application as RhymesApplication).preferenceRevision) { mutableStateOf(preferences.load()) }
             val reveal = rememberMochiThemeRevealState()
             val systemDark = isSystemInDarkTheme()
             RhymesTheme(theme, reveal) {
@@ -455,8 +455,8 @@ internal fun Rhymes(
         finishTabReturn()
         tabs.select(0)
     }
-    val randomSession = remember(profile?.id) { RandomSongSession(app.songPreferences.getValue(profile?.game ?: Game.MAIMAI)) }
-    val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
+    val randomSession = remember(profile?.id, app.preferenceRevision) { RandomSongSession(app.songPreferences.getValue(profile?.game ?: Game.MAIMAI)) }
+    val bestPreferences = remember(profile?.id, app.preferenceRevision) { profile?.let { BestPreferences(app, it) } }
     CompositionLocalProvider(LocalBestPreferences provides bestPreferences, LocalProfileBests provides bests) {
     MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = theme.predictiveBack && Build.VERSION.SDK_INT >= 34) { route ->
         val page = Page.valueOf(route.substringBefore(':'))

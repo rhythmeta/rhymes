@@ -254,12 +254,12 @@
     <string name="text_sign_out_of_this_account_profiles_and">"確定要登出目前的帳號嗎？本機的檔案和成績會保留。"</string>
     <string name="text_cloud_account">"雲端帳戶"</string>
     <string name="text_data_sync">"資料同步"</string>
-    <string name="text_create_a_rhymes_backup_manually_the_last">"手動建立 rhymes 備份，保留最近三份。持有下載連結的人可讀取備份，請勿分享。"</string>
+    <string name="text_create_a_rhymes_backup_manually_the_last">"手動備份檔案、成績、收藏與偏好設定，保留最近三份。持有下載連結的人可讀取備份，請勿分享。"</string>
     <string name="text_back_up_to_cloud">"備份到雲端"</string>
     <string name="text_refresh_backups">"重新整理備份"</string>
     <string name="text_restore_rhymes_backup">"恢復 rhymes 備份？"</string>
     <string name="text_transfer">"繼承 %1$s？"</string>
-    <string name="text_this_replaces_local_profiles_scores_and_collections">"將替換兩個遊戲的本機檔案、成績與收藏。建議先備份目前資料。"</string>
+    <string name="text_this_replaces_local_profiles_scores_and_collections">"將替換本機檔案、成績與收藏，並還原備份中的偏好設定。建議先備份目前資料。"</string>
     <string name="text_download_and_verify_the_backup_then_merge">"下載並驗證這份備份，合併檔案、成績和收藏。保留已有記錄與目前檔案。"</string>
     <string name="text_transfer_once">"%1$s 只能繼承一次。繼承成功後將無法再選擇其他備份。"</string>
     <string name="text_replace_and_restore">"替換並恢復"</string>

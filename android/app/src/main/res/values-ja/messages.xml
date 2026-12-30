@@ -254,12 +254,12 @@
     <string name="text_sign_out_of_this_account_profiles_and">"現在のアカウントからログアウトしますか？端末内のプロフィールとスコアは保持されます。"</string>
     <string name="text_cloud_account">"クラウドアカウント"</string>
     <string name="text_data_sync">"データ同期"</string>
-    <string name="text_create_a_rhymes_backup_manually_the_last">"rhymes のバックアップを手動で作成し、最新の 3 件を保持します。リンクがあれば誰でも読めるため、共有しないでください。"</string>
+    <string name="text_create_a_rhymes_backup_manually_the_last">"プロフィール、スコア、コレクション、設定を手動でバックアップし、最新の 3 件を保持します。リンクがあれば誰でも読めるため、共有しないでください。"</string>
     <string name="text_back_up_to_cloud">"クラウドへバックアップ"</string>
     <string name="text_refresh_backups">"バックアップを更新"</string>
     <string name="text_restore_rhymes_backup">"rhymes のバックアップを復元しますか？"</string>
     <string name="text_transfer">"%1$s を引き継ぎますか？"</string>
-    <string name="text_this_replaces_local_profiles_scores_and_collections">"両ゲームのプロフィール、スコア、コレクションを置き換えます。事前のバックアップをおすすめします。"</string>
+    <string name="text_this_replaces_local_profiles_scores_and_collections">"端末のプロフィール、スコア、コレクションを置き換え、バックアップに含まれる設定を復元します。事前のバックアップをおすすめします。"</string>
     <string name="text_download_and_verify_the_backup_then_merge">"バックアップをダウンロードして検証し、プロフィール、スコア、コレクションを統合します。既存の記録と現在のプロフィールは保持されます。"</string>
     <string name="text_transfer_once">"%1$s からの引き継ぎは一度だけです。引き継ぎが完了すると、別のバックアップは選べません。"</string>
     <string name="text_replace_and_restore">"置き換えて復元"</string>

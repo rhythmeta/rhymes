@@ -134,7 +134,8 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
     func backup(_ store: AppStore) async {
         await run(.backup) { api in
             guard let archive = store.archive, archive.library.active != nil else { return nil }
-            try await api.backup(archive: archive, device: UIDevice.current.model)
+            try await api.backup(archive: archive, device: UIDevice.current.model,
+                                 preferences: CloudPreferences().export(archive.library))
             do { lists["rhymes"] = try await api.list(client: "rhymes") }
             catch { throw CloudFailure(L10n.text("已创建 rhymes 备份，请刷新备份列表。")) }
             return L10n.text("已创建 rhymes 备份")
@@ -163,6 +164,9 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
                                                chinaCutoff: dates.china, intlCutoff: dates.intl, validAvatar: validAvatar)
             let replace = entry.game == "rhymes"
             try store.commitImport(result, baseline: baseline, replace: replace)
+            if let preferences = result.preferences {
+                CloudPreferences().restore(preferences, library: result.archive.library)
+            }
             if let owner = api.user?.id {
                 for client in clients where result.archive.transferred(user: owner, client: client) {
                     lists[client] = nil

@@ -254,12 +254,12 @@
     <string name="text_sign_out_of_this_account_profiles_and">"Sign out of this account? Profiles and scores on this device will be kept."</string>
     <string name="text_cloud_account">"Cloud account"</string>
     <string name="text_data_sync">"Data sync"</string>
-    <string name="text_create_a_rhymes_backup_manually_the_last">"Create a rhymes backup manually. The last three are kept. Anyone with the link can read the backup. Keep it private."</string>
+    <string name="text_create_a_rhymes_backup_manually_the_last">"Manually back up profiles, scores, collections and preferences. The last three are kept. Anyone with the link can read the backup. Keep it private."</string>
     <string name="text_back_up_to_cloud">"Back up to cloud"</string>
     <string name="text_refresh_backups">"Refresh backups"</string>
     <string name="text_restore_rhymes_backup">"Restore rhymes backup?"</string>
     <string name="text_transfer">"Transfer %1$s?"</string>
-    <string name="text_this_replaces_local_profiles_scores_and_collections">"This replaces local profiles, scores and collections for both games. Back up your data first."</string>
+    <string name="text_this_replaces_local_profiles_scores_and_collections">"This replaces local profiles, scores and collections and restores any preferences in the backup. Back up your data first."</string>
     <string name="text_download_and_verify_the_backup_then_merge">"Download and verify the backup, then merge profiles, scores and collections. Existing records and the active profile are kept."</string>
     <string name="text_transfer_once">"You can transfer from %1$s only once. After a successful transfer, you can’t choose another backup from this game."</string>
     <string name="text_replace_and_restore">"Replace and restore"</string>
