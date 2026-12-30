@@ -53,6 +53,7 @@ import org.rhythmeta.rhymes.ui.collectibles.CollectiblesPage
 import org.rhythmeta.rhymes.ui.collectibles.UnlistedSongPage
 import org.rhythmeta.rhymes.ui.collections.CollectionsPage
 import org.rhythmeta.rhymes.ui.community.CommunityAliasPage
+import org.rhythmeta.rhymes.ui.components.sharedArtworkSource
 import org.rhythmeta.rhymes.ui.constanttable.ConstantTablePage
 import org.rhythmeta.rhymes.ui.dan.DanDetailPage
 import org.rhythmeta.rhymes.ui.dan.DanPage
@@ -445,8 +446,14 @@ internal fun Rhymes(
         }.await()
     }
 
-    // Only the root owns tab back handling. MochiNavHost drives child back gestures.
-    BackHandler(!nav.canPop && tabs.selectedIndex != 0) { tabs.select(0) }
+    // Closing cards still draw above the tabs after the last child has been popped.
+    fun finishTabReturn() {
+        if (!nav.canPop) nav.popToRootImmediately()
+    }
+    BackHandler(!nav.canPop && tabs.selectedIndex != 0) {
+        finishTabReturn()
+        tabs.select(0)
+    }
     val randomSession = remember(profile?.id) { RandomSongSession(app.songPreferences.getValue(profile?.game ?: Game.MAIMAI)) }
     val bestPreferences = remember(profile?.id) { profile?.let { BestPreferences(app, it) } }
     CompositionLocalProvider(LocalBestPreferences provides bestPreferences, LocalProfileBests provides bests) {
@@ -483,6 +490,7 @@ internal fun Rhymes(
             )
             Page.HOME -> RootPages(
                 tabs, profile, best, history,
+                onTabSelected = ::finishTabReturn,
                 allProfiles = library.profiles,
                 activateProfile = activateSwitcherProfile,
                 saveProfile = { updated -> save { it.edit(updated) } },
@@ -611,11 +619,8 @@ internal fun Rhymes(
                     } else null
                 }
                 if (profile != null && row != null) {
-                    // Mochi draws all shared flights above the entire stack. When a new song
-                    // opens, keep the closing jacket inside its own shrinking card instead.
-                    val superseded = nav.current.startsWith("SONG:") && route !in nav.backStack
                     SongDetailPage(row, profile, history, library, favorites, save, ::back, preferredChart,
-                        jacketSource = jacketSource.takeUnless { superseded },
+                        jacketSource = nav.sharedArtworkSource(route, jacketSource),
                         preview = { song, chart ->
                             if (nav.current == route) nav.push("PREVIEW:${song.charts.indexOf(chart)}:${song.id}")
                         },
@@ -655,11 +660,9 @@ internal fun Rhymes(
                         val args = remember(route) { route.split(':', limit = 3) }
                         val item = remember(route, items) { items.find { it.key == args[1] } }
                         val source = remember(route) { args.getOrNull(2)?.let { Uri.decode(it) }?.ifEmpty { null } }
-                        // A related collectible can itself be the parent on the return flight.
-                        val parent = remember(route) { nav.backStack.dropLast(1).lastOrNull() }
                         if (item == null) LaunchedEffect(route) { back() }
                         else CollectibleDetailPage(item, items, catalog, profile, history, save, ::back, ::showItem,
-                            artworkSource = source.takeIf { nav.current == route || nav.current == parent },
+                            artworkSource = nav.sharedArtworkSource(route, source),
                             showSong = { source, from, chart -> open(Page.SONG, from, source, chart) },
                             unlisted = { ref ->
                                 if (nav.current == route) nav.push("UNLISTED:${ref.id ?: ""}:${Uri.encode(ref.title)}")
