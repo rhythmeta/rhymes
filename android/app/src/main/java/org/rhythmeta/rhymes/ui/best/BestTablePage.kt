@@ -33,6 +33,7 @@ import org.rhythmeta.rhymes.ui.catalog.displayTitle
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.format
 import org.rhythmeta.rhymes.ui.home.ratingBrush
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.automaticVersion
 import org.rhythmeta.rhymes.ui.profile.versionLabel
 import org.rhythmeta.rhymes.ui.song.ScoreBadge
@@ -94,19 +95,22 @@ internal fun BestTablePage(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val newList = rememberLazyListState()
     val oldList = rememberLazyListState()
+    var exportMenuOpen by remember { mutableStateOf(false) }
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet) { exportMenuOpen }
     val toast = rememberMochiToastState()
     val group = if (tab == 0) recent else old
     val label = if (tab == 0) newLabel else oldLabel
     MochiLazyLargeTitleScaffold(
         title = appString(R.string.text_best_scores), listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
-        navigationIcon = { MochiBackButton(onClick = back) },
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             MochiBarGroup {
-                MochiBarGroupItem({ sheet.show() }) {
+                MochiBarGroupItem({ if (canAct()) sheet.show() }) {
                     MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = appString(R.string.text_best_settings))
                 }
-                BestExportMenu(profile, catalog, poster, settings) { toast.show(it) }
+                BestExportMenu(profile, catalog, poster, settings, exportMenuOpen,
+                    { if (!it || canAct()) exportMenuOpen = it }) { toast.show(it) }
             }
         },
     ) {
@@ -141,7 +145,9 @@ internal fun BestTablePage(
         // 同一排名复用卡片，让文字在新旧曲切换时原位过渡。
         items(group, key = { it.position }) { entry ->
             val from = "best:$label:${entry.position}"
-            ScoreListCard(entry.play, entry.row, entry.maxDx, game, from) { showSong(entry.row.source, from, entry.play.chartType) }
+            ScoreListCard(entry.play, entry.row, entry.maxDx, game, from) {
+                if (canAct()) showSong(entry.row.source, from, entry.play.chartType)
+            }
         }
     }
     MochiToastHost(toast)

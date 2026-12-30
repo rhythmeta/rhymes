@@ -28,6 +28,7 @@ import org.rhythmeta.rhymes.ui.catalog.asRow
 import org.rhythmeta.rhymes.ui.catalog.points
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.versionLabel
 import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.*
@@ -83,6 +84,7 @@ internal fun RandomSongPage(
         history.filterNot { it.historyOnly }.groupBy { it.chart }.mapValues { (_, plays) -> plays.maxBy { it.result.points() }.result }
     }
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet)
     val colors = MochiTheme.colorScheme
     val haptics = rememberMochiHaptics()
     val reduceMotion = mochiReduceMotion()
@@ -93,6 +95,7 @@ internal fun RandomSongPage(
         haptics.longPress()
     }
     fun draw() {
+        if (!canAct()) return
         if (reels != null) {
             finish()
             return
@@ -123,9 +126,9 @@ internal fun RandomSongPage(
     }
     MochiLazyLargeTitleScaffold(
         title = if (game == Game.MAIMAI) appString(R.string.text_random_song_detail) else appString(R.string.text_random_song),
-        navigationIcon = { MochiBackButton(onClick = back) },
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
-            MochiBarIconButton({ sheet.show() }, enabled = songs.isNotEmpty()) {
+            MochiBarIconButton({ if (canAct()) sheet.show() }, enabled = songs.isNotEmpty()) {
                 Symbol("list-filter", if (session.filter != session.defaults) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
             }
         },
@@ -166,7 +169,7 @@ internal fun RandomSongPage(
             item("results") { MochiListSectionHeader(appString(R.string.text_results)) }
             results.forEachIndexed { index, row ->
                 val from = "random:$index:${row.source}"
-                item(from) { SongCard(row, game, scores, source = from) { showSong(row.source, from) } }
+                item(from) { SongCard(row, game, scores, source = from) { if (canAct()) showSong(row.source, from) } }
             }
         }
     }

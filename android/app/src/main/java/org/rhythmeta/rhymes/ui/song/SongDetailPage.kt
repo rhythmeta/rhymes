@@ -47,6 +47,7 @@ import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.cachedJacketScheme
 import org.rhythmeta.rhymes.ui.components.activeArtworkSource
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurVisibility
@@ -158,6 +159,9 @@ private fun SongDetailContent(
     var scoreEntry by remember { mutableStateOf<ScoreEntryTarget?>(null) }
     val toast = rememberMochiToastState()
     val lightbox = rememberMochiLightboxState()
+    val canAct = pageActionGuard(sheet) {
+        folderSheet.isVisible || lightbox.activeKey != null || confirm || failed
+    }
     val app = LocalContext.current.applicationContext as RhymesApplication
     val community = app.communityAliases
     val session by app.cloud.api.session.collectAsState()
@@ -193,11 +197,11 @@ private fun SongDetailContent(
     }
     val number = visible.firstNotNullOfOrNull { it.providerId }
     SongDetailScaffold(detail, list,
-        title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = back) },
+        title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             if (song != null) MochiBarGroup {
                 visible.firstOrNull()?.let { chart ->
-                    MochiBarGroupItem(onClick = { preview(song, chart) }) {
+                    MochiBarGroupItem(onClick = { if (canAct()) preview(song, chart) }) {
                         Symbol("play", detail.accent, label = appString(R.string.text_chart_preview))
                     }
                 }
@@ -224,14 +228,14 @@ private fun SongDetailContent(
             SongHeader(
                 row, game, detail, version, model, activeJacket,
                 communityAliases = personalAndPublic,
-                lightbox = lightbox,
+                lightbox = lightbox, canAct = canAct,
                 showMessage = { toast.show(it) },
                 onScheme = onJacketScheme,
             )
         }
         if (submission != null) item("community") {
             SongAliasSection(submission, approvedCount,
-                openAliases, login, scope) { toast.show(it) }
+                { if (canAct()) openAliases() }, { if (canAct()) login() }, scope) { toast.show(it) }
         }
         if (song != null) item { SongRegions(song, game, detail) }
         item { SongSearch(row.title, game, detail) { toast.show(it) } }
@@ -255,8 +259,14 @@ private fun SongDetailContent(
                     collected = song != null && library.collectionItems[game].orEmpty().any {
                         it.songId == song.id && it.chartType.equals(chart.type, true) && it.difficulty.equals(chart.difficulty, true)
                     },
-                    collect = if (song == null) null else ({ folderChart = chart; folderSheet.show() }),
-                    delete = { pending = it; confirm = true }) { constant, best ->
+                    collect = if (song == null) null else ({
+                        if (canAct()) {
+                            folderChart = chart
+                            folderSheet.show()
+                        }
+                    }),
+                    delete = { if (canAct()) { pending = it; confirm = true } }) { constant, best ->
+                    if (!canAct()) return@ChartDetails
                     val level = chart.level()
                     scoreEntry = ScoreEntryTarget(
                         key = key ?: "${row.source}:${chart.type}:${chart.difficulty}",

@@ -32,6 +32,7 @@ import org.rhythmeta.rhymes.ui.catalog.worldsEnd
 import org.rhythmeta.rhymes.ui.components.JacketImage
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.song.ScoreBadge
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.rankTint
@@ -94,15 +95,16 @@ internal fun DanDetailPage(
     val primary = rememberLazyListState()
     val secondary = rememberLazyListState()
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet) { sorting }
     var choices by remember { mutableStateOf<DanChoices?>(null) }
     var pendingSong by remember { mutableStateOf<String?>(null) }
     val data = detail
     MochiLazyLargeTitleScaffold(category.name, listState = if (tab == 0) primary else secondary,
-        navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 14.dp,
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) }, contentSpacing = 14.dp,
         actions = {
             if (mai) MochiBarIconDropdown(
                 expanded = sorting,
-                onExpandedChange = { sorting = it },
+                onExpandedChange = { if (!it || canAct()) sorting = it },
                 items = persistentListOf(
                     MochiItem(appString(R.string.text_easy_to_hard), checked = !hardestFirst),
                     MochiItem(appString(R.string.text_hard_to_easy), checked = hardestFirst),
@@ -135,8 +137,13 @@ internal fun DanDetailPage(
                 course.tracks.forEachIndexed { j, track ->
                     val source = "dan:$tab:$i:$j"
                     DanTrackRow(track, data, catalog, profile.game, source,
-                        expand = { choices = it; sheet.show() },
-                        open = { id, type -> showSong("catalog:$id", source, type) })
+                        expand = {
+                            if (canAct()) {
+                                choices = it
+                                sheet.show()
+                            }
+                        },
+                        open = { id, type -> if (canAct()) showSong("catalog:$id", source, type) })
                 }
             }
         }

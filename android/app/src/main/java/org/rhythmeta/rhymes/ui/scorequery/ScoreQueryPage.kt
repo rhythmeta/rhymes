@@ -44,6 +44,7 @@ import org.rhythmeta.rhymes.ui.catalog.gridGap
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.ThreeActionGroup
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.automaticVersion
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.dxStarTint
@@ -75,7 +76,9 @@ internal fun ScoreQueryPage(
     var tab by remember(store) { mutableIntStateOf(store.getInt("tab", 0).coerceIn(0, 3)) }
     var text by rememberSaveable { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
+    val displayedGrid = grid
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet) { sorting || grid != displayedGrid }
     val dimensions = remember(game) {
         listOf(ScoreDimension.Rank, if (mai) ScoreDimension.Stars else ScoreDimension.Clear,
             ScoreDimension.Combo, ScoreDimension.Sync)
@@ -123,16 +126,17 @@ internal fun ScoreQueryPage(
         }
     }
     val colors = MochiTheme.colorScheme
-    MochiLazyLargeTitleScaffold(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = back) },
+    MochiLazyLargeTitleScaffold(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         listState = state, contentSpacing = if (grid) gridGap(columns) else 8.dp,
         modifier = if (grid && !entries.isNullOrEmpty()) zoom.gestures(2, entries.size, zoomPrefs) else Modifier,
         actions = {
             ThreeActionGroup { itemWidth ->
                 MochiBarGroupItem(width = itemWidth, onClick = {
+                    if (!canAct()) return@MochiBarGroupItem
                     grid = !grid
                     store.edit().putBoolean("grid", grid).apply()
                 }) { MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) appString(R.string.text_list_view) else appString(R.string.text_grid_view)) }
-                MochiBarGroupDropdownItem(width = itemWidth, expanded = sorting, onExpandedChange = { sorting = it },
+                MochiBarGroupDropdownItem(width = itemWidth, expanded = sorting, onExpandedChange = { if (!it || canAct()) sorting = it },
                     items = sorts.mapIndexed { i, label -> MochiItem(label, checked = order.ordinal == i) }
                         .toPersistentList().adding(MochiItem(if (ascending) appString(R.string.text_ascending) else appString(R.string.text_descending), divider = true)),
                     onItemClick = { i ->
@@ -141,7 +145,7 @@ internal fun ScoreQueryPage(
                         store.edit().putInt("order", order.ordinal).putBoolean("ascending", ascending).apply()
                         state.requestScrollToItem(0)
                     }) { MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = appString(R.string.text_sort)) }
-                MochiBarGroupItem(width = itemWidth, onClick = { sheet.show() }) {
+                MochiBarGroupItem(width = itemWidth, onClick = { if (canAct()) sheet.show() }) {
                     Symbol("list-filter", if (filters != defaults) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
                 }
             }
@@ -150,7 +154,7 @@ internal fun ScoreQueryPage(
         }) {
         if (catalog == null) {
             item { MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
+                action = { MochiButton(onClick = { if (canAct()) staticData() }) { Text(appString(R.string.text_game_data)) } }) }
             return@MochiLazyLargeTitleScaffold
         }
         if (entries == null) {
@@ -177,13 +181,15 @@ internal fun ScoreQueryPage(
                 val row = remember(entry) { entry.song.asRow(profile, catalog, actualChart = entry.chart) }
                 val from = "score:${entry.key}"
                 ScoreCover(entry, row, game, columns == 5, cell, from) {
-                    showSong(row.source, from, entry.play.chartType)
+                    if (canAct()) showSong(row.source, from, entry.play.chartType)
                 }
             }
         } else items(entries, key = { it.key }) { entry ->
             val row = remember(entry) { entry.song.asRow(profile, catalog, actualChart = entry.chart) }
             val from = "score:${entry.key}"
-            ScoreListCard(entry.play, row, entry.maxDx, game, from) { showSong(row.source, from, entry.play.chartType) }
+            ScoreListCard(entry.play, row, entry.maxDx, game, from) {
+                if (canAct()) showSong(row.source, from, entry.play.chartType)
+            }
         }
     }
     MochiSheet(state = sheet, onDismiss = {}) {

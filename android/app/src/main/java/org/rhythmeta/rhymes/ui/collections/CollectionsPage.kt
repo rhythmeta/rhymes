@@ -27,6 +27,7 @@ import org.rhythmeta.rhymes.ui.catalog.chartHorizontalBrush
 import org.rhythmeta.rhymes.ui.components.AvatarFiles
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.games
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.ProfileEditor
 import org.rhythmeta.rhymes.ui.profile.ProfileListRow
 import org.rhythmeta.rhymes.ui.profile.ProfileSheetLayout
@@ -198,9 +199,10 @@ internal fun CollectionsPage(
         }
     }
     if (folderId == null) {
-        MochiLazyLargeTitleScaffold(appString(R.string.text_collections), navigationIcon = { MochiBackButton(onClick = back) },
+        val canAct = pageActionGuard(profileSheet) { adding || editing || deleting }
+        MochiLazyLargeTitleScaffold(appString(R.string.text_collections), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
             actions = {
-                MochiBarIconDropdown(expanded = adding, onExpandedChange = { adding = it && !busy },
+                MochiBarIconDropdown(expanded = adding, onExpandedChange = { if (!it || canAct()) adding = it && !busy },
                     items = persistentListOf(MochiItem(appString(R.string.text_import_from_clipboard)), MochiItem(appString(R.string.text_new_collection))),
                     onItemClick = {
                         adding = false
@@ -243,14 +245,13 @@ internal fun CollectionsPage(
                             fullSwipe = false,
                             dividerInset = MochiListDefaults.RowPadding + 52.dp + MochiListDefaults.LeadingGap,
                         ) {
-                            FolderRow(target, entries, tracks, catalog, profile) { openFolder(target.id) }
+                            FolderRow(target, entries, tracks, catalog, profile) { if (canAct()) openFolder(target.id) }
                         }
                     }
                 }
             }
         }
     } else if (folder != null) {
-        var menu by remember { mutableStateOf(false) }
         fun remove(item: BackupCollectionItem?) {
             deletionTarget = folder
             removal = item
@@ -276,12 +277,12 @@ internal fun CollectionsPage(
                 val item = requireNotNull(row.collectionItem)
                 if (row.song == null) remove(item) else openSong(item.songId, row.source, row.actualChart?.type)
             },
-            extraActions = {
-                MochiBarGroupDropdownItem(expanded = menu, onExpandedChange = { menu = it },
+            extraActions = { menu, setMenu ->
+                MochiBarGroupDropdownItem(expanded = menu, onExpandedChange = setMenu,
                     items = persistentListOf(MochiItem(appString(R.string.text_share_link)), MochiItem(appString(R.string.text_copy_share_code)), MochiItem(appString(R.string.text_rename)),
                         MochiItem(appString(R.string.text_delete_collection), divider = true)),
                     onItemClick = {
-                        menu = false
+                        setMenu(false)
                         when (it) {
                             0 -> share(folder, false)
                             1 -> share(folder, true)

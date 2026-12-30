@@ -38,6 +38,7 @@ import org.rhythmeta.rhymes.ui.collectibles.CollectibleTitle
 import org.rhythmeta.rhymes.ui.components.JacketImage
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.displayName
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.OptionRow
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
@@ -89,6 +90,7 @@ internal fun PlatePage(
     val current = selection.copy(version = group?.name, goal = goal, difficulty = difficulty)
     val list = rememberLazyListState()
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet)
     fun update(value: PlateSelection) {
         selection = value
         store.edit().putString("version", value.version).putString("goal", value.goal.name)
@@ -120,16 +122,16 @@ internal fun PlatePage(
         }
     }
     MochiLazyLargeTitleScaffold(appString(R.string.text_plate_progress), listState = list, contentSpacing = 8.dp,
-        navigationIcon = { MochiBackButton(onClick = back) },
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
-            if (group != null) MochiBarIconButton({ sheet.show() }) {
+            if (group != null) MochiBarIconButton({ if (canAct()) sheet.show() }) {
                 Symbol("list-filter", label = appString(R.string.text_filter_plates))
             }
         },
     ) {
         if (catalog == null) item {
             MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
+                action = { MochiButton(onClick = { if (canAct()) staticData() }) { Text(appString(R.string.text_game_data)) } })
         } else if (groups == null) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
         else if (group == null) item { MochiEmptyState(appString(R.string.text_no_charts_on_this_server)) }
         else {
@@ -166,7 +168,9 @@ internal fun PlatePage(
                         repeat(5) { column ->
                             val chart = charts.getOrNull(index * 5 + column)
                             if (chart == null) Spacer(Modifier.weight(1f))
-                            else PlateCover(chart, profile.game, catalog, goal, accent, showSong)
+                            else PlateCover(chart, profile.game, catalog, goal, accent) { source, from, type ->
+                                if (canAct()) showSong(source, from, type)
+                            }
                         }
                     }
                 }

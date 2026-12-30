@@ -22,6 +22,7 @@ import org.rhythmeta.rhymes.ui.components.JacketImage
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.games
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.versionLabel
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
@@ -77,7 +78,7 @@ internal fun SongBrowser(
     songs: List<SongRow>, title: String, showSong: (SongRow) -> Unit,
     profiles: () -> Unit = {}, restoreIme: Boolean = false, onRestoreImeHandled: () -> Unit = {},
     back: (() -> Unit)? = null, remove: ((BackupCollectionItem) -> Unit)? = null,
-    extraActions: @Composable RowScope.() -> Unit = {},
+    extraActions: @Composable RowScope.(expanded: Boolean, onExpandedChange: (Boolean) -> Unit) -> Unit = { _, _ -> },
 ) {
     val catalog = LocalCatalogs.current[profile?.game]
     val inFolder = remove != null
@@ -121,6 +122,9 @@ internal fun SongBrowser(
     val sort = preferences?.sort ?: SongSort.TIME
     val ascending = preferences?.ascending ?: false
     var sorting by remember { mutableStateOf(false) }
+    var managing by remember { mutableStateOf(false) }
+    val canAct = pageActionGuard(sheet) { sorting || managing || grid != (preferences?.grid ?: false) }
+    val openSong: (SongRow) -> Unit = { if (canAct()) showSong(it) }
     val searchIndex = remember(songs, catalog, communityAliases) {
         val ids = buildSet {
             addAll(catalog?.aliases?.keys.orEmpty())
@@ -172,12 +176,12 @@ internal fun SongBrowser(
     val layoutIcon: @Composable () -> Unit = {
         MorphSymbol(if (grid) "list" else "grid-2x2", label = if (grid) appString(R.string.text_list_view) else appString(R.string.text_grid_view))
     }
-    val toggleLayout: () -> Unit = { preferences?.toggleGrid() }
+    val toggleLayout: () -> Unit = { if (canAct()) preferences?.toggleGrid() }
     val controls: @Composable RowScope.() -> Unit = {
         if (inFolder) MochiBarGroupItem(toggleLayout, enabled = preferences != null, content = layoutIcon)
         MochiBarGroupDropdownItem(
             expanded = sorting,
-            onExpandedChange = { sorting = it },
+            onExpandedChange = { if (!it || canAct()) sorting = it },
             items = SongSort.entries.map { MochiItem(if (inFolder && it == SongSort.CONSTANT) appString(R.string.best50_export_filter_level) else it.label, checked = sort == it) }
                 .toPersistentList().adding(MochiItem(if (ascending) appString(R.string.text_ascending) else appString(R.string.text_descending), divider = true)),
             onItemClick = { index ->
@@ -188,10 +192,10 @@ internal fun SongBrowser(
         ) {
             MorphSymbol(if (ascending) "arrow-up-narrow-wide" else "arrow-down-wide-narrow", label = appString(R.string.text_sort))
         }
-        MochiBarGroupItem({ sheet.show() }, enabled = profile != null) {
+        MochiBarGroupItem({ if (canAct()) sheet.show() }, enabled = profile != null) {
             Symbol("list-filter", if (preferences?.active == true) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
         }
-        extraActions()
+        extraActions(managing) { if (!it || canAct()) managing = it }
     }
     val gestures = if (grid && entries.isNotEmpty()) zoom.gestures(firstSong, entries.size, preferences) else Modifier
     val spacing = if (grid) gridGap(columns) else 8.dp
@@ -214,7 +218,7 @@ internal fun SongBrowser(
         }
         if (catalog == null) item {
             MochiListSection {
-                MochiListRow(appString(R.string.text_download_library, games[profile.game.ordinal]), onClick = staticData,
+                MochiListRow(appString(R.string.text_download_library, games[profile.game.ordinal]), onClick = { if (canAct()) staticData() },
                     leading = { Symbol("download") }, chevron = true, subtitle = appString(R.string.text_manage_bundles_in_game_data))
             }
         }
@@ -232,6 +236,7 @@ internal fun SongBrowser(
                     appString(R.string.text_enable_show_unplayable_songs_in_filters) else appString(R.string.text_try_another_title_or_filter),
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
+                        if (!canAct()) return@MochiButton
                         if (songs.isEmpty()) staticData() else { query = ""; preferences?.reset() }
                     }) { Text(if (songs.isEmpty()) appString(R.string.text_game_data) else appString(R.string.text_clear_filters)) }
                 })
@@ -241,17 +246,17 @@ internal fun SongBrowser(
             contentType = { COVER_ROW },
         ) { index ->
             SongGridRow(entries, index * columns, columns, profile.game, bestScores,
-                zoom, showSong, remove)
+                zoom, openSong, remove)
         } else items(entries, key = { it.source }) { row ->
             SongItemMenu(row, remove) {
-                SongCard(row, profile.game, bestScores) { showSong(row) }
+                SongCard(row, profile.game, bestScores) { openSong(row) }
             }
         }
     }
     if (inFolder) {
         // Keep the folder name with the search field in the same scrolling header.
         MochiLazyCompactTitleScaffold("", modifier = gestures, listState = listState, contentSpacing = spacing,
-            navigationIcon = { MochiBackButton(onClick = back) },
+            navigationIcon = { MochiBackButton(onClick = { if (canAct()) back?.invoke() }) },
             actions = { MochiBarGroup(content = controls) },
             searchBar = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

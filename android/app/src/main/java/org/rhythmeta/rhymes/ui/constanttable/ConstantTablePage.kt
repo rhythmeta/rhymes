@@ -29,6 +29,7 @@ import org.rhythmeta.rhymes.ui.catalog.chartColor
 import org.rhythmeta.rhymes.ui.catalog.chartHorizontalBrush
 import org.rhythmeta.rhymes.ui.components.JacketImage
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.OptionRow
 import org.rhythmeta.rhymes.ui.song.rankTint
 import ui.feice.mochi.basic.*
@@ -82,6 +83,7 @@ internal fun ConstantTablePage(
     }
     val sections = remember(selection, current) { selection?.sections(current).orEmpty() }
     val sheet = rememberMochiSheetState()
+    val canAct = pageActionGuard(sheet)
     val toast = rememberMochiToastState()
     val colors = MochiTheme.colorScheme
     val filtered = criteria != defaults
@@ -110,16 +112,16 @@ internal fun ConstantTablePage(
         }
     }
     MochiLazyLargeTitleScaffold(appString(R.string.text_chart_constants), contentSpacing = 0.dp,
-        navigationIcon = { MochiBackButton(onClick = back) },
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
-            if (catalog != null) MochiBarIconButton({ sheet.show() }) {
+            if (catalog != null) MochiBarIconButton({ if (canAct()) sheet.show() }) {
                 Symbol("list-filter", if (filtered) colors.primary else colors.onSurface, label = appString(R.string.text_filter))
             }
         },
     ) {
         if (catalog == null) item {
             MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
-                action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
+                action = { MochiButton(onClick = { if (canAct()) staticData() }) { Text(appString(R.string.text_game_data)) } })
         } else {
             item("settings") {
                 MochiListSection(Modifier.padding(top = 16.dp, bottom = 20.dp), header = appString(R.string.text_level_range)) {
@@ -176,7 +178,9 @@ internal fun ConstantTablePage(
                         repeat(5) { col ->
                             val entry = group.charts.getOrNull(row * 5 + col)
                             if (entry == null) Spacer(Modifier.weight(1f))
-                            else ConstantCover(entry, game, catalog, scores, showSong)
+                            else ConstantCover(entry, game, catalog, scores) { source, from, type ->
+                                if (canAct()) showSong(source, from, type)
+                            }
                         }
                     }
                 }

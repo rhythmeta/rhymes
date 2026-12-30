@@ -63,11 +63,13 @@ internal fun RootPages(
 ) {
     var notice by remember { mutableStateOf<Pair<String, String>?>(null) }
     fun pending(title: String) { notice = title to appString(R.string.text_this_feature_is_not_yet_available_in) }
+    val pageActive = LocalPageActive.current
     MochiTabScaffold(
         items = destinations, state = tabs, collapseOnScroll = false,
         onSelect = { onTabSelected() },
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
     ) { index ->
+        CompositionLocalProvider(LocalPageActive provides { pageActive() && tabs.selectedIndex == index }) {
         when (index) {
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
                 { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openScores, openRecommendations, opReport, openOverPower, openDan, openCollectibles, ::pending)
@@ -81,6 +83,7 @@ internal fun RootPages(
                     restoreIme = restoreIme, onRestoreImeHandled = onRestoreImeHandled)
             }
             3 -> SettingsPage(profile, { profiles(null) }, staticData, account, theme, widget, about, importScores, archive, astroDx, otogame, importNet, { sgwcmaid("") }, sdga)
+        }
         }
     }
     MochiDialog(visible = notice != null, onDismissRequest = { notice = null },

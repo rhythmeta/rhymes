@@ -26,6 +26,7 @@ import org.rhythmeta.rhymes.ui.catalog.chartColor
 import org.rhythmeta.rhymes.ui.catalog.displayTitle
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.OptionRow
 import org.rhythmeta.rhymes.ui.song.ScoreBadge
 import org.rhythmeta.rhymes.ui.song.display
@@ -53,8 +54,9 @@ internal fun rememberOverPowerOrder(initial: OverPowerSort): MutableState<OverPo
     }
 
 @Composable
-internal fun OverPowerSortMenu(state: MutableState<OverPowerOrder>, levels: Boolean = false) {
-    var expanded by remember { mutableStateOf(false) }
+private fun OverPowerSortMenu(
+    state: MutableState<OverPowerOrder>, levels: Boolean, expanded: Boolean, onExpandedChange: (Boolean) -> Unit,
+) {
     val order = state.value
     val options = remember(levels) {
         if (levels) listOf(OverPowerSort.Remaining, OverPowerSort.Rate, OverPowerSort.Level)
@@ -69,11 +71,11 @@ internal fun OverPowerSortMenu(state: MutableState<OverPowerOrder>, levels: Bool
             OverPowerSort.Level -> R.string.text_level
         }
     }
-    MochiBarIconDropdown(expanded = expanded, onExpandedChange = { expanded = it },
+    MochiBarIconDropdown(expanded = expanded, onExpandedChange = onExpandedChange,
         items = labels.mapIndexed { i, label -> MochiItem(appString(label), checked = options[i] == order.field) }
             .toPersistentList().adding(MochiItem(appString(if (order.ascending) R.string.text_ascending else R.string.text_descending), divider = true)),
         onItemClick = { index ->
-            expanded = false
+            onExpandedChange(false)
             val field = options.getOrNull(index)
             if (field == null) state.value = order.copy(ascending = !order.ascending)
             else if (field != order.field) state.value = OverPowerOrder(field, field == OverPowerSort.Name)
@@ -91,6 +93,9 @@ internal fun OverPowerPage(
     var breakdown by rememberSaveable { mutableIntStateOf(0) }
     val songOrder = rememberOverPowerOrder(if (level == null) OverPowerSort.Remaining else OverPowerSort.Name)
     val levelOrder = rememberOverPowerOrder(OverPowerSort.Level)
+    var sorting by remember { mutableStateOf(false) }
+    val canAct = pageActionGuard { sorting }
+    val showSong: (String, String) -> Unit = { id, from -> if (canAct()) openSong(id, from) }
     val state = if (breakdown == 1) levelOrder else songOrder
     val order = state.value
     val scopes = persistentListOf(appString(R.string.op_all), appString(R.string.op_hot))
@@ -106,8 +111,8 @@ internal fun OverPowerPage(
     val group = remember(scope, level) { scope?.levels?.find { it.level == level } }
     val charts = remember(group, order) { group?.let(order::charts).orEmpty() }
     MochiLazyLargeTitleScaffold(level?.let { "Lv. $it" } ?: "OVER POWER",
-        navigationIcon = { MochiBackButton(onClick = back) }, listState = listState, contentSpacing = 10.dp,
-        actions = { OverPowerSortMenu(state, breakdown == 1) },
+        navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) }, listState = listState, contentSpacing = 10.dp,
+        actions = { OverPowerSortMenu(state, breakdown == 1, sorting) { if (!it || canAct()) sorting = it } },
         searchBar = if (level != null) null else ({
             MochiSegmentedControl(scopeIndex, { scopeIndex = it }, scopes, Modifier.fillMaxWidth())
         }),
@@ -126,7 +131,7 @@ internal fun OverPowerPage(
                     OverPowerLevelSummaryCard(group, scopes[scopeIndex])
                 }
                 items(charts, key = { it.sheetKey }) { chart ->
-                    OpScore(chart, chart.points, false, catalog, openSong)
+                    OpScore(chart, chart.points, false, catalog, showSong)
                 }
             }
             return@MochiLazyLargeTitleScaffold
@@ -145,7 +150,7 @@ internal fun OverPowerPage(
         if (breakdown == 1) {
             items(levels, key = { "level-" + it.level }) { entry ->
                 val from = "op-level:${entry.level}"
-                LevelRow(entry, from) { openLevel(entry.level, scopeIndex == 1, from) }
+                LevelRow(entry, from) { if (canAct()) openLevel(entry.level, scopeIndex == 1, from) }
             }
         } else {
             item("filter") {
@@ -156,7 +161,7 @@ internal fun OverPowerPage(
             }
             if (songs.isEmpty()) item { OpNote(appString(R.string.op_empty_songs)) }
             items(songs, key = { "song-" + it.songId }) { song ->
-                OpScore(song.displayChart, song.points, true, catalog, openSong)
+                OpScore(song.displayChart, song.points, true, catalog, showSong)
             }
         }
     }

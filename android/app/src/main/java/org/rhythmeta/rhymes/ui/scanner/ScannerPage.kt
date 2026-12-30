@@ -39,6 +39,7 @@ import org.rhythmeta.rhymes.core.ml.requiredPacks
 import org.rhythmeta.rhymes.ui.catalog.SongRow
 import org.rhythmeta.rhymes.ui.catalog.asRow
 import org.rhythmeta.rhymes.ui.components.Symbol
+import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.song.RecordScoreSheet
 import org.rhythmeta.rhymes.ui.song.ScoreEntryTarget
 import org.rhythmeta.rhymes.ui.song.display
@@ -94,6 +95,7 @@ internal fun ScannerPage(
     }
     val camera = remember { ScannerCameraController() }
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
+    val canAct = pageActionGuard(sheet)
     var saved by remember { mutableStateOf(false) }
     var entry by remember { mutableStateOf<ScoreEntryTarget?>(null) }
     var image by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -321,6 +323,7 @@ internal fun ScannerPage(
                         val chart = result.chart
                         ScannerResultCard(result, displayed.row, profile.game, saved,
                             enabled = current && (!result.isScore || chart != null && !saved)) {
+                            if (!canAct()) return@ScannerResultCard
                             if (!result.isScore) showSong(displayed.row.source)
                             else {
                                 frameJob?.cancel()

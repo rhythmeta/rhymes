@@ -24,21 +24,20 @@ import ui.feice.mochi.theme.MochiTheme
 @Composable
 internal fun RowScope.BestExportMenu(
     profile: Profile, catalog: InstalledCatalog?, poster: BestPoster?, settings: BestSettings,
-    message: (String) -> Unit,
+    expanded: Boolean, onExpandedChange: (Boolean) -> Unit, message: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dark = MochiTheme.colorScheme.isDark
     val mai = profile.game == Game.MAIMAI
-    var expanded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val items = persistentListOf(
         MochiItem(appString(R.string.text_save_to_album), icon = { Symbol("download", it) }),
         MochiItem(appString(R.string.text_share), icon = { Symbol("share", it) }),
     )
     MochiBarGroupDropdownItem(
-        expanded, { expanded = it }, items, onItemClick = { index ->
-            expanded = false
+        expanded, onExpandedChange, items, onItemClick = { index ->
+            onExpandedChange(false)
             if (poster != null && !busy) {
                 busy = true
                 scope.launch {

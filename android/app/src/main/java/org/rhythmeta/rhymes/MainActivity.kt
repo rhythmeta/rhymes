@@ -57,6 +57,7 @@ import org.rhythmeta.rhymes.ui.components.sharedArtworkSource
 import org.rhythmeta.rhymes.ui.constanttable.ConstantTablePage
 import org.rhythmeta.rhymes.ui.dan.DanDetailPage
 import org.rhythmeta.rhymes.ui.dan.DanPage
+import org.rhythmeta.rhymes.ui.navigation.LocalPageActive
 import org.rhythmeta.rhymes.ui.navigation.RootPages
 import org.rhythmeta.rhymes.ui.onboarding.OnboardingPage
 import org.rhythmeta.rhymes.ui.overpower.OverPowerPage
@@ -483,6 +484,7 @@ internal fun Rhymes(
                 }
             }
         }
+        CompositionLocalProvider(LocalPageActive provides { nav.current == route }) {
         when (page) {
             Page.TOUR -> OnboardingPage(
                 firstRun = false, needsProfile = false,
@@ -750,6 +752,7 @@ internal fun Rhymes(
                         showSong = { source, from, chart -> open(Page.SONG, from, source, chart) })
                 }
             }
+        }
         }
         // Share the active route's window backdrop without restarting the startup check.
         if (nav.current == route) updateSheet()

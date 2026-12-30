@@ -105,7 +105,7 @@ private fun SongArtist(artist: String, colors: DetailColors, copy: () -> Unit) {
 @Composable
 internal fun SongHeader(
     row: SongRow, game: Game, colors: DetailColors, version: String?, model: String?, jacketSource: String?,
-    communityAliases: List<String>, lightbox: MochiLightboxState,
+    communityAliases: List<String>, lightbox: MochiLightboxState, canAct: () -> Boolean,
     showMessage: (String) -> Unit, onScheme: (MochiColorScheme) -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,7 +129,7 @@ internal fun SongHeader(
                     .mochiLightboxSource(lightbox, jacketKey, cornerRadius = 28.dp),
                 shape = MochiTheme.shapes.extraLarge,
                 color = colors.surface,
-                onClick = if (model != null) ({ lightbox.open(jacketKey) }) else null,
+                onClick = if (model != null) ({ if (canAct()) lightbox.open(jacketKey) }) else null,
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Symbol("music", colors.accent, 56)
