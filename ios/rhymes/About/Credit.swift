@@ -21,7 +21,6 @@ struct Credit: Identifiable {
 
     static let all = [
         Credit("charaDiana", "CD", .pink, L10n.text("感谢你对 rhymes 的支持！")),
-        Credit("Keritial", "K", .purple, L10n.text("感谢你对 rhymes 的支持！"), "https://github.com/Keritial", 50075277),
         Credit(L10n.text("水鱼查分器"), "DF", .blue, L10n.text("Diving Fish 提供查分与社区数据"), "https://www.diving-fish.com/", 19224513),
         Credit(L10n.text("落雪咖啡屋"), "LX", .cyan, L10n.text("LXNS 提供曲库、别名与成绩服务"), "https://maimai.lxns.net/", 63868458),
         Credit("arcade-songs", "AS", .teal, L10n.text("提供曲目数据"), "https://arcade-songs.zetaraku.dev/", 9212875),
