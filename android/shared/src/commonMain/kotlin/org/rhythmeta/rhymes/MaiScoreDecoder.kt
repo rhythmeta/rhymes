@@ -32,7 +32,7 @@ internal fun decodeMaiScores(
         val combo = listOf(null, "FC", "FC+", "AP", "AP+").getOrNull(int("comboStatus") ?: 0)
         val sync = listOf(null, "SYNC", "FS+", "FDX", "FDX+", "SYNC").getOrNull(int("syncStatus") ?: 0)
         Play(profile.id, song.title, level, type, chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-            song.version?.let { catalog.versions.badge(profile.game, it) } == version,
+            catalog.isNewScore(profile, song, chart, version),
             ResultValue.Mai(value / 10000.0, combo == "AP" || combo == "AP+"), now,
             song.id, dx.takeIf { it > 0 }, combo, sync, playCount = int("playCount")?.takeIf { it > 0 },
             chartKey = chart.key(song.id, profile.game), bestOnly = true)

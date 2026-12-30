@@ -76,7 +76,7 @@ fun InstalledCatalog.overPowerReport(profile: Profile, history: List<Play>, late
                 sheet.levelLabel?.ifBlank { "?" } ?: "?", constant, best,
                 overPowerPoints(constant, score, best?.combo))
         }.distinctBy { it.sheetKey }
-        if (charts.isEmpty()) null else OverPowerSong(charts, song.version)
+        if (charts.isEmpty()) null else OverPowerSong(charts, song.ratingVersion)
     }
     return OverPowerReport(OverPowerScope(entries),
         OverPowerScope(entries.filter { latest.equals(it.version, true) }))

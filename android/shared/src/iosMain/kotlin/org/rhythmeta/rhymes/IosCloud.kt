@@ -138,7 +138,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
     @Throws(Exception::class)
     suspend fun prepare(
         entry: CloudBackup, baseline: IosArchive, updates: CatalogUpdates, legacy: List<CloudBackup>,
-        chinaCutoff: String, intlCutoff: String, validAvatar: (String) -> Boolean,
+        intlCutoff: String, validAvatar: (String) -> Boolean,
     ): IosImport = withContext(Dispatchers.Default) {
         val owner = user?.id ?: throw RhythmetaApiError(401, "登录已过期，请重新登录。")
         checkBackup(!baseline.transferred(owner, entry.game), "请刷新备份列表。")
@@ -165,7 +165,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
                 }.toMap()
                 data = data.mergeBackup(part, catalog, images) { p, index ->
                     val version = p.gameVersion?.takeIf { it.isNotBlank() }
-                        ?: index.automatic(p.game, p.server, chinaCutoff, intlCutoff)
+                        ?: index.automatic(p.game, p.server, intlCutoff)
                     index.badge(p.game, version)
                 }
             }

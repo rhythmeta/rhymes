@@ -158,10 +158,9 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
             guard let baseline = store.archive, lists[entry.game]?.contains(entry) == true else {
                 throw CloudFailure(L10n.text("请刷新备份列表。"))
             }
-            let dates = VersionIndex.cutoffs
             let legacy = ["maimaid", "chunithmd"].flatMap { lists[$0] ?? [] }
             let result = try await api.prepare(entry: entry, baseline: baseline, updates: store.updates, legacy: legacy,
-                                               chinaCutoff: dates.china, intlCutoff: dates.intl, validAvatar: validAvatar)
+                                               intlCutoff: VersionIndex.intlCutoff, validAvatar: validAvatar)
             let replace = entry.game == "rhymes"
             try await store.commitImport(result, baseline: baseline, replace: replace)
             if let preferences = result.preferences {

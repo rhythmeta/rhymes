@@ -26,6 +26,8 @@ data class Profile(
     val createdAt: Long = 0,
     val trophyId: Int? = null,
     val previewAppearance: ChuniPreviewAppearance? = null,
+    val showJapaneseVersions: Boolean = false,
+    val showJapaneseDates: Boolean = false,
 ) {
     init { require(id.isNotBlank() && name.isNotBlank()) }
 }

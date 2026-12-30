@@ -139,7 +139,7 @@ internal class ChartMatcher(val profile: Profile, val catalog: InstalledCatalog,
         val date = time?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }?.takeIf { it > 0 }
         if (!mai && time != null && date == null) return null
         return Play(profile.id, song.title, level, type, chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-            song.version?.let { catalog.versions.badge(game, it) } == version, result, date ?: now, song.id,
+            catalog.isNewScore(profile, song, chart, version), result, date ?: now, song.id,
             dx.takeIf { it > 0 }, combo, sync, clear, chartKey = chart.key(song.id, game), bestOnly = date == null)
     }
 }

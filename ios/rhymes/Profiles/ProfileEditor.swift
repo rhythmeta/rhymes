@@ -9,6 +9,8 @@ struct ProfileEditor: View {
     @State private var title: String
     @State private var game: Game
     @State private var server: Server
+    @State private var showJapaneseVersions: Bool
+    @State private var showJapaneseDates: Bool
     @State private var version: String?
     @State private var avatar: String?
     @State private var cropped: UIImage?
@@ -32,6 +34,8 @@ struct ProfileEditor: View {
         _title = State(initialValue: original?.title ?? "")
         _game = State(initialValue: original?.game ?? importGame ?? .maimai)
         _server = State(initialValue: original?.server ?? importServer ?? .cn)
+        _showJapaneseDates = State(initialValue: original?.showJapaneseDates ?? false)
+        _showJapaneseVersions = State(initialValue: original?.showJapaneseVersions ?? false)
         _version = State(initialValue: original?.gameVersion)
         _avatar = State(initialValue: original?.avatarFile)
     }
@@ -64,13 +68,31 @@ struct ProfileEditor: View {
                         }
                     }
                     let index = store.state(game).versions
-                    let options = index.options(game: game)
+                    let options = index.serverOptions(game: game, server: server)
                     Picker("版本", selection: $version) {
-                        Text(L10n.format("自动 · @1", "\(index.badge(game: game, version: index.current(game, server)))")).tag(String?.none)
+                        let current = index.serverBadge(game: game, server: server, version: index.current(game, server))
+                        Text(current.isEmpty ? L10n.text("自动") : L10n.format("自动 · @1", current)).tag(String?.none)
                         if let version, !options.contains(version) { Text(version).tag(Optional(version)) }
-                        ForEach(options, id: \.self) { Text(index.badge(game: game, version: $0)).tag(Optional($0)) }
+                        ForEach(options, id: \.self) { Text(index.serverBadge(game: game, server: server, version: $0)).tag(Optional($0)) }
                     }
                 }.tint(.secondary)
+                .onChange(of: server) { old, new in
+                    if game == .maimai && (old == .cn) != (new == .cn) { version = nil }
+                }
+                if server == .cn {
+                    Section("显示") {
+                        if game == .maimai {
+                            Picker("歌曲收录版本", selection: $showJapaneseVersions) {
+                                Text(Server.cn.label).tag(false)
+                                Text(Server.jp.label).tag(true)
+                            }
+                        }
+                        Picker("歌曲收录日期", selection: $showJapaneseDates) {
+                            Text(Server.cn.label).tag(false)
+                            Text(Server.jp.label).tag(true)
+                        }
+                    }.tint(.secondary)
+                }
             }
             .navigationTitle(original == nil ? L10n.text("创建档案") : L10n.text("编辑档案"))
             .navigationBarTitleDisplayMode(.inline)
@@ -102,7 +124,9 @@ struct ProfileEditor: View {
         let profile = Profile(id: original?.id ?? UUID().uuidString, name: trimmed, game: game, server: server,
                               title: title.trimmingCharacters(in: .whitespacesAndNewlines), gameVersion: version,
                               avatarFile: bytes == nil ? avatar : UUID().uuidString, sourceId: original?.sourceId,
-                              createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000), trophyId: nil, previewAppearance: nil)
+                              createdAt: original?.createdAt ?? Int64(Date.now.timeIntervalSince1970 * 1000), trophyId: nil, previewAppearance: nil,
+                              showJapaneseVersions: game == .maimai && server == .cn && showJapaneseVersions,
+                              showJapaneseDates: server == .cn && showJapaneseDates)
         saving = true
         Task {
             defer { saving = false }

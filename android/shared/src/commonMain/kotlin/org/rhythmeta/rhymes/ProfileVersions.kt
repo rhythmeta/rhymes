@@ -3,19 +3,29 @@ package org.rhythmeta.rhymes
 internal data class MaiRelease(
     val name: String,
     val abbreviation: String,
-    val releaseDate: String,
-    val availableInChina: Boolean,
     val firstIntl: String,
     val lastIntl: String,
 )
 
 class VersionIndex internal constructor(
     internal val maiReleases: List<MaiRelease> = org.rhythmeta.rhymes.maiReleases,
+    cnRows: List<CnRelease> = emptyList(),
+    cnDates: Map<String, String> = emptyMap(),
     private val chuniVersions: List<String> = org.rhythmeta.rhymes.chuniVersions,
     private val chuniCurrent: Map<Server, String> = org.rhythmeta.rhymes.chuniCurrent,
 ) {
     companion object { val bundled = VersionIndex() }
     private val maiVersions = maiReleases.asReversed().map { it.name }
+
+    internal val china by lazy { CnReleases(cnRows, maiReleases, cnDates) }
+
+    fun serverOptions(game: Game, server: Server): List<String> =
+        if (game == Game.MAIMAI && server == Server.CN && china.rows.isNotEmpty()) china.rows.asReversed().map(china::key)
+        else options(game)
+
+    fun serverBadge(game: Game, server: Server, version: String): String =
+        if (game == Game.MAIMAI && server == Server.CN) if (version.isBlank()) "" else china.release(version)?.title ?: badge(game, version)
+        else badge(game, version)
 
     fun options(game: Game): List<String> = when (game) {
         Game.MAIMAI -> maiVersions
@@ -41,12 +51,11 @@ class VersionIndex internal constructor(
     }
 
     // ISO dates keep the legacy cutoff policy independent of the platform calendar.
-    fun automatic(game: Game, server: Server, chinaCutoff: String, intlCutoff: String): String {
+    fun automatic(game: Game, server: Server, intlCutoff: String): String {
         if (game == Game.CHUNITHM) return chuniCurrent.getValue(server)
         return when (server) {
             Server.JP -> maiReleases.last().name
-            Server.CN -> maiReleases.lastOrNull { it.availableInChina && it.releaseDate <= chinaCutoff }?.name
-                ?: maiReleases.first { it.availableInChina }.name
+            Server.CN -> china.rows.lastOrNull()?.let(china::key).orEmpty()
             Server.INTL -> {
                 var latest = maiReleases.first()
                 for (release in maiReleases) {
@@ -69,7 +78,7 @@ class VersionIndex internal constructor(
         val known = charts.filter { !it.version.isNullOrBlank() }
         val primary = known.filterNot { it.level() == "Re:M" }.ifEmpty { known }
         return primary.minByOrNull { chart ->
-            maiReleases.indexOfFirst { it.name == chart.version }.takeIf { it >= 0 } ?: Int.MAX_VALUE
+            china.release(chart.version)?.id ?: maiReleases.indexOfFirst { it.name == chart.version }.takeIf { it >= 0 } ?: Int.MAX_VALUE
         }?.version ?: fallback
     }
 

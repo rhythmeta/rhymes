@@ -13,31 +13,29 @@ extension Server {
 }
 
 extension VersionIndex {
-    static var cutoffs: (china: String, intl: String) {
+    static var intlCutoff: String {
         let calendar = Calendar(identifier: .gregorian)
-        func cutoff(_ unit: Calendar.Component, _ amount: Int) -> String {
-            let date = calendar.date(byAdding: unit, value: amount, to: .now) ?? .now
-            return date.ISO8601Format(.iso8601(timeZone: calendar.timeZone).year().month().day())
-        }
-        return (cutoff(.day, -454), cutoff(.month, -4))
+        let date = calendar.date(byAdding: .month, value: -4, to: .now) ?? .now
+        return date.ISO8601Format(.iso8601(timeZone: calendar.timeZone).year().month().day())
     }
 
     func current(_ game: Game, _ server: Server) -> String {
-        let dates = Self.cutoffs
-        return automatic(game: game, server: server, chinaCutoff: dates.china, intlCutoff: dates.intl)
+        automatic(game: game, server: server, intlCutoff: Self.intlCutoff)
     }
 }
 
 @Observable final class GameData {
     var status: BundleStatus?
     var covers: CoverProgress?
-    var catalog: InstalledCatalog?
+    private var installed: InstalledCatalog?
+    var displayProfile: Profile?
+    var catalog: InstalledCatalog? { installed?.forDisplay(profile: displayProfile) }
     var versions: VersionIndex { catalog?.versions ?? VersionIndex.companion.bundled }
 
     init(_ game: Game, bridge: IosLibrary, updates: CatalogUpdates) {
         bridge.observe(updates: updates, game: game) { [weak self] status in
             self?.status = status
-            if self?.catalog !== status.installed { self?.catalog = status.installed }
+            if self?.installed !== status.installed { self?.installed = status.installed }
         } covers: { [weak self] in self?.covers = $0 }
     }
 }
@@ -52,7 +50,14 @@ extension VersionIndex {
     let chuniCollection = ChuniCollection()
     let updates: CatalogUpdates
     private let data: [Game: GameData]
-    private(set) var archive: IosArchive?
+    private(set) var archive: IosArchive? {
+        didSet {
+            let player = archive?.library.active
+            for (game, state) in data {
+                state.displayProfile = player?.game == game ? player : nil
+            }
+        }
+    }
     var library: Shared.Library? { archive?.library }
     let cloud = CloudAccount()
     let scanModels = ScanModelLibrary()
@@ -123,7 +128,7 @@ extension VersionIndex {
     func subtitle(_ profile: Profile) -> String {
         let index = state(profile.game).versions
         let raw = profile.gameVersion ?? index.current(profile.game, profile.server)
-        return [index.badge(game: profile.game, version: raw), profile.title].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [index.serverBadge(game: profile.game, server: profile.server, version: raw), profile.title].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     func favorites(_ game: Game) -> Set<String> {

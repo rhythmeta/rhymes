@@ -44,6 +44,8 @@ data class BackupProfile(
     @ProtoNumber(19) val gameVersion: String = "",
     @ProtoNumber(20) val trophyId: Int? = null,
     @ProtoNumber(21) val previewAppearance: ChuniPreviewAppearance? = null,
+    @ProtoNumber(22) val showJapaneseVersions: Boolean = false,
+    @ProtoNumber(23) val showJapaneseDates: Boolean = false,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -68,6 +70,8 @@ data class BackupProfile(
         if (avatarUrl != other.avatarUrl) return false
         if (dfUsername != other.dfUsername) return false
         if (plate != other.plate) return false
+        if (showJapaneseDates != other.showJapaneseDates) return false
+        if (showJapaneseVersions != other.showJapaneseVersions) return false
         if (gameVersion != other.gameVersion) return false
         if (title != other.title || trophyId != other.trophyId || previewAppearance != other.previewAppearance) return false
 
@@ -96,6 +100,8 @@ data class BackupProfile(
         result = 31 * result + trophyId.hashCode()
         result = 31 * result + previewAppearance.hashCode()
         result = 31 * result + gameVersion.hashCode()
+        result = 31 * result + showJapaneseVersions.hashCode()
+        result = 31 * result + showJapaneseDates.hashCode()
         return result
     }
 }

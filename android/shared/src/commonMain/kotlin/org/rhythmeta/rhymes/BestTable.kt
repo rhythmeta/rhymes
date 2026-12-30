@@ -82,11 +82,11 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
         val chart = song?.charts?.firstOrNull { it.level() == play.difficulty && it.scoreType(game) == play.chartType }
         val adjusted = if (song != null && chart != null) {
             if (chart.level() == "WE" || selected == null && !chart.playable) return@mapNotNull null
-            val release = order[song.version]
+            val release = order[song.ratingVersion]
             val cutoff = order[selected]
             if (release != null && cutoff != null && release < cutoff) return@mapNotNull null
             play.copy(constant = chart.constant?.takeIf { it in 1.0..20.0 } ?: play.constant,
-                isNew = song.version?.equals(latest, true) ?: play.isNew)
+                isNew = song.ratingVersion?.equals(latest, true) ?: play.isNew)
         } else play
         adjusted.takeIf { it.rating > 0 && accepts(it, song?.category, 0) }
     }.sortedWith(compareByDescending<Play> { it.rating }.thenByDescending { it.result.pointsValue })

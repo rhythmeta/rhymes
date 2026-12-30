@@ -37,8 +37,7 @@ def mai_releases(catalog):
         dates = ["" if "intl" in active else date for active, date in regions]
         if not dates:
             continue
-        fields = [version["version"], version["abbr"], version["releaseDate"],
-                  any("cn" in active for active, _ in regions), min(dates), max(dates)]
+        fields = [version["version"], version["abbr"], min(dates), max(dates)]
         yield "    MaiRelease(" + ", ".join(map(quoted, fields)) + "),"
 
 

@@ -186,7 +186,7 @@ private class OtogameMapper(
             Uuid.fromByteArray(bytes).toString()
         }
         return Play(profile.id, song.title, level, type, chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-            song.version?.let { catalog.versions.badge(game, it) } == version, result,
+            catalog.isNewScore(profile, song, chart, version), result,
             if (rating) now else seconds * 1000, song.id, dx.takeIf { it > 0 }, combo, sync, clear,
             recordId = recordId, chartKey = chart.key(song.id, game), bestOnly = rating)
     }

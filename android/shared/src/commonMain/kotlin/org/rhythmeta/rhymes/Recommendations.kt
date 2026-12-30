@@ -33,14 +33,14 @@ fun InstalledCatalog.recommendations(
     val candidates = buildList {
         for (song in songs[profile.server].orEmpty()) {
             if (mai && ('宴' in song.category || song.category.contains("utage", true))) continue
-            if (!mai && cutoff != null && (order[song.version] ?: Int.MAX_VALUE) < cutoff) continue
+            if (!mai && cutoff != null && (order[song.ratingVersion] ?: Int.MAX_VALUE) < cutoff) continue
             for (chart in song.charts) {
                 if (!chart.playable) continue
                 val constant = chart.constant?.takeIf { it in 1.0..20.0 } ?: continue
                 val level = chart.level()
                 if (level == "WE" || level == "宴") continue
                 val recent = if (rules != null) rules.isNew(song, chart) ?: continue
-                    else latest.equals(song.version, true)
+                    else latest.equals(song.ratingVersion, true)
                 val best = scores[Triple("id:${song.id}", level, chart.scoreType(game))]
                 val rating = when (val result = best?.result) {
                     is ResultValue.Mai -> MaiRating.calculate(constant, result.achievement,

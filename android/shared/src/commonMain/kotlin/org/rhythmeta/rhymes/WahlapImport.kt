@@ -92,7 +92,7 @@ object WahlapImportPolicy {
                 difficulty = level,
                 chartType = "",
                 constant = chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-                isNew = song.version?.let { catalog.versions.badge(profile.game, it) } == version,
+                isNew = song.ratingVersion?.let { catalog.versions.badge(profile.game, it) } == version,
                 result = ResultValue.Chuni(score),
                 playedAt = now,
                 songId = song.id,

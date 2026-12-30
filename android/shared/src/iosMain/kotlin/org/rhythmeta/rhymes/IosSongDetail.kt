@@ -38,7 +38,7 @@ class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: In
                clear: String?, current: String, time: Long): Library {
         val result = if (game == Game.MAIMAI) ResultValue.Mai(value, MaiRating.isAp(combo))
             else ResultValue.Chuni(value.toInt())
-        val latest = song.version?.let { catalog.versions.badge(game, it) } == catalog.versions.badge(game, current)
+        val latest = catalog.isNewScore(profile, song, chart, catalog.versions.serverBadge(game, profile.server, current))
         return data.record(Play(profile.id, song.title, chart.level(), chart.scoreType(game),
             chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0, latest, result, time, song.id,
             dx.takeIf { it > 0 }, combo, sync, clear, recordId = Uuid.random().toString(), chartKey = chart.key(song.id, game)))

@@ -73,8 +73,8 @@ fun InstalledCatalog.plateGroups(profile: Profile, history: List<Play>): List<Pl
             val level = chart.level()
             if (level !in baseDifficulties && !(mai && level == "Re:M")) continue
             if (!mai && !chart.type.equals("std", true) && !chart.type.equals("standard", true)) continue
-            val version = if (mai) chart.version?.takeIf { it.isNotBlank() } ?: song.version ?: continue
-                else chuniPlateName(song.version?.takeIf { it.isNotBlank() } ?: continue)
+            val version = if (mai) chart.originalVersion?.takeIf { it.isNotBlank() } ?: song.originalVersion ?: continue
+                else chuniPlateName(song.originalVersion?.takeIf { it.isNotBlank() } ?: continue)
             val best = scores[Triple("id:${song.id}", level, chart.scoreType(profile.game))]
             byVersion.getOrPut(version) { mutableListOf() }.add(PlateChart(song, chart, best))
         }
@@ -101,7 +101,7 @@ fun InstalledCatalog.plateGroups(profile: Profile, history: List<Play>): List<Pl
     }
     val releases = versions.options(Game.CHUNITHM).asReversed().associateBy(::chuniPlateName)
     val ordered = releases.keys.toList()
-    val latest = chuniPlateName(versions.automatic(Game.CHUNITHM, Server.JP, "", ""))
+    val latest = chuniPlateName(versions.automatic(Game.CHUNITHM, Server.JP, ""))
     val mate = ordered.indexOf("MATE PLUS")
     val unreleased = if (mate >= 0 && ordered.indexOf(latest) >= mate) latest else "MATE PLUS"
     return (ordered + byVersion.keys).distinct().mapNotNull { name ->

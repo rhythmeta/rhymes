@@ -16,6 +16,12 @@ data class CatalogFilters(
     val playableOnly: Boolean = true,
     val hideDeleted: Boolean = false,
 ) {
+    fun forCatalog(catalog: InstalledCatalog?): CatalogFilters {
+        if (catalog == null || versions.isEmpty()) return this
+        val selected = versions.mapNotNullTo(mutableSetOf(), catalog::filterVersion)
+        return if (selected == versions) this else copy(versions = selected)
+    }
+
     fun matches(song: CatalogSong, favorites: Set<String>, chart: CatalogChart? = null): Boolean {
         if (favoritesOnly && song.id !in favorites) return false
         if (playableOnly && !song.playable || hideDeleted && !song.available) return false

@@ -18,7 +18,7 @@ internal suspend fun astroDxBatch(
         Play(
             profile.id, song.title, chart.level(), chart.scoreType(profile.game),
             chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-            song.version?.let { catalog.versions.badge(profile.game, it) } == version,
+            catalog.isNewScore(profile, song, chart, version),
             ResultValue.Mai(score.achievement, score.combo == "AP" || score.combo == "AP+"),
             now, song.id, score.dx.takeIf { it > 0 }, score.combo,
             chartKey = chart.key(song.id, profile.game), bestOnly = true,

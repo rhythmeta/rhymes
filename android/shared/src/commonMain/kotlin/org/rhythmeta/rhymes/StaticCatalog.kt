@@ -60,6 +60,8 @@ internal class BundlePayload(
         @SerialName("songid_json") val songIds: List<SongId>? = null,
         @SerialName("chart_fit") val fit: FitData? = null,
         @SerialName("df_chart_fit") val legacyFit: FitData? = null,
+        @SerialName("cn_dates") val cnDates: Map<String, String> = emptyMap(),
+        @SerialName("cn_releases") val cnReleases: List<CnRelease>? = null,
         @SerialName("lxns_aliases") val aliases: AliasList? = null,
     )
     @Serializable class Collectibles(val items: List<Collectible> = emptyList())
@@ -89,6 +91,7 @@ internal class Release(val version: String, val abbr: String? = null, val releas
 
 @Serializable
 internal class OverrideData(
+    val releaseDate: String? = null,
     val level: String? = null,
     val version: String? = null,
     val available: Boolean = false,
@@ -177,7 +180,9 @@ internal class RawSong(
                 else sheet.regions[key] == true)
         }
         return CatalogSong(title, artist.orEmpty(), imageName, version, charts, versionOrder, releaseDate,
-            songId, category.orEmpty(), playableIn(key), Server.entries.any { playableIn(it.name.lowercase()) }, bpm, isLocked ?: false)
+            songId, category.orEmpty(), playableIn(key), Server.entries.any { playableIn(it.name.lowercase()) }, bpm, isLocked ?: false,
+            cnVersion = cn?.version.takeIf { server == Server.CN },
+            cnDate = cn?.releaseDate.takeIf { server == Server.CN })
     }
 }
 
@@ -223,17 +228,16 @@ internal class RawCatalog(
                     val dates = tracks.map { song ->
                         if (song.sheets.any { it.regions["intl"] == true }) "" else song.releaseDate.orEmpty()
                     }
-                    MaiRelease(release.version, release.abbr.orEmpty(), release.releaseDate.orEmpty(),
-                        tracks.any { it.sheets.any { sheet -> sheet.regions["cn"] == true } },
-                        dates.min(), dates.max())
+                    MaiRelease(release.version, release.abbr.orEmpty(), dates.min(), dates.max())
                 }
-                require(releases.any { it.availableInChina })
-                VersionIndex(maiReleases = releases)
+                require(releases.isNotEmpty())
+                VersionIndex(maiReleases = releases, cnRows = resources?.cnReleases.orEmpty(),
+                    cnDates = resources?.cnDates.orEmpty())
             }
             Game.CHUNITHM -> {
                 val names = versions.asReversed().map { it.version }
                 val latest = byServer.mapValues { (_, tracks) ->
-                    val playable = tracks.filter { it.playable }.mapNotNull { it.version?.lowercase() }.toSet()
+                    val playable = tracks.filter { it.playable }.mapNotNull { it.ratingVersion?.lowercase() }.toSet()
                     names.first { it.lowercase() in playable }
                 }
                 VersionIndex(chuniVersions = names, chuniCurrent = latest)
@@ -269,6 +273,7 @@ class CatalogChart(
     val fit: ChartFit? = null, val constants: Map<String, Double> = emptyMap(),
     val danLevels: Map<String, String> = emptyMap(),
     val internalLevel: String? = null,
+    internal val originalVersion: String? = version,
 )
 class CatalogSong(
     val title: String, val artist: String, val imageName: String?, val version: String?,
@@ -276,7 +281,11 @@ class CatalogSong(
     val versionOrder: Int?, val releaseDate: String?,
     val id: String, val category: String, val playable: Boolean, val available: Boolean, val bpm: Double? = null,
     val locked: Boolean = false,
+    internal val originalVersion: String? = version,
+    internal val cnVersion: String? = null,
+    internal val cnDate: String? = null,
 ) {
+    internal val ratingVersion get() = cnVersion ?: originalVersion
     internal val searchFields by lazy { SongSearchFields(this) }
 }
 class InstalledCatalog(
@@ -293,6 +302,47 @@ class InstalledCatalog(
     val danArchive: List<ArchivedDanChart> = emptyList(),
     val collectibles: List<Collectible> = emptyList(),
 ) {
+    // Translate the selection only. Songs themselves keep the actual release of each region.
+    fun filterVersion(value: String): String? {
+        if (value in filterVersions) return value
+        val cn = versions.china
+        val row = cn.release(value) ?: cn.release(value.removeSuffix(" PLUS"))
+        if (row == null) return null
+        return listOf(row.title, cn.key(row)).firstOrNull { it in filterVersions }
+    }
+
+    private fun chinaView(localVersions: Boolean, localDates: Boolean): InstalledCatalog {
+        val cn = versions.china
+        val projected = songs.getValue(Server.CN).map { cn.display(it, localVersions, localDates) }
+        val filters = if (localVersions && cn.rows.isNotEmpty()) cn.rows.asReversed().map { it.title } else filterVersions
+        return InstalledCatalog(manifest, versions, songs + (Server.CN to projected),
+            songCount, chartCount, covers, filterCategories, filters,
+            aliases, plateImages, dan, danVersions, danArchive, collectibles)
+    }
+
+    private val chinaView by lazy { chinaView(localVersions = true, localDates = true) }
+    private val chinaVersionsOnly by lazy { chinaView(localVersions = true, localDates = false) }
+    private val chinaDatesOnly by lazy { chinaView(localVersions = false, localDates = true) }
+
+    private val hasCnVersions by lazy {
+        versions.china.rows.isNotEmpty()
+    }
+    private val hasCnDates by lazy {
+        versions.china.hasDates || songs[Server.CN].orEmpty().any { it.cnDate != null }
+    }
+
+    fun forDisplay(profile: Profile?): InstalledCatalog {
+        if (profile?.server != Server.CN) return this
+        val localVersions = profile.game == Game.MAIMAI && !profile.showJapaneseVersions && hasCnVersions
+        val localDates = !profile.showJapaneseDates && hasCnDates
+        return when {
+            localVersions && localDates -> chinaView
+            localVersions -> chinaVersionsOnly
+            localDates -> chinaDatesOnly
+            else -> this
+        }
+    }
+
     // All regions share song IDs, titles and chart types. Only availability and levels vary.
     // Snapshot caches compare this token without retaining an obsolete catalog.
     internal val cacheKey = Any()

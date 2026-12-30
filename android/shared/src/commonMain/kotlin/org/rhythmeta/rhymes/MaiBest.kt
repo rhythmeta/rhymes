@@ -4,7 +4,7 @@ package org.rhythmeta.rhymes
  * maimaid 的 Best 50 / DX Rating 规则：
  * - B35 + B15 分别取各组最高 Rating 的谱面；
  * - 新曲范围按当前档案版本推导，CiRCLE 之后为当前版本与上一版本；
- * - CN 可选版本时按日服范围计算，并保留 CN 提前同步曲目的特殊归类；
+ * - 国服按落雪收录版本计算，与档案的歌曲版本显示偏好无关；
  * - 新曲的 Remaster 在基础谱面属于旧曲时仍归入 B35；
  * - 每谱面 Rating 使用曲库当前定数，并把 AP+ 的 CiRCLE 加成按版本加入；
  * - 同一谱面的历史成绩合并最高达成率与最高 COMBO 状态，再参与计算。
@@ -89,29 +89,31 @@ internal class MaiVersionRules(profile: Profile, catalog: InstalledCatalog, auto
         ?.let { canonical -> versions.firstOrNull { it.equals(canonical, ignoreCase = true) } }
     val latest = override ?: automaticVersion
     private val hasOverride = override != null
-    private val server = profile.server.name.lowercase()
-    private val categoryServer = if (hasOverride && server == "cn") "jp" else server
+    private val china = catalog.versions.china.takeIf { profile.server == Server.CN }
     val afterCircle = maiAfterCircle(latest, versions)
 
-    fun isNew(song: CatalogSong, chart: CatalogChart): Boolean? {
+    private val latestPosition = versionIndex(latest, versions)
+
+    private fun category(song: CatalogSong, chart: CatalogChart): Boolean? {
         if (!hasOverride && !chart.playable) return null
+        val latestIndex = latestPosition ?: return null
+        if (china != null) {
+            val release = china.chart(chart) ?: return null
+            if (release.id > latestIndex) return null
+            val current = china.rows.indexOfLast { it.id <= latestIndex }
+            return china.rows.indexOf(release) >= current - if (afterCircle) 1 else 0
+        }
+        val version = chart.originalVersion?.takeIf { it.isNotBlank() } ?: song.originalVersion
+        val position = versionIndex(version, versions) ?: return false
+        if (position > latestIndex) return null
+        return position >= latestIndex - if (afterCircle) 1 else 0
+    }
 
-        val version = chart.version?.takeIf { it.isNotBlank() } ?: song.version
-        val isNew = maiCategory(version, latest, categoryServer, true, versions, chart.providerId) ?: return null
-        val remasterUsesOldBucket = isNew && isRemasterChart(chart) &&
-            song.charts.any { base ->
-                !isRemasterChart(base) &&
-                    maiCategory(
-                        base.version?.takeIf { it.isNotBlank() } ?: song.version,
-                        latest,
-                        categoryServer,
-                        hasOverride || base.playable,
-                        versions,
-                        base.providerId,
-                    ) == false
-            }
-
-        return isNew && !remasterUsesOldBucket
+    fun isNew(song: CatalogSong, chart: CatalogChart): Boolean? {
+        val recent = category(song, chart) ?: return null
+        return recent && !(isRemasterChart(chart) && song.charts.any { base ->
+            !isRemasterChart(base) && category(song, base) == false
+        })
     }
 }
 
@@ -176,40 +178,22 @@ private fun maiAfterCircle(latestVersion: String?, versions: List<String>): Bool
     return circle in 0..latest
 }
 
-private fun maiCategory(
-    songVersion: String?,
-    latestVersion: String?,
-    server: String,
-    activeRegion: Boolean,
-    versions: List<String>,
-    songId: Int?,
-): Boolean? {
-    if (!activeRegion) return null
-    val songIndex = versionIndex(songVersion, versions)
-    val latestIndex = versionIndex(latestVersion, versions)
-    if (songIndex == null || latestIndex == null) return false
-    val circle = versions.indexOfFirst { it.equals("CiRCLE", ignoreCase = true) }
-    val oldest = if (circle in 0..latestIndex) maxOf(0, latestIndex - 1) else latestIndex
-    return when (server.lowercase()) {
-        "cn" -> if (songIndex > latestIndex) cnSyncedSong(songId) else songIndex >= oldest
-        else -> if (songIndex > latestIndex) null else songIndex >= oldest
-    }
-}
-
-private val cnSyncedSongs = setOf(12_025) // 魔法仕掛けのファンタジア (CN WEC 2026)
-
-private fun cnSyncedSong(songId: Int?): Boolean {
-    val id = songId?.takeIf { it > 0 } ?: return false
-    if (id in cnSyncedSongs) return true
-    return id < 10_000 && (id + 10_000) in cnSyncedSongs
-}
-
 private fun versionIndex(version: String?, versions: List<String>): Int? {
-    val value = version ?: return null
+    val value = version?.takeIf { it.isNotBlank() } ?: return null
     versions.indexOfFirst { it.equals(value, ignoreCase = true) }.takeIf { it >= 0 }?.let { return it }
     val normalized = value.lowercase()
     return versions.mapIndexedNotNull { index, candidate ->
         val other = candidate.lowercase()
         if (normalized.contains(other) || other.contains(normalized)) index to other.length else null
     }.maxByOrNull { it.second }?.first
+}
+
+// Persist the same CN bucket when recording a score from either version view.
+fun InstalledCatalog.isNewScore(profile: Profile, song: CatalogSong, chart: CatalogChart, label: String): Boolean {
+    if (profile.game == Game.MAIMAI && profile.server == Server.CN && versions.china.rows.isNotEmpty()) {
+        val cn = versions.china
+        val current = cn.release(label)?.let(cn::key) ?: cn.key(cn.rows.last())
+        return MaiVersionRules(profile, this, current).isNew(song, chart) == true
+    }
+    return song.ratingVersion?.let { versions.badge(profile.game, it) } == label
 }

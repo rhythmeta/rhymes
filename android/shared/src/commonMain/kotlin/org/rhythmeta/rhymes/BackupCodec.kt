@@ -133,6 +133,7 @@ object BackupCodec {
                 profiles = profiles.map {
                     BackupProfile(id = wireIds.getValue(it.id), name = it.name, server = it.server.name.lowercase(),
                         title = it.title, trophyId = it.trophyId, previewAppearance = it.previewAppearance,
+                        showJapaneseVersions = it.showJapaneseVersions, showJapaneseDates = it.showJapaneseDates,
                         plate = if (game == Game.MAIMAI) it.title else "", gameVersion = it.gameVersion.orEmpty(),
                         active = it == active, createdAt = it.createdAt, avatar = avatars[it.id] ?: byteArrayOf(),
                         avatarUrl = if (game == Game.MAIMAI) MaiPresetAvatar.fromFile(it.avatarFile)?.let(MaiPresetAvatar::url).orEmpty() else "",

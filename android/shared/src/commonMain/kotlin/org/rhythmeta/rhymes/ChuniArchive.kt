@@ -98,7 +98,7 @@ class ChuniArchive internal constructor(
                 else -> null
             }
             return Play(profile.id, song.title, level, "", chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
-                song.version?.let { catalog.versions.badge(profile.game, it) } == version, ResultValue.Chuni(score),
+                song.ratingVersion?.let { catalog.versions.badge(profile.game, it) } == version, ResultValue.Chuni(score),
                 time, song.id, combo = combo, sync = chain, clear = clear,
                 chartKey = chart.key(song.id, profile.game), bestOnly = snapshot)
         }

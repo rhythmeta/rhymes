@@ -10,8 +10,8 @@ struct Onboarding: View {
     @State private var step = 0
     @State private var demo = 0
     private static let players = [
-        Profile(id: "mai", name: "Sora", game: .maimai, server: .intl, title: "maimai DX", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil),
-        Profile(id: "chuni", name: "Yuki", game: .chunithm, server: .jp, title: "CHUNITHM", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil)
+        Profile(id: "mai", name: "Sora", game: .maimai, server: .intl, title: "maimai DX", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false),
+        Profile(id: "chuni", name: "Yuki", game: .chunithm, server: .jp, title: "CHUNITHM", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false)
     ]
 
     var body: some View {

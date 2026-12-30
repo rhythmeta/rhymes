@@ -21,7 +21,7 @@ fun Library.mergeBackup(
             previous == null -> Profile(id, remote.name, game, Server.valueOf(remote.server.uppercase()),
                 remote.title.ifBlank { remote.plate }, remote.gameVersion.ifBlank { null }, avatars[remote.id] ?: preset,
                 remote.id, remote.createdAt, remote.trophyId.takeIf { game == Game.CHUNITHM },
-                remote.previewAppearance.takeIf { game == Game.CHUNITHM }).also(merged::add)
+                remote.previewAppearance.takeIf { game == Game.CHUNITHM }, remote.showJapaneseVersions, remote.showJapaneseDates).also(merged::add)
             previous.avatarFile == null && preset != null -> previous.copy(avatarFile = preset).also {
                 merged[merged.indexOf(previous)] = it
             }
