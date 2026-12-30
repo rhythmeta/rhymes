@@ -48,6 +48,9 @@ internal fun ProfileEditor(
     var version by rememberSaveable {
         mutableStateOf(original?.gameVersion?.takeIf { it.isNotBlank() }?.let { index.canonical(game, it) })
     }
+    var japanese by rememberSaveable { mutableStateOf(original?.showJapaneseVersions ?: false) }
+    var japaneseDates by rememberSaveable { mutableStateOf(original?.showJapaneseDates ?: false) }
+    val china = server == Server.CN
     var cleared by rememberSaveable { mutableStateOf(false) }
     var cropped by remember { mutableStateOf<Bitmap?>(null) }
     var source by remember { mutableStateOf<Bitmap?>(null) }
@@ -70,15 +73,15 @@ internal fun ProfileEditor(
         }
     }
     val file = original?.avatarFile?.takeUnless { cleared }
-    val versions = remember(index, game, original) {
-        val names = index.options(game)
-        val extra = original?.gameVersion?.takeIf { original.game == game && it.isNotBlank() }
+    val versions = remember(index, game, server, original) {
+        val names = index.serverOptions(game, server)
+        val extra = original?.gameVersion?.takeIf { original.game == game && original.server == server && it.isNotBlank() }
             ?.let { index.canonical(game, it) }
         (names + listOfNotNull(extra)).distinct()
     }
     val autoLabel = game.automaticVersionLabel(server, index)
     val versionLabels = remember(index, game, versions, autoLabel) {
-        listOf(appString(R.string.text_auto_detail, autoLabel)) + versions.map { index.badge(game, it) }
+        listOf(if (autoLabel.isBlank()) appString(R.string.text_auto) else appString(R.string.text_auto_detail, autoLabel)) + versions.map { index.serverBadge(game, server, it) }
     }
     ProfileSheetLayout(
         title = when {
@@ -91,7 +94,10 @@ internal fun ProfileEditor(
         actions = {
             val colors = MochiTheme.colorScheme
             MochiBarIconButton(
-                onClick = { save(Profile(id, name.trim(), game, server, title.trim(), version, file), cropped) },
+                onClick = {
+                    save(Profile(id, name.trim(), game, server, title.trim(), version, file,
+                        showJapaneseVersions = game == Game.MAIMAI && china && japanese, showJapaneseDates = china && japaneseDates), cropped)
+                },
                 enabled = name.isNotBlank() && !loading && !busy,
                 colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled),
             ) { Symbol("check", tint = colors.onPrimary, label = appString(R.string.text_save)) }
@@ -147,6 +153,7 @@ internal fun ProfileEditor(
             }
             if (importTarget?.server == null) {
                 OptionRow(appString(R.string.text_server), "globe", serverNames, serverOrder.indexOf(server)) {
+                    if (game == Game.MAIMAI && (server == Server.CN) != (serverOrder[it] == Server.CN)) version = null
                     server = serverOrder[it]
                 }
             } else {
@@ -154,6 +161,19 @@ internal fun ProfileEditor(
             }
             OptionRow(appString(R.string.text_version), "history", versionLabels, versions.indexOf(version) + 1) {
                 version = versions.getOrNull(it - 1)
+            }
+        }
+        if (china) {
+            MochiListSection(header = appString(R.string.text_display)) {
+                val regions = listOf(Server.CN.displayName, Server.JP.displayName)
+                if (game == Game.MAIMAI) {
+                    OptionRow(appString(R.string.song_release_region), "layers", regions, if (japanese) 1 else 0) {
+                        japanese = it == 1
+                    }
+                }
+                OptionRow(appString(R.string.song_date_region), "calendar-days", regions, if (japaneseDates) 1 else 0) {
+                    japaneseDates = it == 1
+                }
             }
         }
     }

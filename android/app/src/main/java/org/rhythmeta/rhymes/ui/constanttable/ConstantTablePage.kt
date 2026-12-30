@@ -57,6 +57,7 @@ internal fun ConstantTablePage(
             ?: store.getString("filter", null)?.let { CatalogFilters.restore(game, it).copy(playableOnly = true, hideDeleted = false) }
         mutableStateOf(saved ?: defaults)
     }
+    LaunchedEffect(catalog) { if (mai) filter = filter.forCatalog(catalog) }
     var scores by remember(store) { mutableStateOf(store.getBoolean("scores", false)) }
     var special by remember(store) { mutableStateOf(store.getBoolean("special", false)) }
     val table by produceState<ConstantTable?>(null, profile, catalog, history) {

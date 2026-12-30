@@ -1091,4 +1091,6 @@
     <string name="text_import_from_lxns">"LXNS からスコアをインポート"</string>
     <string name="import_profile_required">"このインポートには %1$s のプロフィールが必要です。"</string>
     <string name="import_switch_card">"上のプロフィールカードをタップして切り替えてください。"</string>
+    <string name="song_release_region">楽曲収録バージョン</string>
+    <string name="song_date_region">楽曲収録日</string>
 </resources>

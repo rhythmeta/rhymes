@@ -1091,4 +1091,6 @@
     <string name="text_import_from_lxns">"Import scores from LXNS"</string>
     <string name="import_profile_required">"This import requires a %1$s profile."</string>
     <string name="import_switch_card">"Tap the profile card above to switch."</string>
+    <string name="song_release_region">Song release region</string>
+    <string name="song_date_region">Song release date</string>
 </resources>

@@ -47,7 +47,7 @@ internal fun BestSettingsSheet(
     val defaults = BestSettings.defaults(game)
     var draft by remember { mutableStateOf(initial) }
     val filter = draft.filters
-    val versions = catalog?.versions?.options(game).orEmpty()
+    val versions = catalog?.versions?.serverOptions(game, profile.server).orEmpty()
     val colors = MochiTheme.colorScheme
     MochiSheetScaffold(
         modifier = Modifier.fillMaxSize().background(MochiDefaults.sheetBackground()),
@@ -68,7 +68,7 @@ internal fun BestSettingsSheet(
             MochiListRow(appString(R.string.best50_theoretical), subtitle = appString(R.string.text_show_the_maximum_rating_for_this_version),
                 onClick = { draft = draft.copy(theoretical = !draft.theoretical) },
                 trailing = { MochiSwitch(draft.theoretical, onCheckedChange = null) })
-            OptionRow(appString(R.string.text_game_version), "layers", listOf(appString(R.string.text_auto)) + versions.map { catalog.versions.badge(game, it) },
+            OptionRow(appString(R.string.text_game_version), "layers", listOf(appString(R.string.text_auto)) + versions.map { catalog.versions.serverBadge(game, profile.server, it) },
                 versions.indexOf(draft.version) + 1) {
                 draft = draft.copy(version = versions.getOrNull(it - 1))
             }

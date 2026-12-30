@@ -71,6 +71,9 @@ internal fun RandomSongPage(
 ) {
     val game = profile.game
     val catalog = LocalCatalogs.current[game]
+    LaunchedEffect(session, catalog) {
+        if (game == Game.MAIMAI) session.updateFilter(session.filter.forCatalog(catalog))
+    }
     val songs = catalog?.songs?.get(profile.server).orEmpty()
     val byId = remember(songs) { songs.associateBy { it.id } }
     val pool = remember(songs, session.filter, favorites) {

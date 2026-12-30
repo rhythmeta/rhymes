@@ -118,6 +118,9 @@ internal fun SongBrowser(
     val preferences = remember(app, profile?.game, inFolder, app.preferenceRevision) {
         profile?.let { if (inFolder) SongPreferences(app, it.game, collections = true) else app.songPreferences.getValue(it.game) }
     }
+    LaunchedEffect(preferences, catalog) {
+        if (preferences?.game == Game.MAIMAI) preferences.update(preferences.filter.forCatalog(catalog))
+    }
     val filter = preferences?.filter
     val sheet = rememberMochiSheetState()
     val grid = preferences?.grid ?: false

@@ -1070,4 +1070,6 @@
     <string name="text_import_from_lxns">"从 LXNS 导入成绩"</string>
     <string name="import_profile_required">"此导入方式需要 %1$s 档案。"</string>
     <string name="import_switch_card">"点击上方档案卡片切换。"</string>
+    <string name="song_release_region">歌曲收录版本</string>
+    <string name="song_date_region">歌曲收录日期</string>
 </resources>

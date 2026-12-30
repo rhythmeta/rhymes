@@ -218,7 +218,14 @@ class MainActivity : ComponentActivity() {
                 }.collectAsState(initial = null)
                 Box(Modifier.fillMaxSize().background(MochiTheme.colorScheme.background)) {
                     if (failed) Text(appString(R.string.text_cannot_read_local_profiles_original_data_is))
-                    CompositionLocalProvider(LocalCatalogs provides catalogs) {
+                    val displayCatalogs = remember(catalogs, data?.active) {
+                        val player = data?.active
+                        val activeCatalog = catalogs[player?.game]
+                        if (player?.server == Server.CN && activeCatalog != null)
+                            catalogs + (player.game to activeCatalog.forDisplay(player))
+                        else catalogs
+                    }
+                    CompositionLocalProvider(LocalCatalogs provides displayCatalogs) {
                         val library = data ?: return@CompositionLocalProvider
                         Rhymes(library, theme, collectionLink, { collectionLink = null },
                             cabinetLink, { cabinetLink = null },

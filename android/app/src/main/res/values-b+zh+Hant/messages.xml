@@ -1091,4 +1091,6 @@
     <string name="text_import_from_lxns">"從 LXNS 匯入成績"</string>
     <string name="import_profile_required">"此匯入方式需要 %1$s 檔案。"</string>
     <string name="import_switch_card">"點選上方檔案卡片切換。"</string>
+    <string name="song_release_region">歌曲收錄版本</string>
+    <string name="song_date_region">歌曲收錄日期</string>
 </resources>

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
+import org.rhythmeta.rhymes.ui.profile.versionLabel
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.ui.catalog.SongRow
 import org.rhythmeta.rhymes.ui.catalog.chartBrush
@@ -279,7 +280,8 @@ private fun SongDetailContent(
                             ?: level.uppercase(),
                         chartType = chartType,
                         constant = constant,
-                        isNew = row.isNew,
+                        isNew = if (catalog != null && song != null && game == Game.MAIMAI && profile.server == Server.CN)
+                            catalog.isNewScore(profile, song, chart, profile.versionLabel(catalog.versions)) else row.isNew,
                         songId = song?.id,
                         chartKey = key,
                         best = best,

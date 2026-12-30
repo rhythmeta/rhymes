@@ -119,6 +119,10 @@ internal fun ScoreQueryPage(
         browseGrid.requestScrollToItem(0)
         browseList.requestScrollToItem(0)
     }
+    LaunchedEffect(catalog) {
+        val adjusted = filters.catalog.forCatalog(catalog)
+        if (mai && adjusted != filters.catalog) update(filters.copy(catalog = adjusted))
+    }
     LaunchedEffect(text, filters) {
         if (searching) {
             searchGrid.requestScrollToItem(0)
