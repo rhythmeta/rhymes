@@ -43,7 +43,7 @@ internal fun CollectibleDetailPage(
     val toast = rememberMochiToastState()
     val scope = rememberCoroutineScope()
     val colors = MochiTheme.colorScheme
-    val translation = entry.translations["zh-Hans"]
+    val translation = entry.translations[collectibleLanguage()]
     val description = remember(entry) { entry.descriptionText() }
     val associated = remember(entry, records) { entry.relatedItems(records).groupBy { it.kind } }
     val refs = remember(entry) { entry.relatedSongs() }
@@ -114,6 +114,10 @@ internal fun CollectibleDetailPage(
                             enabled = entry.imageUrl != null, shape = RoundedCornerShape(12.dp), cornerRadius = 12.dp,
                         ) { CollectibleArtwork(entry, activeArtwork, large = true) }
                         Text(entry.displayName, modifier = nameModifier, style = MochiTheme.textStyles.navTitle)
+                        translation?.name?.takeIf { it.isNotBlank() && it != entry.name }?.let { name ->
+                            Text(name, modifier = Modifier.clickable { copy(name) }, color = colors.onSurfaceVariant,
+                                style = MochiTheme.textStyles.subhead)
+                        }
                     }
                     Text("ID ${entry.id}", modifier = Modifier.clickable { copy(entry.id.toString()) },
                         color = colors.onSurfaceVariant, style = MochiTheme.textStyles.subhead)
@@ -123,7 +127,7 @@ internal fun CollectibleDetailPage(
         if (title || entry.kind == "icon" || previewItem) item { selectionButton() }
         entry.chuni?.let { extra ->
             extra.illustrator?.takeIf { it.isNotBlank() }?.let { name ->
-                item { CollectibleInfo(appString(R.string.chuni_illustrator), name, null, ::copy) }
+                item { CollectibleInfo(appString(R.string.chuni_illustrator), name, translation?.illustrator, ::copy) }
             }
             items(extra.variants) { variant ->
                 variant.url?.let {
@@ -247,6 +251,7 @@ private fun CollectibleInfo(label: String, original: String, translation: String
 internal fun UnlistedSongPage(
     ref: CollectibleSong, records: List<Collectible>, back: () -> Unit, show: (Collectible, String) -> Unit,
 ) {
+    val language = collectibleLanguage()
     val linked by produceState<List<Collectible>>(emptyList(), ref, records) {
         value = withContext(Dispatchers.Default) { ref.linkedItems(records) }
     }
@@ -267,7 +272,7 @@ internal fun UnlistedSongPage(
                     Text("ID ${item.id}", style = MochiTheme.textStyles.footnote)
                     item.condition?.takeIf { item.kind != "trophy" && it.isNotBlank() }?.let { condition ->
                         Text(condition)
-                        item.translations["zh-Hans"]?.condition?.takeIf { it.isNotBlank() && it != condition }?.let {
+                        item.translations[language]?.condition?.takeIf { it.isNotBlank() && it != condition }?.let {
                             Text(it, color = MochiTheme.colorScheme.onSurfaceVariant)
                         }
                     }

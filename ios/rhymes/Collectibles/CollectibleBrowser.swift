@@ -49,7 +49,7 @@ struct CollectibleBrowser: View {
         Group {
             if chuni {
                 if let index = store.chuniCollection.index {
-                    browser(data.catalog, index: index).id(ObjectIdentifier(index))
+                    browser(data.catalog, index: index)
                 } else {
                     ProgressView(L10n.text("正在读取收藏品"))
                 }
@@ -93,6 +93,11 @@ struct CollectibleBrowser: View {
             }
         }
         .onChange(of: kind) { rarity = "" }
+    }
+
+    private struct SearchRequest: Equatable {
+        let query: CollectibleQuery
+        let index: ObjectIdentifier?
     }
 
     private func browser(_ catalog: InstalledCatalog?, index: IosChuniIndex? = nil) -> some View {
@@ -153,7 +158,7 @@ struct CollectibleBrowser: View {
             .scrollDismissesKeyboard(.immediately)
             .background(Color(.systemGroupedBackground))
             .onChange(of: query) { proxy.scrollTo("top", anchor: .top) }
-            .task(id: query) {
+            .task(id: SearchRequest(query: query, index: index.map(ObjectIdentifier.init))) {
                 if results?.first?.kind != kind { results = nil }
                 guard let matches = try? await IosCollectibles.shared.search(catalog: catalog, index: index, query: query),
                       !Task.isCancelled else { return }

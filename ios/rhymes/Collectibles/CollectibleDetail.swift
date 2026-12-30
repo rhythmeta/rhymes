@@ -47,7 +47,9 @@ struct CollectibleDetail: View {
     }
 
     var body: some View {
-        let translation = item.translations[L10n.language]
+        let translation = player.game == .chunithm
+            ? store.chuniCollection.index?.translation(key: item.key, language: L10n.language) ?? item.translations[L10n.language]
+            : item.translations[L10n.language]
         List {
             Section {
                 VStack(spacing: 12) {
@@ -58,6 +60,9 @@ struct CollectibleDetail: View {
                             .frame(maxWidth: ["plate", "frame", "namePlate", "uiframe"].contains(item.kind) ? .infinity : 210)
                             .modifier(ArtworkActions(path: item.imageUrl, toast: toast))
                         Button(item.displayName) { copy(item.displayName) }.font(.headline)
+                        if let name = translation?.name, !name.isEmpty, name != item.name {
+                            Button(name) { copy(name) }.font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                     Button("ID " + String(item.id)) { copy(String(item.id)) }.font(.subheadline).foregroundStyle(.secondary)
                 }.buttonStyle(.plain).frame(maxWidth: .infinity)
@@ -67,7 +72,7 @@ struct CollectibleDetail: View {
             }
             if isTitle || ["icon", "characters", "namePlate"].contains(item.kind) { selection() }
             if let extra = item.chuni {
-                info(L10n.text("画师"), extra.illustrator, nil)
+                info(L10n.text("画师"), extra.illustrator, translation?.illustrator)
                 ForEach(extra.variants, id: \.self) { variant in
                     if let path = variant.url, let url = URL(string: path) {
                         Section("Rank \(variant.rank) · \(variant.charaName)") {

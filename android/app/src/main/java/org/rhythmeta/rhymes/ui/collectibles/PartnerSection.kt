@@ -25,6 +25,17 @@ import ui.feice.mochi.list.*
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
+internal fun collectibleLanguage(): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return when (locale.language) {
+        "ja" -> "ja"
+        "en" -> "en"
+        "zh" -> if (locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO")) "zh-Hant" else "zh-Hans"
+        else -> "zh-Hans"
+    }
+}
+
+@Composable
 internal fun PartnerSection(id: Int, toast: MochiToastState) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PartnerContent(id, toast)
@@ -63,13 +74,7 @@ private fun PartnerContent(id: Int, toast: MochiToastState) {
     var page by remember(id, voices) { mutableIntStateOf(0) }
     var current by remember(id) { mutableStateOf<PartnerAsset?>(null) }
     var loading by remember(id) { mutableStateOf(false) }
-    val locale = LocalConfiguration.current.locales[0]
-    val language = when (locale.language) {
-        "ja" -> "ja"
-        "en" -> "en"
-        "zh" -> if (locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO")) "zh-Hant" else "zh-Hans"
-        else -> "zh-Hans"
-    }
+    val language = collectibleLanguage()
     val spoken = remember(voices) { voices.filter { it.text.isNotBlank() }.ifEmpty { voices } }
     var fromActor by remember(id) { mutableStateOf(false) }
     var bubble by remember(id) { mutableStateOf<PartnerAsset?>(null) }
