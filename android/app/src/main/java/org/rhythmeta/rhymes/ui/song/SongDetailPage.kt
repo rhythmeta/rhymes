@@ -68,7 +68,7 @@ private fun String.typeLabel() = when (lowercase()) {
 
 internal val difficultyNames = mapOf(
     "BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT", "MAS" to "MASTER",
-    "Re:M" to "RE: MASTER", "ULT" to "ULTIMA",
+    "Re:M" to "Re:MASTER", "ULT" to "ULTIMA",
 )
 
 @Composable

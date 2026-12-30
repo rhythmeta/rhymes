@@ -111,7 +111,7 @@ struct ScanResultCard: View {
             }
             Text(title).font(.caption.bold()).lineLimit(1)
         }
-        let difficulty = sheet.difficulty.lowercased() == "remaster" ? "RE: MASTER" : sheet.difficulty.uppercased()
+        let difficulty = sheet.difficulty.lowercased() == "remaster" ? "Re:MASTER" : sheet.difficulty.uppercased()
         Text(sheet.type.lowercased() == "we" ? "WORLD'S END" : difficulty)
             .font(.footnote.bold()).fontDesign(.rounded).foregroundStyle(accent)
             .lineLimit(1).minimumScaleFactor(0.7)

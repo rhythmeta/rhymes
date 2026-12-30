@@ -72,7 +72,7 @@ struct CatalogFilterSheet: View {
                 Section {
                     FilterChoices(options: ["basic", "advanced", "expert", "master"] +
                                   (mai ? ["remaster"] : ["ultima", "world's end"]), selection: $filters.difficulties,
-                                  displayValue: { $0 == "remaster" ? "Re:Master" : $0.uppercased() },
+                                  displayValue: { $0 == "remaster" ? "Re:MASTER" : $0.uppercased() },
                                   tint: ChartInk.filter)
                     VStack(spacing: 0) {
                         LabeledContent(L10n.text("定数区间")) {

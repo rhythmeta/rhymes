@@ -81,7 +81,7 @@ internal fun ScannerResultCard(
                 } else {
                     val label = when (levelKey) {
                         "WE" -> "WORLD'S END"
-                        "Re:M" -> "RE:MASTER"
+                        "Re:M" -> "Re:MASTER"
                         else -> chart.difficulty.uppercase()
                     }
                     Text(label, style = bold.copy(brush = ink, fontSize = 11.sp, lineHeight = 13.sp))

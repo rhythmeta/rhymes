@@ -94,7 +94,7 @@ internal fun CatalogFilterSheet(
         if (includeChartFilters) MochiListSection(header = appString(R.string.text_difficulty_and_constant), footer = appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
             FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,
                 gradients = difficultyGradients,
-                label = { if (it == "remaster") "Re:Master" else it.uppercase() }
+                label = { if (it == "remaster") "Re:MASTER" else it.uppercase() }
             ) { update(filter.copy(difficulties = it)) }
             LevelRange(filter, CatalogFilters.defaults(game).maxLevel, change = update)
         }

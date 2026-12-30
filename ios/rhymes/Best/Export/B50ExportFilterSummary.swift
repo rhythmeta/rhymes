@@ -133,7 +133,7 @@ nonisolated enum B50ExportFilterSummary {
         case "advanced": Value(text: "Advanced", tone: .advanced)
         case "expert": Value(text: "Expert", tone: .expert)
         case "master": Value(text: "Master", tone: .master)
-        case "remaster": Value(text: "Re:Master", tone: .remaster)
+        case "remaster": Value(text: "Re:MASTER", tone: .remaster)
         default: Value(text: value)
         }
     }
@@ -262,6 +262,6 @@ nonisolated enum B50ExportFilterSummary {
     private static let lineHeight: CGFloat = 22
     private static let groupGap: CGFloat = 25
     private static let chartKeys: Set<String> = ["difficulty", "level", "genre", "type"]
-    private static let difficultyOrder = ["Basic", "Advanced", "Expert", "Master", "Re:Master"]
+    private static let difficultyOrder = ["Basic", "Advanced", "Expert", "Master", "Re:MASTER"]
     private static let rankOrder = ["SSS+", "SSS", "SS+", "SS", "S+", "S", "AAA", "AA", "A", "BBB", "BB", "B", "C", "D"]
 }

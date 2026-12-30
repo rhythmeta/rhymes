@@ -153,7 +153,7 @@ internal object Best50ExportFilterSummary {
         "advanced" -> Value("Advanced", Best50ExportFilterTone.Advanced)
         "expert" -> Value("Expert", Best50ExportFilterTone.Expert)
         "master" -> Value("Master", Best50ExportFilterTone.Master)
-        "remaster" -> Value("Re:Master", Best50ExportFilterTone.Remaster)
+        "remaster" -> Value("Re:MASTER", Best50ExportFilterTone.Remaster)
         else -> Value(value)
     }
 
@@ -281,7 +281,7 @@ internal object Best50ExportFilterSummary {
     private const val LineHeight = 22f
     private const val GroupGap = 25f
     private val ChartKeys = setOf("difficulty", "level", "genre", "type")
-    private val DifficultyOrder = listOf("Basic", "Advanced", "Expert", "Master", "Re:Master")
+    private val DifficultyOrder = listOf("Basic", "Advanced", "Expert", "Master", "Re:MASTER")
     private val RankOrder = listOf(
         "SSS+", "SSS", "SS+", "SS", "S+", "S", "AAA", "AA", "A", "BBB", "BB", "B", "C", "D",
     )

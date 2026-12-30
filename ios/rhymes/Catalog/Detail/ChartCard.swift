@@ -30,7 +30,7 @@ struct ChartCard: View {
                         .frame(width: 4).padding(.vertical, 4)
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(sheet.difficulty.lowercased() == "remaster" ? "RE: MASTER" : sheet.difficulty.uppercased()).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color)
+                            Text(sheet.difficulty.lowercased() == "remaster" ? "Re:MASTER" : sheet.difficulty.uppercased()).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color)
                             if let designer = sheet.noteDesigner, !designer.isEmpty {
                                 Text(designer).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                             }
