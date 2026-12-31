@@ -1,0 +1,5 @@
+{
+  "images": [{ "idiom": "universal", "filename": "OngekiMark.svg" }],
+  "properties": { "preserves-vector-representation": true, "template-rendering-intent": "template" },
+  "info": { "author": "xcode", "version": 1 }
+}

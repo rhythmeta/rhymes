@@ -416,10 +416,7 @@ internal fun serverBadgeTint(server: Server): Color {
 @Composable
 internal fun ProfileGameIcon(game: Game, action: String? = null) {
     val icon = when (game) {
-        Game.ONGEKI -> {
-            Symbol("music", MochiTheme.colorScheme.primary, 32, listOfNotNull("ONGEKI", action).joinToString("，"))
-            return
-        }
+        Game.ONGEKI -> R.drawable.profile_ongekid
         Game.MAIMAI -> R.drawable.profile_maimaid
         Game.CHUNITHM -> R.drawable.profile_chunithmd
     }

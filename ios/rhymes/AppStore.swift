@@ -4,7 +4,7 @@ import Shared
 extension Game {
     var label: String { self == .maimai ? "maimai DX" : self == .ongeki ? "ONGEKI" : "CHUNITHM" }
     var color: Color { self == .maimai ? .indigo : self == .ongeki ? .pink : .orange }
-    var symbol: String { self == .maimai ? "circle.hexagongrid.fill" : self == .ongeki ? "music.note" : "pianokeys" }
+    var markAsset: String { self == .maimai ? "MaiMark" : self == .ongeki ? "OngekiMark" : "ChuniMark" }
 }
 
 extension Server {
