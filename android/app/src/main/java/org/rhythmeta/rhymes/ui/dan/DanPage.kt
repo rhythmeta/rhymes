@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.dan
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
@@ -51,7 +52,7 @@ internal fun DanPage(
     openClass: (String, String) -> Unit,
 ) {
     val versions = catalog?.dan?.versions.orEmpty()
-    MochiLazyLargeTitleScaffold(appString(R.string.text_dan_course), navigationIcon = { MochiBackButton(onClick = back) }) {
+    RhymesLazyPage(appString(R.string.text_dan_course), navigationIcon = { MochiBackButton(onClick = back) }) {
         if (versions.isEmpty() || catalog == null) item {
             MochiEmptyState(appString(R.string.text_no_dan_data), Modifier.fillMaxWidth().padding(top = 48.dp),
                 message = appString(R.string.text_update_static_data_to_load_dan_courses), icon = { Symbol("medal", size = 42) },
@@ -99,7 +100,7 @@ internal fun DanDetailPage(
     var choices by remember { mutableStateOf<DanChoices?>(null) }
     var pendingSong by remember { mutableStateOf<String?>(null) }
     val data = detail
-    MochiLazyLargeTitleScaffold(category.name, listState = if (tab == 0) primary else secondary,
+    RhymesLazyPage(category.name, listState = if (tab == 0) primary else secondary,
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) }, contentSpacing = 14.dp,
         actions = {
             if (mai) MochiBarIconDropdown(

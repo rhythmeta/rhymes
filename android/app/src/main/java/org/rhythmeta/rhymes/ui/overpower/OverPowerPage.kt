@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.overpower
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -109,7 +110,7 @@ internal fun OverPowerPage(
     val listState = key(scopeIndex, breakdown, order, recordFilter) { rememberLazyListState() }
     val group = remember(scope, level) { scope?.levels?.find { it.level == level } }
     val charts = remember(group, order) { group?.let(order::charts).orEmpty() }
-    MochiLazyLargeTitleScaffold(level?.let { "Lv. $it" } ?: "OVER POWER",
+    RhymesLazyPage(level?.let { "Lv. $it" } ?: "OVER POWER",
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) }, listState = listState, contentSpacing = 10.dp,
         actions = { OverPowerSortMenu(state, breakdown == 1, sorting) { if (!it || canAct()) sorting = it } },
         searchBar = if (level != null) null else ({
@@ -121,7 +122,7 @@ internal fun OverPowerPage(
                 if (catalog == null) OpNote(appString(R.string.op_download))
                 else MochiProgressBar(modifier = Modifier.fillMaxWidth())
             }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         if (level != null) {
             if (group == null) item { OpNote(appString(R.string.op_empty_charts)) }
@@ -133,11 +134,11 @@ internal fun OverPowerPage(
                     OpScore(chart, chart.points, false, catalog, showSong)
                 }
             }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         if (scope.songs.isEmpty()) {
             item { OpNote(appString(R.string.op_empty_scope)) }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         item("summary") {
             OverPowerSummaryCard(scope.points, appString(R.string.op_song_count), scope.recordedCount, scope.songs.size)

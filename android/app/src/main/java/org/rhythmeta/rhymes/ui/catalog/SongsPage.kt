@@ -29,8 +29,8 @@ import org.rhythmeta.rhymes.ui.profile.versionLabel
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import org.rhythmeta.rhymes.ui.components.RhymesCompactLazyPage
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import ui.feice.mochi.theme.MochiTheme
 
 private fun List<SongRow>.byRelease(game: Game?, ascending: Boolean): List<SongRow> {
@@ -268,7 +268,7 @@ internal fun SongBrowser(
     }
     if (inFolder) {
         // Keep the folder name with the search field in the same scrolling header.
-        MochiLazyCompactTitleScaffold("", modifier = gestures, listState = listState, contentSpacing = spacing,
+        RhymesCompactLazyPage("", modifier = gestures, listState = listState, contentSpacing = spacing,
             navigationIcon = { MochiBackButton(onClick = { if (canAct()) back?.invoke() }) },
             actions = { MochiBarGroup(content = controls) },
             searchBar = {
@@ -279,7 +279,7 @@ internal fun SongBrowser(
                 }
             }, content = content)
     } else {
-        MochiLazyLargeTitleScaffold(title, modifier = gestures, listState = listState, contentSpacing = spacing,
+        RhymesLazyPage(title, modifier = gestures, listState = listState, contentSpacing = spacing,
             navigationIcon = { MochiBarIconButton(toggleLayout, enabled = preferences != null, content = layoutIcon) },
             actions = { MochiBarGroup(content = controls) }, searchBar = search, content = content)
     }

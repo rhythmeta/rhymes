@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.song
 
+import org.rhythmeta.rhymes.ui.components.RhymesCompactLazyPage
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -115,7 +116,7 @@ private fun SongDetailScaffold(
     navigationIcon: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
-    MochiLazyCompactTitleScaffold(
+    RhymesCompactLazyPage(
         title = title, background = colors.background, listState = listState,
         navigationIcon = navigationIcon, actions = actions, contentSpacing = 10.dp, content = content,
     )

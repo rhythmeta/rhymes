@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.scorequery
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
@@ -130,7 +131,7 @@ internal fun ScoreQueryPage(
         }
     }
     val colors = MochiTheme.colorScheme
-    MochiLazyLargeTitleScaffold(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
+    RhymesLazyPage(appString(R.string.text_scores), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         listState = state, contentSpacing = if (grid) gridGap(columns) else 8.dp,
         modifier = if (grid && !entries.isNullOrEmpty()) zoom.gestures(2, entries.size, zoomPrefs) else Modifier,
         actions = {
@@ -159,11 +160,11 @@ internal fun ScoreQueryPage(
         if (catalog == null) {
             item { MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
                 action = { MochiButton(onClick = { if (canAct()) staticData() }) { Text(appString(R.string.text_game_data)) } }) }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         if (entries == null) {
             item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         item("summary") {
             ScoreSummary(game, entries, dimensions[tab], labels, tab) {

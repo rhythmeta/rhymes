@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.plate
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
@@ -121,7 +122,7 @@ internal fun PlatePage(
             if (shown.isEmpty()) null else PlateSection(level, done, charts.size, shown)
         }
     }
-    MochiLazyLargeTitleScaffold(appString(R.string.text_plate_progress), listState = list, contentSpacing = 8.dp,
+    RhymesLazyPage(appString(R.string.text_plate_progress), listState = list, contentSpacing = 8.dp,
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             if (group != null) MochiBarIconButton({ if (canAct()) sheet.show() }) {

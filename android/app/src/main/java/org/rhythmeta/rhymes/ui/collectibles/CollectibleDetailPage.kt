@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.collectibles
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -100,7 +101,7 @@ internal fun CollectibleDetailPage(
     }
     val list = rememberLazyListState()
     val activeArtwork = activeArtworkSource(artworkSource, list, rememberMochiNavSettled())
-    MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_details), listState = list,
+    RhymesLazyPage(appString(R.string.text_collectible_details), listState = list,
         navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
         item {
             MochiListSection {
@@ -255,7 +256,7 @@ internal fun UnlistedSongPage(
     val linked by produceState<List<Collectible>>(emptyList(), ref, records) {
         value = withContext(Dispatchers.Default) { ref.linkedItems(records) }
     }
-    MochiLazyLargeTitleScaffold(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 10.dp) {
+    RhymesLazyPage(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 10.dp) {
         item {
             MochiListSection {
                 MochiListRow(ref.title, subtitle = listOfNotNull(ref.id?.let { "ID $it" }, appString(R.string.text_not_in_the_current_catalog)).joinToString(" · "))

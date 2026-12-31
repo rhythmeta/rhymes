@@ -37,7 +37,7 @@ import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -129,7 +129,7 @@ internal fun RandomSongPage(
         }
         if (reels === active) finish()
     }
-    MochiLazyLargeTitleScaffold(
+    RhymesLazyPage(
         title = if (game == Game.MAIMAI) appString(R.string.text_random_song_detail) else appString(R.string.text_random_song),
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
@@ -144,7 +144,7 @@ internal fun RandomSongPage(
                 MochiEmptyState(if (game == Game.MAIMAI) appString(R.string.text_catalog_data_is_required) else appString(R.string.text_download_the_song_list_first),
                     Modifier.padding(top = 64.dp), icon = { Symbol("music", size = 44) })
             }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         item("draw") {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp),

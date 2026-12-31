@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.recommendation
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -61,7 +62,7 @@ internal fun RecommendationPage(
     val recent = rememberLazyListState()
     val old = rememberLazyListState()
     val entries = if (tab == 0) result?.recent else result?.old
-    MochiLazyLargeTitleScaffold(
+    RhymesLazyPage(
         appString(R.string.text_rating_targets), navigationIcon = { MochiBackButton(onClick = back) },
         listState = if (tab == 0) recent else old, contentSpacing = 10.dp,
     ) {
@@ -70,7 +71,7 @@ internal fun RecommendationPage(
                 MochiEmptyState(appString(R.string.text_download_the_song_library_first), Modifier.fillMaxWidth().padding(top = 48.dp),
                     action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } })
             }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         item("tabs") {
             MochiSegmentedControl(tab, { tab = it },

@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.constanttable
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.foundation.background
@@ -112,7 +113,7 @@ internal fun ConstantTablePage(
             }
         }
     }
-    MochiLazyLargeTitleScaffold(appString(R.string.text_chart_constants), contentSpacing = 0.dp,
+    RhymesLazyPage(appString(R.string.text_chart_constants), contentSpacing = 0.dp,
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             if (catalog != null) MochiBarIconButton({ if (canAct()) sheet.show() }) {

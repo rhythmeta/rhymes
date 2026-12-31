@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.community
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -66,7 +67,7 @@ internal fun CommunityAliasPage(
                     it.value.first().approvedAt.orEmpty()
                 }.thenBy { songs[it.key]?.title?.lowercase() ?: it.key.lowercase() })
         }
-        MochiLazyLargeTitleScaffold(
+        RhymesLazyPage(
             title = appString(R.string.text_community_aliases), listState = list, contentSpacing = 16.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
             onRefresh = {

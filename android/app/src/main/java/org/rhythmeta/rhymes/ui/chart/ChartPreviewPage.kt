@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.chart
 
+import org.rhythmeta.rhymes.ui.components.RhymesCompactLazyPage
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -196,7 +197,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
         Fullscreen({ full = false }) {
             PreviewStage(clock, options, profile, rating, art, jacket, playerArt) { full = false }
         }
-    } else MochiLazyCompactTitleScaffold(
+    } else RhymesCompactLazyPage(
         title = appString(R.string.text_chart_preview), listState = rememberLazyListState(), contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = back) },
         actions = {

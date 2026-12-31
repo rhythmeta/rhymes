@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.collections
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -200,7 +201,7 @@ internal fun CollectionsPage(
     }
     if (folderId == null) {
         val canAct = pageActionGuard(profileSheet) { adding || editing || deleting }
-        MochiLazyLargeTitleScaffold(appString(R.string.text_collections), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
+        RhymesLazyPage(appString(R.string.text_collections), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
             actions = {
                 MochiBarIconDropdown(expanded = adding, onExpandedChange = { if (!it || canAct()) adding = it && !busy },
                     items = persistentListOf(MochiItem(appString(R.string.text_import_from_clipboard)), MochiItem(appString(R.string.text_new_collection))),

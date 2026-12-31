@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.best
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -101,7 +102,7 @@ internal fun BestTablePage(
     val toast = rememberMochiToastState()
     val group = if (tab == 0) recent else old
     val label = if (tab == 0) newLabel else oldLabel
-    MochiLazyLargeTitleScaffold(
+    RhymesLazyPage(
         title = appString(R.string.text_best_scores), listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
@@ -130,7 +131,7 @@ internal fun BestTablePage(
                 }
                 MochiProgressBar(modifier = Modifier.fillMaxWidth())
             }
-            return@MochiLazyLargeTitleScaffold
+            return@RhymesLazyPage
         }
         item("summary") { BestSummary(game, best, recent, old, newLabel, oldLabel, settings) }
         if (group.isEmpty()) item {

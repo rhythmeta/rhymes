@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes.ui.collectibles
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -83,7 +84,7 @@ internal fun CollectiblesPage(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = query.kind in listOf(titleKind, "plate", "frame", "namePlate")
         val columns = ((maxWidth - 22.dp) / (if (wide) 320.dp else 110.dp)).toInt().coerceAtLeast(1)
-        MochiLazyLargeTitleScaffold(appString(R.string.text_collectible_search), listState = list, contentSpacing = 10.dp,
+        RhymesLazyPage(appString(R.string.text_collectible_search), listState = list, contentSpacing = 10.dp,
             navigationIcon = { MochiBackButton(onClick = back) },
             actions = {
                 MochiBarGroup {
@@ -113,12 +114,12 @@ internal fun CollectiblesPage(
             }
             if (records.isEmpty() && chuni != null) {
                 if (!chuni.failed) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-                return@MochiLazyLargeTitleScaffold
+                return@RhymesLazyPage
             }
             if (records.isEmpty()) {
                 item { MochiEmptyState(appString(R.string.text_download_or_update_the_maimai_library_first), Modifier.fillMaxWidth().padding(top = 36.dp),
                     action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
-                return@MochiLazyLargeTitleScaffold
+                return@RhymesLazyPage
             }
             if (query.kind == titleKind) item("tiers") {
                 MochiChipGroup(Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
@@ -127,7 +128,7 @@ internal fun CollectiblesPage(
                     }
                 }
             }
-            val results = matches ?: return@MochiLazyLargeTitleScaffold
+            val results = matches ?: return@RhymesLazyPage
             item("summary") {
                 val category = categories.first { it.first == query.kind }.second
                 Text(appString(R.string.text_items, category, results.size), color = colors.onSurfaceVariant, style = MochiTheme.textStyles.footnote)

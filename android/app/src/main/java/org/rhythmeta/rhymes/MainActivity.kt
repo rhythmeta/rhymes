@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes
 
+import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -638,7 +639,7 @@ internal fun Rhymes(
                             else open(Page.ALIASES)
                         }, login = { open(Page.ACCOUNT) })
                 } else {
-                    MochiLazyLargeTitleScaffold(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = ::back) }) {
+                    RhymesLazyPage(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = ::back) }) {
                         item { Text(appString(R.string.text_cannot_load_song_check_the_library)) }
                     }
                 }
