@@ -82,7 +82,7 @@ struct DetailSheet: Identifiable {
     }
     func badge(_ name: String) -> String { context.catalog.versions.badge(game: .maimai, version: name) }
     var changes: [ChartConstantHistoryEntry] {
-        chart.changes(versions: context.catalog.versions, game: .maimai).map {
+        chart.changes(versions: context.catalog.versions, game: context.profile.game).map {
             ChartConstantHistoryEntry(version: $0.version, constant: $0.value, change: $0.change?.doubleValue)
         }
     }
