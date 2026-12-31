@@ -421,9 +421,9 @@ private fun ChartDetails(
                 }
             }
             if (!expanded && best != null) {
-                Column(Modifier.widthIn(max = 120.dp), horizontalAlignment = Alignment.End) {
+                Column(Modifier.widthIn(max = 144.dp), horizontalAlignment = Alignment.End) {
                     Text(best.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                    StatusBadges(best, maxDx, colors.accent)
+                    StatusBadges(best, maxDx, colors.accent, wrap = true)
                 }
                 Spacer(Modifier.width(8.dp))
             }
