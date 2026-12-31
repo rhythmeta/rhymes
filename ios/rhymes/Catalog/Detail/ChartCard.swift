@@ -31,17 +31,21 @@ struct ChartCard: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(sheet.difficulty.lowercased() == "remaster" ? "Re:MASTER" : sheet.difficulty.uppercased()).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(color)
+                                .lineLimit(1).minimumScaleFactor(0.75)
                             if let designer = sheet.noteDesigner, !designer.isEmpty {
-                                Text(designer).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                                MarqueeText(text: designer, font: .system(size: 11), color: .secondary)
+                                    .frame(height: 15)
                             }
                         }
-                        Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(-1)
                         if !expanded, let best {
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text(best.displayValue).font(.system(size: 12, weight: .bold, design: .monospaced))
                                     .lineLimit(1).minimumScaleFactor(0.75)
                                 BestScoreBadges(sheet: sheet, best: best, compact: true)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                         }
                         Text(levelLabel)
                             .font(.system(size: isWorldsEnd ? 18 : 28, weight: .black, design: .rounded))

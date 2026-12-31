@@ -52,6 +52,7 @@ import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiBlurVisibility
+import ui.feice.mochi.effect.content.MochiMarqueeText
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.rememberMochiIonicon
 import ui.feice.mochi.list.*
@@ -417,7 +418,8 @@ private fun ChartDetails(
             Column(Modifier.weight(1f)) {
                 BasicText(label, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 chart.designer?.takeIf { it.isNotBlank() && level != "宴" }?.let {
-                    Text(it, style = styles.subhead, color = colors.accent.copy(alpha = 0.72f), maxLines = 1)
+                    MochiMarqueeText(it, Modifier.fillMaxWidth(), style = styles.subhead,
+                        color = colors.accent.copy(alpha = 0.72f))
                 }
             }
             if (!expanded && best != null) {
