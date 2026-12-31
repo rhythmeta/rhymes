@@ -444,7 +444,11 @@
     <string name="text_arrange_cards">"Arrange cards"</string>
     <string name="text_view_best">"View Best %1$s"</string>
     <string name="text_dx_rating_based_on_b_b">"DX Rating based on B%1$s + B%2$s"</string>
-    <string name="text_player_rating_based_on_b_n">"Player Rating based on B%1$s + N%2$s"</string>
+    <string name="text_player_rating_based_on_b_n">"Rating based on B%1$s + N%2$s"</string>
+    <string name="text_player_rating_based_on_b_n_p">"Rating based on B%1$s + N%2$s + P%3$s"</string>
+    <string name="best_platinum_score">Platinum Score</string>
+    <string name="best_platinum_stars">Platinum stars</string>
+    <string name="best110_theoretical">"Theoretical B110"</string>
     <string name="text_move_earlier">"Move earlier"</string>
     <string name="text_move_later">"Move later"</string>
     <string name="text_widen_by_one_column">"Widen by one column"</string>
@@ -859,7 +863,7 @@
     <string name="text_manual_entry">"Manual entry"</string>
     <string name="text_song_library">"Song library"</string>
     <string name="text_checking_versions">"Checking versions…"</string>
-    <string name="text_updating_2_ready">"Updating · %1$s / 2 ready"</string>
+    <string name="text_updating_2_ready">"Updating · %1$s / %2$s ready"</string>
     <string name="text_all_up_to_date">"All up to date"</string>
     <string name="text_update_all">"Update all · %1$s"</string>
     <string name="text_update_all_detail">"Update all"</string>
@@ -1093,4 +1097,7 @@
     <string name="import_switch_card">"Tap the profile card above to switch."</string>
     <string name="song_release_region">Song release region</string>
     <string name="song_date_region">Song release date</string>
+    <string name="show_unplayable">Show unplayable songs</string>
+    <string name="ongeki_tolerance">Each limit assumes a perfect result otherwise. Do not add them together. DAMAGE ignores life and the number of bullets.</string>
+    <string name="ongeki_score_rating">Score → Rating</string>
 </resources>

@@ -28,6 +28,14 @@ struct ScoreEntryView: View {
                             options: ["", "FC", "FC+", "AP", "AP+"], selection: $draft.combo)
                         ScoreEntryStatusMenu(title: "SYNC", symbol: "link",
                             options: ["", "SYNC", "FS", "FS+", "FDX", "FDX+"], selection: $draft.sync)
+                    } else if draft.maximum {
+                        LabeledContent("COMBO", value: "AB+")
+                        LabeledContent("FULL BELL", value: "FB")
+                    } else if draft.ongeki {
+                        ScoreEntryStatusMenu(title: "COMBO", symbol: "sparkles",
+                            options: ["", "FC", "AB"], selection: $draft.combo)
+                        ScoreEntryStatusMenu(title: "FULL BELL", symbol: "bell",
+                            options: ["", "FB"], selection: $draft.sync)
                     } else {
                         ScoreEntryStatusMenu(title: L10n.text("CLEAR 状态"), symbol: "flag",
                             options: ["CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"], selection: $draft.clear)
@@ -57,7 +65,7 @@ struct ScoreEntryView: View {
                         .accessibilityIdentifier("score-entry-save")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
-                    if draft.mai && focused {
+                    if (draft.mai || draft.ongeki) && focused {
                         Button("score.entry.keyboard.next") {
                             focused = false
                             dxFocused = true
@@ -84,8 +92,11 @@ struct ScoreEntryView: View {
         saving = true
         Task { [draft] in
             defer { saving = false }
-            if await sheet.record(store, value: value, dx: Int(draft.dx) ?? 0, combo: draft.combo,
-                                  sync: draft.sync, clear: draft.mai ? nil : draft.clear) {
+            if await sheet.record(store, value: value, dx: Int(draft.dx) ?? 0,
+                                  combo: draft.maximum ? "AB+" : draft.combo,
+                                  sync: draft.maximum ? "FB" : draft.sync,
+                                  clear: draft.mai || draft.ongeki ? nil : draft.clear,
+                                  platinum: Int32(draft.platinum) ?? -1) {
                 dismiss()
             } else {
                 failed = true

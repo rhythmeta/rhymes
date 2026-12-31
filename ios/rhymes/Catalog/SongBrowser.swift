@@ -71,8 +71,10 @@ struct SongBrowser: View {
         let prefix = folderID != nil ? "collections.\(player.game.name)." : "catalog.\(player.game.name)."
         filterKey = prefix + "filters"
         let defaults = UserDefaults.standard
-        let saved = defaults.data(forKey: filterKey).flatMap { try? JSONDecoder().decode(SongFilters.self, from: $0) }
-        _filters = State(initialValue: saved ?? SongFilters(game: player.game))
+        var saved = defaults.data(forKey: filterKey).flatMap { try? JSONDecoder().decode(SongFilters.self, from: $0) }
+        let initial = SongFilters(game: player.game)
+        if player.game == .ongeki, saved?.upper == 16 { saved?.upper = initial.upper }
+        _filters = State(initialValue: saved ?? initial)
         _grid = AppStorage(wrappedValue: defaults.bool(forKey: "catalog.grid"), prefix + "grid")
         _columns = AppStorage(wrappedValue: defaults.object(forKey: "catalog.gridColumns") as? Int ?? 5, prefix + "columns")
         _sort = AppStorage(wrappedValue: folderID != nil ? "default" : "versionDate", prefix + "sort")
@@ -83,7 +85,7 @@ struct SongBrowser: View {
 
     var body: some View {
         let search = Search(catalog: store.state(player.game).catalog, profile: player, text: text,
-                            community: text.isEmpty ? nil : store.cloud.aliases(player.game).index,
+                            community: text.isEmpty || player.game == .ongeki ? nil : store.cloud.aliases(player.game).index,
                             filters: filters, favorites: store.favorites(player.game), sort: sort, ascending: ascending,
                             folderData: folderID == nil ? nil : store.library)
         let initial = prepared?.matching(search)
@@ -131,7 +133,7 @@ struct SongBrowser: View {
             UserDefaults.standard.set(try? JSONEncoder().encode(filters), forKey: filterKey)
         }
         .task(id: store.cloud.user?.id) {
-            guard store.cloud.user != nil else { return }
+            guard player.game != .ongeki, store.cloud.user != nil else { return }
             _ = try? await store.cloud.aliases(player.game).refreshPersonal(store.cloud)
         }
         // Keep the tapped row in place even if it is unfavorited while viewing details.
@@ -261,7 +263,7 @@ struct MissingCatalog: View {
                     Text(status?.error ?? L10n.text("请先下载当前游戏的曲库。"))
                 }
             } actions: {
-                if game == .chunithm && status?.busy == false {
+                if game != .maimai && status?.busy == false {
                     Button("下载歌曲资源", systemImage: "arrow.down.circle") {
                         store.updates.update(game: game, reinstall: false)
                     }.buttonStyle(.borderedProminent)

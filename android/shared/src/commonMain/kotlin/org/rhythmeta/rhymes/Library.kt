@@ -7,7 +7,9 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 enum class Game(val oldSlots: Int, val newSlots: Int) {
-    MAIMAI(35, 15), CHUNITHM(30, 20)
+    MAIMAI(35, 15), CHUNITHM(30, 20), ONGEKI(50, 10);
+
+    val servers: List<Server> get() = if (this == ONGEKI) listOf(Server.JP) else Server.entries
 }
 
 @Serializable
@@ -29,7 +31,7 @@ data class Profile(
     val showJapaneseVersions: Boolean = false,
     val showJapaneseDates: Boolean = false,
 ) {
-    init { require(id.isNotBlank() && name.isNotBlank()) }
+    init { require(id.isNotBlank() && name.isNotBlank() && server in game.servers) }
 }
 
 @Serializable
@@ -37,6 +39,14 @@ sealed interface ResultValue {
     @Serializable
     data class Mai(val achievement: Double, val circleAp: Boolean = false) : ResultValue {
         init { require(achievement in 0.0..101.0) }
+    }
+    @Serializable
+    data class Ongeki(val score: Int, val platinum: Int? = null, val battle: Int? = null) : ResultValue {
+        init {
+            require(score in 0..OngekiRating.MAX)
+            require(platinum == null || platinum >= 0)
+            require(battle == null || battle >= 0)
+        }
     }
     @Serializable
     data class Chuni(val score: Int) : ResultValue {
@@ -74,6 +84,7 @@ data class Play(
     val rating get() = if (constant == 0.0 || difficulty == "WE" || difficulty == "宴") 0.0 else when (result) {
         is ResultValue.Mai -> MaiRating.calculate(constant, result.achievement,
             if (result.circleAp) "ap" else null, result.circleAp).toDouble()
+        is ResultValue.Ongeki -> OngekiRating.technical(constant, result.score, combo, sync == "FB")
         is ResultValue.Chuni -> calculateSingleRating(constant, result.score)
     }
     val chart get() = Triple(if (chartKey != null && (difficulty == "WE" || difficulty == "宴")) "key:$chartKey" else songId?.let { "id:$it" } ?: "title:${title.trim().lowercase()}", difficulty, chartType)
@@ -87,6 +98,17 @@ fun List<Play>.chartSummary(): Play? {
     val best = maxWithOrNull(bestScoreOrder) ?: return null
     fun strongest(order: List<String>, value: (Play) -> String?) =
         order.firstOrNull { lamp -> any { value(it) == lamp } } ?: value(best)
+    if (best.result is ResultValue.Ongeki) {
+        val results = mapNotNull { it.result as? ResultValue.Ongeki }
+        return best.copy(
+            result = best.result.copy(
+                platinum = results.mapNotNull { it.platinum }.maxOrNull(),
+                battle = null,
+            ),
+            combo = strongest(listOf("AB+", "AB", "FC")) { it.combo },
+            sync = strongest(listOf("FB")) { it.sync },
+        )
+    }
     return if (best.result is ResultValue.Mai) best.copy(
         dxScore = maxOfOrNull { it.dxScore ?: 0 }?.takeIf { it > 0 },
         playCount = maxOfOrNull { it.playCount ?: 0 }?.takeIf { it > 0 },
@@ -99,7 +121,10 @@ fun List<Play>.chartSummary(): Play? {
     )
 }
 
-data class Best(val old: List<Play>, val recent: List<Play>, val rating: Double)
+data class Best(
+    val old: List<Play>, val recent: List<Play>, val rating: Double,
+    val platinum: List<Play> = emptyList(),
+)
 
 @Serializable
 data class Library(
@@ -152,19 +177,18 @@ data class Library(
 
     fun record(play: Play): Library {
         val owner = profiles.single { it.id == play.profileId }
-        require((owner.game == Game.MAIMAI) == (play.result is ResultValue.Mai))
+        require(when (owner.game) {
+            Game.MAIMAI -> play.result is ResultValue.Mai
+            Game.CHUNITHM -> play.result is ResultValue.Chuni
+            Game.ONGEKI -> play.result is ResultValue.Ongeki
+        })
         return copy(plays = plays + play)
     }
 
     // Raw score snapshot. Only CHUNITHM uses this ranking for the displayed Rating.
     internal fun best(profile: Profile): Best {
         val ranked = playsFor(profile.id).filter { it.rating > 0 }
-            .sortedWith(compareByDescending<Play> { it.rating }.thenByDescending {
-                when (val result = it.result) {
-                    is ResultValue.Mai -> result.achievement
-                    is ResultValue.Chuni -> result.score.toDouble()
-                }
-            }).distinctBy { it.chart }
+            .sortedWith(compareByDescending<Play> { it.rating }.thenByDescending { it.result.pointsValue }).distinctBy { it.chart }
         val old = ranked.filterNot { it.isNew }.take(profile.game.oldSlots)
         val recent = ranked.filter { it.isNew }.take(profile.game.newSlots)
         val sum = (old + recent).sumOf { it.rating }
@@ -178,6 +202,9 @@ data class Library(
         }
         val result = when (profile.game) {
             Game.CHUNITHM -> best(profile)
+            Game.ONGEKI -> BestSettings.defaults(profile.game).calculate(
+                profile, playsFor(profile.id), catalog, automaticVersion.orEmpty()
+            ) ?: return null
             Game.MAIMAI -> if (catalog == null || automaticVersion.isNullOrBlank()) return null
                 else maimaiBest(profile, catalog, automaticVersion)
         }

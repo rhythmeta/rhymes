@@ -3,14 +3,16 @@ import SwiftUI
 
 struct ChartNotesSection: View {
     let notes: NoteCounts
+    var game: Game = .chunithm
 
     var body: some View {
-        let shares = notes.breakdown(game: .chunithm)
+        let shares = notes.breakdown(game: game)
         let sum = max(1, shares.reduce(0) { $0 + Int($1.count) })
         let entries = shares.map { NoteCountBreakdown(label: $0.name, count: $0.count, fraction: Double($0.count) / Double(sum)) }
         if !entries.isEmpty {
-            let total = (notes.total?.intValue).flatMap { $0 > 0 ? $0 : nil } ?? entries.reduce(0) { $0 + Int($1.count) }
-            DetailDisclosure(title: L10n.text("音符统计"), trailingValue: total.formatted(),
+            let count = notes.total?.intValue
+            let total = game == .ongeki ? count?.formatted() ?? "—" : (count.flatMap { $0 > 0 ? $0 : nil } ?? sum).formatted()
+            DetailDisclosure(title: L10n.text("音符统计"), trailingValue: total,
                              trailingPreview: AnyView(noteBar(entries))) {
                 ViewThatFits(in: .horizontal) {
                     legend(entries)
@@ -31,8 +33,10 @@ struct ChartNotesSection: View {
                         Text(item.label).font(.caption2.bold()).foregroundStyle(.secondary)
                     }
                     Text(item.count.formatted()).font(.caption2.monospacedDigit().bold())
-                    Text(item.fraction, format: .percent.precision(.fractionLength(0...1)))
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    if game != .ongeki {
+                        Text(item.fraction, format: .percent.precision(.fractionLength(0...1)))
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                 }
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(maxWidth: .infinity)
@@ -60,6 +64,8 @@ struct ChartNotesSection: View {
         case "HOLD": .orange
         case "SLIDE": .blue
         case "AIR": .green
+        case "TOTAL": .purple
+        case "BELL": .yellow
         default: .cyan
         }
     }

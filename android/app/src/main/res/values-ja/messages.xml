@@ -444,7 +444,11 @@
     <string name="text_arrange_cards">"カードを並べ替え"</string>
     <string name="text_view_best">"ベスト %1$s を表示"</string>
     <string name="text_dx_rating_based_on_b_b">"B%1$s + B%2$s に基づく DX Rating"</string>
-    <string name="text_player_rating_based_on_b_n">"B%1$s + N%2$s に基づくプレイヤーレーティング"</string>
+    <string name="text_player_rating_based_on_b_n">"B%1$s + N%2$s に基づくRating"</string>
+    <string name="text_player_rating_based_on_b_n_p">"B%1$s + N%2$s + P%3$s に基づくRating"</string>
+    <string name="best_platinum_score">プラチナスコア</string>
+    <string name="best_platinum_stars">プラチナスター</string>
+    <string name="best110_theoretical">"理論 B110"</string>
     <string name="text_move_earlier">"前に移動"</string>
     <string name="text_move_later">"後ろに移動"</string>
     <string name="text_widen_by_one_column">"1 列広げる"</string>
@@ -859,7 +863,7 @@
     <string name="text_manual_entry">"手動入力"</string>
     <string name="text_song_library">"楽曲データ"</string>
     <string name="text_checking_versions">"バージョンを確認中…"</string>
-    <string name="text_updating_2_ready">"更新中 · %1$s / 2 準備完了"</string>
+    <string name="text_updating_2_ready">"更新中 · %1$s / %2$s 準備完了"</string>
     <string name="text_all_up_to_date">"すべて最新です"</string>
     <string name="text_update_all">"すべて更新 · %1$s"</string>
     <string name="text_update_all_detail">"すべて更新"</string>
@@ -1093,4 +1097,7 @@
     <string name="import_switch_card">"上のプロフィールカードをタップして切り替えてください。"</string>
     <string name="song_release_region">楽曲収録バージョン</string>
     <string name="song_date_region">楽曲収録日</string>
+    <string name="show_unplayable">プレイできない楽曲を表示</string>
+    <string name="ongeki_tolerance">各項目は他がすべて理論値の場合の上限です。合算できません。DAMAGE はライフと弾数を考慮しません。</string>
+    <string name="ongeki_score_rating">スコア → Rating</string>
 </resources>

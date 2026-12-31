@@ -93,6 +93,27 @@ object RatingBadgeColors {
         else -> 0xFF46D246.toInt()
     }.let { if (darkTheme) it else it.dimForLightSurface() }
 
+    // Re:Fresh uses vertical colour bands. Repeat the outer stops so the
+    // gradient still covers the digits inside a line with generous leading.
+    fun ongeki(rating: Double, darkTheme: Boolean): RatingBadgeGradient {
+        val stops = when {
+            rating >= 21 -> listOf(0xC98BFF, 0x688FFF, 0x51E3FF, 0x7EF5B5, 0xFFE783, 0xFF9367, 0xFF60AE)
+            rating >= 20 -> listOf(0xFFDC65, 0xFFAC75, 0xFF98C7, 0xFFE6FF, 0xC38CFF, 0x77BAFF, 0x65ECE0)
+            rating >= 19 -> listOf(0xFFDC65, 0xFFAA78, 0xFF91BF, 0xCB8BFF, 0x77BAFF, 0x65ECE0)
+            rating >= 18 -> listOf(0xC5F7FF, 0xFFF9FC, 0xCFB1FF, 0x94E4FF)
+            rating >= 17 -> listOf(0xFFF28A, 0xFFDD45, 0xF29814)
+            rating >= 15 -> listOf(0xF5FCFF, 0xD3DCE9, 0x9098B0)
+            rating >= 13 -> listOf(0xFFCA8E, 0xE68D50, 0xBA603A)
+            rating >= 11 -> listOf(0xEBA1FF, 0xA159F2)
+            rating >= 9 -> listOf(0xFF878A, 0xFF3749)
+            rating >= 7 -> listOf(0xFFCB54, 0xFF821C)
+            rating >= 4 -> listOf(0x9BEC67, 0x35C759)
+            else -> listOf(0x7EEBFF, 0x29B6F6)
+        }
+        val colors = (listOf(stops.first()) + stops + stops.last()).map { it or 0xFF000000.toInt() }
+        return RatingBadgeGradient(if (darkTheme) colors else colors.map(Int::dimForLightSurface), vertical = true)
+    }
+
     fun chunithm(rating: Double, darkTheme: Boolean): RatingBadgeGradient {
         if (rating >= 17.0) return deepRainbow(darkTheme)
         val colors = when {

@@ -33,7 +33,7 @@ data class BundleManifest(
             require(data.schemaVersion == 1 && data.version.isNotBlank())
             when (game) {
                 Game.MAIMAI -> require(data.sha256 == null && data.md5.orEmpty().matches(Regex("[a-f0-9]{32}")))
-                Game.CHUNITHM -> require(data.product == "chunithmd" &&
+                Game.CHUNITHM, Game.ONGEKI -> require(data.product == game.backupName &&
                     data.sha256.orEmpty().matches(Regex("[a-f0-9]{64}")))
             }
             require(data.bundle == "/bundles/${data.digest}.json")
@@ -77,7 +77,7 @@ internal class BundlePayload(
                 require(version == manifest.version && md5 == manifest.md5)
                 requireNotNull(payload).resources.data
             }
-            Game.CHUNITHM -> {
+            Game.CHUNITHM, Game.ONGEKI -> {
                 require(schemaVersion == 1)
                 requireNotNull(catalog)
             }
@@ -108,7 +108,7 @@ internal class ChartOverride(val level: String? = null, val available: Boolean =
 class NoteCounts(
     val tap: Int? = null, val hold: Int? = null, val slide: Int? = null,
     val touch: Int? = null, @SerialName("break") val breakCount: Int? = null,
-    val air: Int? = null, val flick: Int? = null, val total: Int? = null,
+    val air: Int? = null, val flick: Int? = null, val total: Int? = null, val bell: Int? = null,
 )
 
 @Serializable
@@ -141,6 +141,8 @@ internal class RawSong(
     val category: String? = null,
     val releaseDate: String? = null,
     val sheets: List<RawSheet>,
+    val segaId: String? = null, val character: String? = null, val chapter: String? = null,
+    val enemyType: String? = null, val enemyLevel: Int? = null,
     val regionOverrides: Map<String, OverrideData>? = null,
 ) {
     fun forServer(game: Game, server: Server, versionOrder: Int?, ids: List<Int>, fit: Map<String, List<ChartFit>>): CatalogSong {
@@ -157,9 +159,13 @@ internal class RawSong(
         val charts = sheets.map { sheet ->
             val override = if (server == Server.CN) cn?.charts?.get("${sheet.type}:${sheet.difficulty}") else null
             val region = sheet.regionOverrides?.get(key)
-            val level = override?.levelValue ?: region?.internalLevelValue ?: region?.levelValue
+            val level = if (game == Game.ONGEKI) sheet.internalLevelValue else override?.levelValue ?: region?.internalLevelValue ?: region?.levelValue
                 ?: sheet.internalLevelValue ?: sheet.levelValue
-            val filterLevel = if (game == Game.CHUNITHM) sheet.levelValue else level
+            val filterLevel = when (game) {
+                Game.CHUNITHM -> sheet.levelValue
+                Game.MAIMAI -> level
+                Game.ONGEKI -> level ?: sheet.levelValue
+            }
             val id = sheet.providerId(ids)
             val stat = id?.let { key ->
                 fit[key.toString()]?.firstOrNull { it.diff == sheet.level }
@@ -174,13 +180,14 @@ internal class RawSong(
             CatalogChart(sheet.type, sheet.difficulty, level, filterLevel, internalLevel = internalLevel,
                 levelLabel = override?.level ?: region?.level ?: sheet.level,
                 danLevels = sheet.danLevels, version = region?.version ?: sheet.version, designer = sheet.noteDesigner,
-                notes = sheet.noteCounts, providerId = id, fit = stat, constants = sheet.multiverInternalLevelValue.orEmpty(),
+                notes = sheet.noteCounts, providerId = if (game == Game.ONGEKI) segaId?.toIntOrNull() else id, fit = stat, constants = sheet.multiverInternalLevelValue.orEmpty(),
                 playable = if (game == Game.CHUNITHM && server == Server.CN)
                     override?.available ?: (cn?.charts.isNullOrEmpty() && cn?.available == true)
                 else sheet.regions[key] == true)
         }
         return CatalogSong(title, artist.orEmpty(), imageName, version, charts, versionOrder, releaseDate,
             songId, category.orEmpty(), playableIn(key), Server.entries.any { playableIn(it.name.lowercase()) }, bpm, isLocked ?: false,
+            battle = if (game == Game.ONGEKI) BattleInfo(character, chapter, enemyType, enemyLevel) else null,
             cnVersion = cn?.version.takeIf { server == Server.CN },
             cnDate = cn?.releaseDate.takeIf { server == Server.CN })
     }
@@ -201,7 +208,7 @@ internal class RawCatalog(
         val ids = resources?.songIds.orEmpty().groupBy({ it.name }, { it.id })
         require(versions.isNotEmpty() && songs.isNotEmpty())
         val order = versions.mapIndexed { index, release -> release.version to index }.toMap()
-        val byServer = Server.entries.associateWith { server ->
+        val byServer = game.servers.associateWith { server ->
             songs.map { song ->
                 val name = song.version
                 val position = when (game) {
@@ -210,6 +217,7 @@ internal class RawCatalog(
                             .maxByOrNull { it.length }?.let(order::get)
                     } ?: Int.MAX_VALUE
                     // The legacy CHUNITHM catalog groups JP removals with unknown releases.
+                    Game.ONGEKI -> order[name]
                     Game.CHUNITHM -> order[name]?.takeIf { song.sheets.any { it.regions["jp"] == true } }
                 }
                 song.forServer(game, server, position, ids[song.title].orEmpty(), fit)
@@ -234,6 +242,7 @@ internal class RawCatalog(
                 VersionIndex(maiReleases = releases, cnRows = resources?.cnReleases.orEmpty(),
                     cnDates = resources?.cnDates.orEmpty())
             }
+            Game.ONGEKI -> VersionIndex(ongekiVersions = versions.asReversed().map { it.version })
             Game.CHUNITHM -> {
                 val names = versions.asReversed().map { it.version }
                 val latest = byServer.mapValues { (_, tracks) ->
@@ -246,14 +255,14 @@ internal class RawCatalog(
         val categoryOrder = categories.mapIndexed { i, item -> item.category to i }.toMap()
         val names = songs.map { it.category.orEmpty() }.distinct()
         val filterCategories = when (game) {
-            Game.MAIMAI -> names.sortedWith(compareBy({ categoryOrder[it] ?: Int.MAX_VALUE }, { it }))
+            Game.MAIMAI, Game.ONGEKI -> names.sortedWith(compareBy({ categoryOrder[it] ?: Int.MAX_VALUE }, { it }))
             Game.CHUNITHM -> names.filterNot { it.isWorldsEndCategory() }.sorted()
         }
         val filterVersions = when (game) {
             Game.MAIMAI -> byServer.getValue(Server.JP).distinctBy { it.version }
                 .sortedWith(compareByDescending<CatalogSong> { it.versionOrder }.thenByDescending { it.version })
                 .mapNotNull { it.version }
-            Game.CHUNITHM -> versions.map { it.version }
+            Game.CHUNITHM, Game.ONGEKI -> versions.map { it.version }
         }
         val collectibles = if (game == Game.MAIMAI) resources?.collectibles?.items.orEmpty() else emptyList()
         val plates = collectibles.mapNotNull { item ->
@@ -275,6 +284,7 @@ class CatalogChart(
     val internalLevel: String? = null,
     internal val originalVersion: String? = version,
 )
+class BattleInfo(val character: String?, val chapter: String?, val type: String?, val level: Int?)
 class CatalogSong(
     val title: String, val artist: String, val imageName: String?, val version: String?,
     val charts: List<CatalogChart>,
@@ -284,6 +294,7 @@ class CatalogSong(
     internal val originalVersion: String? = version,
     internal val cnVersion: String? = null,
     internal val cnDate: String? = null,
+    val battle: BattleInfo? = null,
 ) {
     internal val ratingVersion get() = cnVersion ?: originalVersion
     internal val searchFields by lazy { SongSearchFields(this) }
@@ -302,6 +313,11 @@ class InstalledCatalog(
     val danArchive: List<ArchivedDanChart> = emptyList(),
     val collectibles: List<Collectible> = emptyList(),
 ) {
+    val highestConstant: Double by lazy {
+        songs.values.asSequence().flatten().flatMap { it.charts.asSequence() }
+            .mapNotNull { it.constant }.filter { it.isFinite() && it > 0.0 }.maxOrNull() ?: 0.0
+    }
+
     // Translate the selection only. Songs themselves keep the actual release of each region.
     fun filterVersion(value: String): String? {
         if (value in filterVersions) return value
@@ -351,7 +367,7 @@ class InstalledCatalog(
 }
 
 fun CatalogChart.scoreType(game: Game): String = when {
-    game == Game.CHUNITHM -> ""
+    game != Game.MAIMAI -> ""
     type.equals("dx", true) -> "DX"
     type.contains("utage", true) -> "宴"
     else -> "标准"
@@ -367,6 +383,7 @@ fun CatalogChart.level(): String = when {
         "master" -> "MAS"
         "remaster", "re:master" -> "Re:M"
         "ultima" -> "ULT"
+        "lunatic" -> "LUN"
         else -> difficulty
     }
 }

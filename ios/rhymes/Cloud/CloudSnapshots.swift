@@ -8,14 +8,15 @@ struct CloudSnapshots: View {
     private var cloud: CloudAccount { store.cloud }
     private var client: String { cloud.clients.contains(selection) ? selection : "rhymes" }
     private var entries: [CloudBackup] { cloud.lists[client] ?? [] }
-    private var installed: Set<Game> { Set(Game.entries.filter { store.state($0).catalog != nil }) }
+    private var backupGames: [Game] { Array(Game.entries) }
+    private var installed: Set<Game> { Set(backupGames.filter { store.state($0).catalog != nil }) }
 
     private func ready(_ entry: CloudBackup) -> Bool? {
         if entry.game != "rhymes" {
             return installed.contains(entry.game == "maimaid" ? .maimai : .chunithm)
         }
         if installed.isEmpty { return false }
-        if installed.count == Game.entries.count { return true }
+        if installed.count == backupGames.count { return true }
         return cloud.games[entry.sha256].map { installed.isSuperset(of: $0) }
     }
 
@@ -36,7 +37,7 @@ struct CloudSnapshots: View {
                 Text("引继前请先下载对应游戏的曲库。引继会合并本机数据，保留旧客户端的云端备份。")
             }
         } else if entries.contains(where: { ready($0) == false }) {
-            let missing = Game.entries.filter { !installed.contains($0) }
+            let missing = backupGames.filter { !installed.contains($0) }
             Section {
                 NavigationLink(missing.count == 1 ? L10n.format("下载 @1 曲库", "\(missing[0].label)") : L10n.text("下载曲库")) { StaticDataPage() }
             }
@@ -77,7 +78,7 @@ struct CloudSnapshots: View {
             Button("取消", role: .cancel) {}
         } message: { entry in
             if entry.game == "rhymes" {
-                Text("将替换本地档案、成绩与收藏，并恢复备份中的偏好设置。建议先备份当前数据。")
+                Text(L10n.text("将替换本地档案、成绩与收藏，并恢复备份中的偏好设置。建议先备份当前数据。"))
             } else {
                 Text(L10n.format("下载并校验这份备份，合并档案、成绩和收藏。保留已有记录与当前档案。\n\n@1 只能引继一次。引继成功后将无法再选择其他备份。", "\(entry.game)"))
             }

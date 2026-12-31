@@ -43,7 +43,7 @@ internal class CloudPreferences(private val app: RhymesApplication) {
         val constants = store("constants_$game")
         val filters = constants.getString("filterV2", null)?.let { CatalogFilters.restore(game, it) }
             ?: constants.getString("filter", null)?.let { CatalogFilters.restore(game, it).copy(playableOnly = true, hideDeleted = false) }
-            ?: CatalogFilters.defaults(game).let { it.copy(minLevel = it.maxLevel - 1) }
+            ?: CatalogFilters.defaults(game).let { if (game == Game.ONGEKI) it else it.copy(minLevel = it.maxLevel - 1) }
         val items = collectibles(game)
         val mai = game == Game.MAIMAI
         return GameOptions(

@@ -17,7 +17,7 @@ struct ChartCard: View {
         let isWorldsEnd = sheet.type.lowercased() == "we"
         let levelLabel = mai ? sheet.displayLevel : isWorldsEnd
             ? sheet.worldsEndLabel
-            : (sheet.internalLevelValue ?? sheet.levelValue).map { $0.formatted(.number.precision(.fractionLength(1))) } ?? sheet.level
+            : (sheet.internalLevelValue ?? (sheet.context.profile.game == .ongeki ? nil : sheet.levelValue)).map { $0.formatted(.number.precision(.fractionLength(1))) } ?? sheet.level
         let color = sheet.tint(in: scheme)
         let best = sheet.best(store)
         let rating = best?.raw.rating
@@ -68,7 +68,16 @@ struct ChartCard: View {
                         MaiChartDetails(sheet: sheet, mainChartVersion: mainChartVersion, stat: sheet.chart.fit, currentScore: best)
                     } else {
                         BestChartSummaryView(sheet: sheet, best: best)
-                        ChartDetailSection(sheet: sheet, rating: rating, bestScore: best?.score)
+                        if sheet.context.profile.game == .chunithm {
+                            ChartDetailSection(sheet: sheet, rating: rating, bestScore: best?.score)
+                        } else {
+                            if let notes = sheet.noteCounts { ChartNotesSection(notes: notes, game: .ongeki) }
+                            if let constant = sheet.internalLevelValue, constant > 0 {
+                                ChartRatingSection(constant: constant, rating: rating, bestScore: best?.score,
+                                                   tint: color, game: .ongeki, combo: best?.fullCombo, fullBell: best?.fullChain == "FB")
+                                    .id(best?.raw)
+                            }
+                        }
                     }
                     if let notes = sheet.toleranceNotes {
                         ChartToleranceSection(notes: notes, game: sheet.context.profile.game, tint: color)
@@ -85,7 +94,7 @@ struct ChartCard: View {
         }
         .background(.ultraThinMaterial, in: .rect(cornerRadius: 16))
         .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(color.opacity(0.15)) }
-        .sheet(isPresented: $recording) { ScoreEntryView(sheet: sheet, best: best) }
+        .sheet(isPresented: $recording) { ScoreEntryView(sheet: sheet, best: sheet.best(store)) }
         .sheet(isPresented: $collections) { DetailFolderPicker(sheet: sheet) }
     }
 }

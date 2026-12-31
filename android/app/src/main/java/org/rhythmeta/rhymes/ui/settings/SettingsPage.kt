@@ -37,7 +37,7 @@ internal fun SettingsPage(profile: Profile?, profiles: () -> Unit, staticData: (
             Setting("download", appString(R.string.text_game_data), appString(R.string.text_update_songs_covers_and_scan_resources), action = staticData)
             Setting("cloud", appString(R.string.text_cloud_account), appString(R.string.text_sign_in_to_rhythmeta_and_manage_backups), action = account)
         }
-        MochiListSection(header = appString(R.string.text_score_sync)) {
+        if (profile?.game != Game.ONGEKI) MochiListSection(header = appString(R.string.text_score_sync)) {
             Setting("fish", appString(R.string.text_import_from_diving_fish)) { importScores(ScoreSource.FISH) }
             Setting("snowflake", appString(R.string.text_import_from_lxns)) { importScores(ScoreSource.LXNS) }
             if (mai) {

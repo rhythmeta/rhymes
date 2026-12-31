@@ -4,7 +4,11 @@ import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 fun CatalogSong.displayTitle(game: Game): String =
-    if (game == Game.CHUNITHM) titleWithWorldsEndMarkers() else title
+    when {
+        game == Game.CHUNITHM -> titleWithWorldsEndMarkers()
+        game == Game.ONGEKI && charts.any { it.type == "lun" } -> "[LUNATIC] $title"
+        else -> title
+    }
 
 class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: InstalledCatalog) {
     private val game = profile.game
@@ -35,9 +39,12 @@ class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: In
 
     @Throws(Exception::class)
     fun record(data: Library, chart: CatalogChart, value: Double, dx: Int, combo: String?, sync: String?,
-               clear: String?, current: String, time: Long): Library {
-        val result = if (game == Game.MAIMAI) ResultValue.Mai(value, MaiRating.isAp(combo))
-            else ResultValue.Chuni(value.toInt())
+               clear: String?, current: String, time: Long, platinum: Int): Library {
+        val result = when (game) {
+            Game.MAIMAI -> ResultValue.Mai(value, MaiRating.isAp(combo))
+            Game.CHUNITHM -> ResultValue.Chuni(value.toInt())
+            Game.ONGEKI -> ResultValue.Ongeki(value.toInt(), platinum.takeIf { it >= 0 })
+        }
         val latest = catalog.isNewScore(profile, song, chart, catalog.versions.serverBadge(game, profile.server, current))
         return data.record(Play(profile.id, song.title, chart.level(), chart.scoreType(game),
             chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0, latest, result, time, song.id,

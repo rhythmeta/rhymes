@@ -86,17 +86,24 @@ internal fun CatalogFilterSheet(
             FilterSwitch("heart", FAVORITES_ONLY_LABEL, filter.favoritesOnly) {
                 update(filter.copy(favoritesOnly = it))
             }
-            OptionRow(
+            if (game == Game.ONGEKI) FilterSwitch("circle-play", appString(R.string.show_unplayable), !filter.playableOnly) {
+                update(filter.copy(playableOnly = !it, hideDeleted = false))
+            } else OptionRow(
                 appString(R.string.song_scope), "circle-play",
                 SongScope.entries.map { it.label }, filter.songScope.ordinal,
             ) { update(filter.withScope(SongScope.entries[it])) }
         }
         if (includeChartFilters) MochiListSection(header = appString(R.string.text_difficulty_and_constant), footer = appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
-            FilterChoices(if (mai) maiDifficulties else chuniDifficulties, filter.difficulties, chartColors,
+            val difficulties = when (game) {
+                Game.MAIMAI -> maiDifficulties
+                Game.CHUNITHM -> chuniDifficulties
+                Game.ONGEKI -> commonDifficulties + "lunatic"
+            }
+            FilterChoices(difficulties, filter.difficulties, chartColors,
                 gradients = difficultyGradients,
                 label = { if (it == "remaster") "Re:MASTER" else it.uppercase() }
             ) { update(filter.copy(difficulties = it)) }
-            LevelRange(filter, CatalogFilters.defaults(game).maxLevel, change = update)
+            LevelRange(filter, game, catalog, change = update)
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) {
             MochiListSection(header = appString(R.string.best50_export_filter_category)) {
@@ -165,7 +172,10 @@ internal fun FilterChoices(
 }
 
 @Composable
-internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogFilters) -> Unit) {
+internal fun LevelRange(saved: CatalogFilters, game: Game, catalog: InstalledCatalog?, change: (CatalogFilters) -> Unit) {
+    val full = CatalogFilters.defaults(game).maxLevel
+    val upper = if (game == Game.ONGEKI) catalog?.highestConstant?.takeIf { it > 1 } ?: return else full
+    val filter = saved.copy(minLevel = minOf(saved.minLevel, upper), maxLevel = minOf(saved.maxLevel, upper))
     val enabled = filter.difficulties.any { it != "world's end" }
     val theme = MochiTheme.colorScheme
     Column(
@@ -179,7 +189,9 @@ internal fun LevelRange(filter: CatalogFilters, upper: Double, change: (CatalogF
                 color = if (enabled) theme.primary else theme.onSurfaceVariant,
                 style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum"))
         }
-        LevelSliders(filter, upper, enabled, change)
+        LevelSliders(filter, upper, enabled, { selected ->
+            change(if (selected.maxLevel == upper) selected.copy(maxLevel = full) else selected)
+        })
     }
 }
 

@@ -25,7 +25,11 @@ struct ContentView: View {
                     }
                     Tab(L10n.text("扫描"), systemImage: "viewfinder") {
                         NavigationStack {
-                            ScannerPage(player: player).id(player)
+                            if player.game == .ongeki {
+                                ContentUnavailableView(L10n.text("text_this_feature_is_not_yet_available_in"), systemImage: "viewfinder")
+                            } else {
+                                ScannerPage(player: player).id(player)
+                            }
                         }
                     }
                     Tab(L10n.text("歌曲"), systemImage: "magnifyingglass") {

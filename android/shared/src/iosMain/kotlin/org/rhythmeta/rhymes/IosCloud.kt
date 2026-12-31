@@ -127,7 +127,7 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
     suspend fun backup(archive: IosArchive, device: String, preferences: BackupPreferences) = withContext(Dispatchers.Default) {
         val owner = user?.id ?: throw RhythmetaApiError(401, "登录已过期，请重新登录。")
         val data = archive.library
-        val transferred = Game.entries.map { it.backupName }.filter { archive.transferred(owner, it) }.toSet()
+        val transferred = legacyBackupGames.map { it.backupName }.filter { archive.transferred(owner, it) }.toSet()
         val images = data.profiles.mapNotNull { profile ->
             val name = profile.avatarFile?.takeIf(::isLocalAvatar) ?: return@mapNotNull null
             profile.id to fs.read(root / name) { readByteArray() }
@@ -143,15 +143,19 @@ class IosCloud private constructor(private val api: RhythmetaClient, private val
         val owner = user?.id ?: throw RhythmetaApiError(401, "登录已过期，请重新登录。")
         checkBackup(!baseline.transferred(owner, entry.game), "请刷新备份列表。")
         val replace = entry.game == "rhymes"
-        var data = if (replace) Library(favorites = Game.entries.associateWith { emptySet() }) else baseline.library
         val staged = mutableListOf<String>()
         try {
             val parts = api.download(entry)
+            var data = if (replace) baseline.library.retainedForRestore(parts) else baseline.library
             val completed = api.completedTransfers(entry, parts, legacy)
             for (part in parts) {
                 val game = Game.entries.single { it.backupName == part.game }
                 val catalog = updates.status(game).value.installed
-                    ?: throw BackupImportError(if (game == Game.MAIMAI) "请先下载 maimai DX 曲库。" else "请先下载 CHUNITHM 曲库。")
+                    ?: throw BackupImportError(when (game) {
+                        Game.MAIMAI -> "请先下载 maimai DX 曲库。"
+                        Game.CHUNITHM -> "请先下载 CHUNITHM 曲库。"
+                        Game.ONGEKI -> "请先下载 ONGEKI 曲库。"
+                    })
                 val images = part.profiles.mapIndexedNotNull { index, profile ->
                     if (profile.avatar.isEmpty() || data.profiles.any { it.game == game && it.sourceId == profile.id })
                         return@mapIndexedNotNull null

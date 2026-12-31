@@ -57,8 +57,8 @@ struct DetailSheet: Identifiable {
     }
 
     func tint(in scheme: ColorScheme, vertical: Bool = false) -> AnyShapeStyle {
-        if context.profile.game == .maimai {
-            return AnyShapeStyle(ChartInk.chart(chart.level(), game: .maimai, scheme: scheme, detail: true).base)
+        if context.profile.game != .chunithm {
+            return AnyShapeStyle(ChartInk.chart(chart.level(), game: context.profile.game, scheme: scheme, detail: true).base)
         }
         return difficultyStyle(difficulty, type: type, vertical: vertical)
     }
@@ -99,13 +99,15 @@ struct DetailSheet: Identifiable {
     func remove(_ record: DetailRecord, store: AppStore) {
         Task { await store.save { context.delete(data: $0, play: record.raw) } }
     }
-    func record(_ store: AppStore, value: Double, dx: Int = 0, combo: String?, sync: String?, clear: String? = nil) async -> Bool {
+    func record(_ store: AppStore, value: Double, dx: Int = 0, combo: String?, sync: String?, clear: String? = nil,
+                platinum: Int32 = -1) async -> Bool {
         func status(_ text: String?) -> String? { text?.isEmpty == false ? text : nil }
         let time = Int64(Date.now.timeIntervalSince1970 * 1000)
         return await store.save { data in
             guard data.profiles.contains(where: { $0.id == context.profile.id }) else { return nil }
             return try? context.record(data: data, chart: chart, value: value, dx: Int32(clamping: dx),
-                combo: status(combo), sync: status(sync), clear: status(clear), current: current, time: time)
+                combo: status(combo), sync: status(sync), clear: status(clear), current: current, time: time,
+                platinum: platinum)
         }
     }
 }
@@ -118,7 +120,8 @@ struct DetailRecord: Identifiable {
     var playDate: Date { Date(timeIntervalSince1970: Double(playedAt) / 1000) }
     var achievementDate: Date { playDate }
     var rate: Double { (raw.result as? ResultValueMai)?.achievement ?? 0 }
-    var score: Int32 { (raw.result as? ResultValueChuni)?.score ?? 0 }
+    var ongeki: ResultValueOngeki? { raw.result as? ResultValueOngeki }
+    var score: Int32 { ongeki?.score ?? (raw.result as? ResultValueChuni)?.score ?? 0 }
     var numericValue: Double { raw.result is ResultValueMai ? rate : Double(score) }
     var displayValue: String { raw.result.scoreText }
     var dxScore: Int { raw.dxScore?.intValue ?? 0 }
@@ -135,6 +138,7 @@ extension ResultValue {
         if let mai = self as? ResultValueMai {
             return mai.achievement.formatted(.number.precision(.fractionLength(4))) + "%"
         }
+        if let ongeki = self as? ResultValueOngeki { return Int(ongeki.score).formatted() }
         guard let chuni = self as? ResultValueChuni else { return "—" }
         return Int(chuni.score).formatted()
     }

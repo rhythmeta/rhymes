@@ -16,6 +16,9 @@ data class CatalogFilters(
     val playableOnly: Boolean = true,
     val hideDeleted: Boolean = false,
 ) {
+    internal fun migrateLevelRange(game: Game): CatalogFilters =
+        if (game == Game.ONGEKI && maxLevel == 16.0) copy(maxLevel = defaults(game).maxLevel) else this
+
     fun forCatalog(catalog: InstalledCatalog?): CatalogFilters {
         if (catalog == null || versions.isEmpty()) return this
         val selected = versions.mapNotNullTo(mutableSetOf(), catalog::filterVersion)
@@ -40,6 +43,7 @@ data class CatalogFilters(
     }
 
     private fun matchesDifficulty(type: String, difficulty: String, level: Double?): Boolean {
+        if (difficulty == "lunatic" && level == 0.0) return "lunatic" in difficulties && minLevel <= 1.0
         if (type.equals("we", true) && "world's end" in difficulties) return true
         return difficulty.lowercase() in difficulties && level != null && level in minLevel..maxLevel
     }
@@ -63,12 +67,16 @@ data class CatalogFilters(
     fun encode(): String = catalogJson.encodeToString(serializer(), this)
 
     companion object {
-        fun defaults(game: Game) = CatalogFilters(maxLevel = if (game == Game.MAIMAI) 15.0 else 16.0)
+        fun defaults(game: Game) = CatalogFilters(maxLevel = when (game) {
+            Game.MAIMAI -> 15.0
+            Game.CHUNITHM -> 16.0
+            Game.ONGEKI -> Double.MAX_VALUE // Full range follows the installed catalog.
+        })
 
         fun restore(game: Game, saved: String?): CatalogFilters {
             if (saved == null) return defaults(game)
             return runCatching {
-                val value = catalogJson.decodeFromString(serializer(), saved)
+                val value = catalogJson.decodeFromString(serializer(), saved).migrateLevelRange(game)
                 require(value.minLevel >= 1.0 && value.minLevel <= value.maxLevel && value.maxLevel <= defaults(game).maxLevel)
                 if (game == Game.CHUNITHM) value.copy(categories = value.categories.filterNot { it.isWorldsEndCategory() }.toSet())
                 else value

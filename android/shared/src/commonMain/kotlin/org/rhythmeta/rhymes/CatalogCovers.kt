@@ -33,7 +33,7 @@ data class CoverProgress(
 internal fun RawCatalog.covers(game: Game, assets: BundleManifest.Assets?): Map<String, CatalogCover> {
     val bases = when (game) {
         Game.MAIMAI -> listOf(assets?.coverBaseUrl, assets?.coverFallbackBaseUrl)
-        Game.CHUNITHM -> listOf(assets?.jacketBaseUrl)
+        Game.CHUNITHM, Game.ONGEKI -> listOf(assets?.jacketBaseUrl)
     }.filterNotNull().filter { it.startsWith("https://") }.distinct()
     val safeName = Regex("[a-zA-Z0-9_-]{1,200}\\.png")
     return songs.mapNotNull { it.imageName }.filter { safeName.matches(it) }.distinct()

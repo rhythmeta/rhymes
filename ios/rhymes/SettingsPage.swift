@@ -28,7 +28,7 @@ struct SettingsPage: View {
             } header: { Text("数据同步") } footer: {
                 Text("登录 Rhythmeta、管理备份")
             }
-            imports
+            if player.game != .ongeki { imports }
             Section("外观") {
                 Picker(selection: $appearance) {
                     Text("跟随系统").tag("system")

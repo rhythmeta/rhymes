@@ -29,7 +29,7 @@ struct StaticDataPage: View {
             }
             if scan {
                 Section {
-                    ForEach(Game.entries, id: \.self) { game in
+                    ForEach([Game.maimai, .chunithm], id: \.self) { game in
                         ScanModelRow(game: game, state: store.scanModels.state(game))
                     }
                 } header: { Text("扫描模型") } footer: {

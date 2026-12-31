@@ -93,7 +93,7 @@ private struct GameMark: View {
     let game: Game
 
     var body: some View {
-        Image(game == .maimai ? "MaiMark" : "ChuniMark")
+        (game == .ongeki ? Image(systemName: game.symbol) : Image(game == .maimai ? "MaiMark" : "ChuniMark"))
             .resizable().scaledToFit().frame(width: 32, height: 32)
             .foregroundStyle(.tint).accessibilityLabel(game.label)
     }

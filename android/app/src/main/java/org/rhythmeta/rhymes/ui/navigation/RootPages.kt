@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes.ui.navigation
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
@@ -74,7 +75,11 @@ internal fun RootPages(
             0 -> HomePage(profile, best, allProfiles, activateProfile, saveProfile,
                 { profiles(Page.PROFILES.name) }, openBest, openAliases, openCollections, openRandom, openPlate, openConstants, openScores, openRecommendations, opReport, openOverPower, openDan, openCollectibles, ::pending)
             1 -> key(profile?.id) {
-                ScannerPage(active && tabs.selectedIndex == 1, profile, history, showSong, sgwcmaid,
+                if (profile?.game == Game.ONGEKI) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) { MochiEmptyState(appString(R.string.text_this_feature_is_not_yet_available_in)) }
+                } else ScannerPage(active && tabs.selectedIndex == 1, profile, history, showSong, sgwcmaid,
                     scanData, staticData, { profiles(null) }, record)
             }
             2 -> key(profile?.id) {

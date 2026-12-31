@@ -5,6 +5,13 @@ enum PageTabLayout {
 }
 
 extension View {
+    func songGroupPickerRow() -> some View {
+        pickerStyle(.segmented)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
     func pageTabList() -> some View {
         listStyle(.insetGrouped)
             .contentMargins(.top, PageTabLayout.spacing, for: .scrollContent)
@@ -20,9 +27,6 @@ struct SongGroupPicker: View {
             Text("新曲").tag(true)
             Text("旧曲").tag(false)
         }
-        .pickerStyle(.segmented)
-        .listRowInsets(EdgeInsets())
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
+        .songGroupPickerRow()
     }
 }

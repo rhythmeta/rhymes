@@ -12,6 +12,57 @@ struct BestSummary: View {
     private var oldAccent: Color { Color(hex: scheme == .dark ? "#8BBEFF" : "#326BC2") }
 
     var body: some View {
+        if game == .ongeki {
+            ongekiSummary
+        } else {
+            standardSummary
+        }
+    }
+
+    private var ongekiSummary: some View {
+        let groups = [table.old, table.recent, table.platinum]
+        let colors = [oldAccent, recentAccent, Color.teal]
+        let amounts = table.contributions.map { $0.doubleValue }
+        let total = amounts.reduce(0, +)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.text("玩家 Rating")).font(.subheadline).foregroundStyle(.secondary)
+                    RatingValue(game: game, value: table.rating, size: 38)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 3) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Text(["B50", "N10", "P50"][index] + String(format: "  %.3f", amounts[index]))
+                            .foregroundStyle(colors[index])
+                    }
+                }.font(.subheadline.monospacedDigit())
+            }
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Rectangle().fill(colors[index])
+                            .frame(width: total > 0 ? proxy.size.width * amounts[index] / total : 0)
+                    }
+                }
+            }.frame(height: 8).background(.quaternary).clipShape(.capsule)
+            HStack {
+                ForEach(0..<3, id: \.self) { index in
+                    let count = groups[index].count
+                    let capacity = [50, 10, 50][index]
+                    VStack(spacing: 4) {
+                        Text(L10n.format("@1 占比", ["B50", "N10", "P50"][index]) + String(format: " %.1f%%", total > 0 ? amounts[index] / total * 100 : 0))
+                            .foregroundStyle(colors[index])
+                        Text("\(count) / \(capacity)").foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity)
+                }
+            }.font(.footnote.monospacedDigit())
+        }
+        .lineLimit(1).minimumScaleFactor(0.7).padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
+    }
+
+    private var standardSummary: some View {
         let recent = table.recent
         let old = table.old
         let all = recent + old
@@ -24,7 +75,7 @@ struct BestSummary: View {
         let newLabel = settings.recentTitle(game)
         let oldLabel = settings.oldTitle
 
-        VStack(spacing: 10) {
+        return VStack(spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(mai ? "DX Rating" : L10n.text("玩家 Rating")).font(.subheadline).foregroundStyle(.secondary)

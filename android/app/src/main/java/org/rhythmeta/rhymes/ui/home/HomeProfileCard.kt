@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -327,10 +328,19 @@ internal fun HomeProfileCardContent(
 }
 
 @Composable
+internal fun ratingGlow(game: Game, rating: Double, size: Int): Shadow? {
+    if (game != Game.ONGEKI || rating < 20) return null
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { size.sp.toPx() * .15f }
+    return Shadow(color = if (rating >= 21) Color(0x9959CFFF) else Color(0x99FF8BD6), blurRadius = radius)
+}
+
+@Composable
 internal fun ratingBrush(game: Game, rating: Double): Brush {
     val colors = MochiTheme.colorScheme
     val gradient = if (game == Game.MAIMAI) {
         RatingBadgeColors.maimai(rating.toInt(), dimOnLightSurface = !colors.isDark)
+    } else if (game == Game.ONGEKI) {
+        RatingBadgeColors.ongeki(rating, darkTheme = colors.isDark)
     } else {
         RatingBadgeColors.chunithm(rating, darkTheme = colors.isDark)
     }
@@ -348,6 +358,7 @@ private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = 
     val brush = ratingBrush(game, rating)
     val style = MochiTheme.textStyles.footnote.copy(
         fontSize = 11.sp,
+        shadow = ratingGlow(game, rating, 11),
         lineHeight = 13.sp,
         fontWeight = FontWeight.SemiBold,
         textMotion = TextMotion.Animated,
@@ -357,6 +368,9 @@ private fun ProfileRatingBadge(game: Game, rating: Double, modifier: Modifier = 
     if (game == Game.MAIMAI) {
         value = rating.roundToLong()
         format = { it.toString() }
+    } else if (game == Game.ONGEKI) {
+        value = (rating * 1000).roundToLong()
+        format = { "%d.%03d".format(Locale.ROOT, it / 1000, it % 1000) }
     } else {
         value = (rating * 100).roundToLong()
         format = { "%d.%02d".format(Locale.ROOT, it / 100, it % 100) }
@@ -402,6 +416,10 @@ internal fun serverBadgeTint(server: Server): Color {
 @Composable
 internal fun ProfileGameIcon(game: Game, action: String? = null) {
     val icon = when (game) {
+        Game.ONGEKI -> {
+            Symbol("music", MochiTheme.colorScheme.primary, 32, listOfNotNull("ONGEKI", action).joinToString("，"))
+            return
+        }
         Game.MAIMAI -> R.drawable.profile_maimaid
         Game.CHUNITHM -> R.drawable.profile_chunithmd
     }

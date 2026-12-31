@@ -104,7 +104,7 @@ internal fun SongBrowser(
     val session by app.cloud.api.session.collectAsState()
     val userId = session?.user?.id
     LaunchedEffect(profile?.game, userId) {
-        if (profile != null && userId != null) {
+        if (profile != null && profile.game != Game.ONGEKI && userId != null) {
             try {
                 communityStore.refreshPersonal(profile.game, userId)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
@@ -246,7 +246,7 @@ internal fun SongBrowser(
             },
                 Modifier.fillMaxWidth().padding(top = 52.dp),
                 message = if (songs.isEmpty()) appString(R.string.text_download_the_library_in_game_data) else if (inFolder && query.isBlank() && filter?.songScope != SongScope.ALL)
-                    appString(R.string.song_scope_hint) else appString(R.string.text_try_another_title_or_filter),
+                    appString(if (profile?.game == Game.ONGEKI) R.string.show_unplayable else R.string.song_scope_hint) else appString(R.string.text_try_another_title_or_filter),
                 icon = { Symbol("music", size = 42) }, action = {
                     MochiButton(onClick = {
                         if (!canAct()) return@MochiButton
@@ -332,4 +332,5 @@ internal fun Jacket(row: SongRow, modifier: Modifier) {
 internal fun ResultValue.points() = when (this) {
     is ResultValue.Mai -> achievement
     is ResultValue.Chuni -> score.toDouble()
+    is ResultValue.Ongeki -> score.toDouble()
 }

@@ -99,6 +99,11 @@ internal class SongSearchFields(song: CatalogSong) {
         add(song.title)
         song.titleWithWorldsEndMarkers().takeIf { it != song.title }?.let(::add)
         add(song.artist)
+        song.battle?.let { battle ->
+            battle.character?.let { add(it) }
+            battle.chapter?.let { add(it) }
+            if (song.charts.any { it.level() == "LUN" }) add("LUNATIC")
+        }
         add(song.id)
         for (chart in song.charts) {
             val name = chart.designer

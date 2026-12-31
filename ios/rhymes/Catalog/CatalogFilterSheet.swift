@@ -64,29 +64,27 @@ struct CatalogFilterSheet: View {
                         reset: { filters = defaults; scoreChoices?.wrappedValue = [:] }) {
             Section("快速筛选") {
                 Toggle("仅显示喜爱歌曲", isOn: $filters.favorites)
-                Picker("歌曲范围", selection: $filters.scope) {
-                    ForEach(SongScope.allCases, id: \.self) { scope in
-                        Text(scope.label).tag(scope)
+                if game == .ongeki {
+                    Toggle("show_unplayable", isOn: Binding(get: { filters.unavailable },
+                        set: { filters.scope = $0 ? .all : .current }))
+                } else {
+                    Picker("歌曲范围", selection: $filters.scope) {
+                        ForEach(SongScope.allCases, id: \.self) { scope in
+                            Text(scope.label).tag(scope)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .tint(.secondary)
                 }
-                .pickerStyle(.menu)
-                .tint(.secondary)
             }
             if includeChartFilters {
                 Section {
                     FilterChoices(options: ["basic", "advanced", "expert", "master"] +
-                                  (mai ? ["remaster"] : ["ultima", "world's end"]), selection: $filters.difficulties,
+                                  (mai ? ["remaster"] : game == .ongeki ? ["lunatic"] : ["ultima", "world's end"]), selection: $filters.difficulties,
                                   displayValue: { $0 == "remaster" ? "Re:MASTER" : $0.uppercased() },
                                   tint: ChartInk.filter)
-                    VStack(spacing: 0) {
-                        LabeledContent(L10n.text("定数区间")) {
-                            Text("\(filters.lower, specifier: "%.1f") – \(filters.upper, specifier: "%.1f")")
-                                .monospacedDigit().foregroundStyle(rangeEnabled ? Color.accentColor : .secondary)
-                        }
-                        LevelRangeSlider(lower: $filters.lower, upper: $filters.upper,
-                                         range: defaults.lower...defaults.upper)
-                            .disabled(!rangeEnabled)
-                    }
+                    CatalogLevelRange(game: game, catalog: catalog, lower: $filters.lower, upper: $filters.upper)
+                        .disabled(!rangeEnabled)
                 } header: { Text("难度与定数") } footer: {
                     Text(LevelRangeSlider.guidance)
                 }
@@ -106,6 +104,30 @@ struct CatalogFilterSheet: View {
             }
             if let scoreChoices {
                 ScoreFilterSections(game: game, choices: scoreChoices)
+            }
+        }
+    }
+}
+
+struct CatalogLevelRange: View {
+    let game: Game
+    let catalog: InstalledCatalog?
+    @Binding var lower: Double
+    @Binding var upper: Double
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let full = CatalogFilters.companion.defaults(game: game).maxLevel
+        let ceiling = game == .ongeki ? (catalog?.highestConstant ?? 0) : full
+        if ceiling > 1 {
+            let minimum = Binding(get: { min(lower, ceiling) }, set: { lower = $0 })
+            let maximum = Binding(get: { min(upper, ceiling) }, set: { upper = $0 == ceiling ? full : $0 })
+            VStack(spacing: 0) {
+                LabeledContent(L10n.text("定数区间")) {
+                    Text("\(minimum.wrappedValue, specifier: "%.1f") – \(maximum.wrappedValue, specifier: "%.1f")")
+                        .monospacedDigit().foregroundStyle(enabled ? Color.accentColor : .secondary)
+                }
+                LevelRangeSlider(lower: minimum, upper: maximum, range: 1...ceiling)
             }
         }
     }

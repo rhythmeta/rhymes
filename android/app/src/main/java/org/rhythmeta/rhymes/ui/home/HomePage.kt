@@ -75,7 +75,9 @@ internal fun HomePage(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val gridRowHeight = homeToolHeight()
-    val defaults = remember(mai) { homeTools(mai) }
+    val defaults = remember(game) {
+        homeTools(mai).filter { game != Game.ONGEKI || it.id in setOf("random", "collections") }
+    }
     val store = remember(game) {
         context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)
     }
@@ -116,8 +118,8 @@ internal fun HomePage(
         )
         val settings = LocalBestPreferences.current?.settings ?: BestSettings.defaults(game)
         MochiListSection(Modifier.mochiNavSource(Page.BEST.name, 24.dp, container)) {
-            MochiListRow(title = appString(R.string.text_view_best, settings.old + settings.recent), onClick = openBest, chevron = true,
-                subtitle = if (mai) appString(R.string.text_dx_rating_based_on_b_b, settings.old, settings.recent) else appString(R.string.text_player_rating_based_on_b_n, settings.old, settings.recent),
+            MochiListRow(title = appString(R.string.text_view_best, settings.old + settings.recent + if (game == Game.ONGEKI) 50 else 0), onClick = openBest, chevron = true,
+                subtitle = if (game == Game.ONGEKI) appString(R.string.text_player_rating_based_on_b_n_p, settings.old, settings.recent, 50) else if (mai) appString(R.string.text_dx_rating_based_on_b_b, settings.old, settings.recent) else appString(R.string.text_player_rating_based_on_b_n, settings.old, settings.recent),
                 leading = { Symbol("trophy") })
         }
         MochiEditableGrid(

@@ -82,6 +82,7 @@ private class GameStore(
 ) {
     private val origin = when (game) {
         Game.MAIMAI -> MAI_ASSETS
+        Game.ONGEKI -> "https://ongekid-assets.rhythmeta.org"
         Game.CHUNITHM -> "https://chunithmd-assets.rhythmeta.org"
     }
     private val fs = FileSystem.SYSTEM
@@ -205,7 +206,7 @@ private class GameStore(
         val size = requireNotNull(fs.metadata(path).size) - headerSize - 4L
         require(size in 1..MAX_BUNDLE && (manifest.bytes == null || manifest.bytes == size))
         val bytes = source.readByteString(size)
-        if (game == Game.CHUNITHM) require(bytes.sha256().hex() == manifest.sha256)
+        if (game != Game.MAIMAI) require(bytes.sha256().hex() == manifest.sha256)
         val payload = catalogJson.decodeFromString(BundlePayload.serializer(), bytes.utf8())
         payload.apply(game, manifest)
     }

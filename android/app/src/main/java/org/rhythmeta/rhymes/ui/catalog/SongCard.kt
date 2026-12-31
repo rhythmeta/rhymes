@@ -105,7 +105,9 @@ internal fun SongCard(
 @Composable
 private fun VersionBadge(text: String, song: CatalogSong, game: Game, dark: Boolean) {
     val (backgrounds, foreground) = remember(song, game, dark) {
-        if (game == Game.CHUNITHM) {
+        if (game == Game.ONGEKI) {
+            listOf(if (dark) Color(0xFF91385F) else Color(0xFFAC3263)) to Color.White
+        } else if (game == Game.CHUNITHM) {
             val palette = ChuniVersionPalette.forVersion(song.version)
             if (dark) listOf(Color(palette.darkBackground)) to Color(palette.darkForeground)
             else listOf(Color(palette.lightBackground)) to Color(palette.lightForeground)
@@ -166,10 +168,11 @@ internal fun SongScoreDots(
 private fun DrawScope.drawScoreDot(brush: Brush, score: ResultValue?, onCover: Boolean) {
     val progress = when (score) {
         is ResultValue.Mai -> (score.achievement - 100).toFloat()
+        is ResultValue.Ongeki -> (score.score - 1_000_000) / 10_000f
         is ResultValue.Chuni -> (score.score - 1_000_000) / 10_000f
         null -> -3f
     }
-    val ring = (1f + progress / if (score is ResultValue.Chuni) 2.5f else 3f).coerceIn(0f, 1f)
+    val ring = (1f + progress / if (score is ResultValue.Chuni || score is ResultValue.Ongeki) 2.5f else 3f).coerceIn(0f, 1f)
     val stroke = if (onCover) 1.4.dp.toPx() else 1.2.dp.toPx()
     val diameter = size.minDimension - stroke
     drawCircle(brush, diameter / 2, alpha = if (onCover) 0.5f else 0.3f, style = Stroke(stroke))
@@ -180,6 +183,7 @@ private fun DrawScope.drawScoreDot(brush: Brush, score: ResultValue?, onCover: B
 
 internal val SongRow.displayTitle: String
     get() {
+        if (song?.charts?.any { it.type == "lun" } == true) return "[LUNATIC] $title"
         val markers = song?.charts.orEmpty().filter { it.type.equals("we", true) }
             .map { it.difficulty.trim().removeSurrounding("【", "】") }.filter { it.isNotBlank() }.distinct()
         val prefix = markers.joinToString("") { "[$it]" }

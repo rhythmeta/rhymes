@@ -41,9 +41,7 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boo
         action()
         CatalogService.start(context)
     }
-    val mai by updates.status(Game.MAIMAI).collectAsState()
-    val chuni by updates.status(Game.CHUNITHM).collectAsState()
-    val states = listOf(mai, chuni)
+    val states = Game.entries.map { updates.status(it).collectAsState().value }
     val checking = states.any { it.stage == UpdateStage.CHECKING || it.stage == UpdateStage.RESTORING }
     val busy = states.any { it.busy }
     val pending = states.filter { it.stage != UpdateStage.READY }
@@ -87,7 +85,7 @@ internal fun StaticDataPage(updates: CatalogUpdates, back: () -> Unit, scan: Boo
         }
         Action(when {
             checking -> appString(R.string.text_checking_versions)
-            busy -> appString(R.string.text_updating_2_ready, states.count { it.stage == UpdateStage.READY })
+            busy -> appString(R.string.text_updating_2_ready, states.count { it.stage == UpdateStage.READY }, states.size)
             pending.isEmpty() -> appString(R.string.text_all_up_to_date)
             size != null -> appString(R.string.text_update_all, size.fileSize())
             else -> appString(R.string.text_update_all_detail)
@@ -213,7 +211,7 @@ private fun ScanResources(files: ScanFiles) {
     val states by files.states.collectAsState()
     val busy = states.values.any { it.progress != null } || states.size < ScanPack.entries.size
     if (states.size == ScanPack.entries.size && ScanPack.Runtime.assets.isNotEmpty()) {
-        Game.entries.forEach { game ->
+        Game.entries.filterNot { it == Game.ONGEKI }.forEach { game ->
             val missing = requiredPacks(game).filter { states[it]?.ready != true }
             if (missing.isNotEmpty()) {
                 Action(appString(R.string.text_download_resources_for, games[game.ordinal], missing.sumOf { it.bytes }.fileSize()), enabled = !busy) {

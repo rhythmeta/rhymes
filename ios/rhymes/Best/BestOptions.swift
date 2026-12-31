@@ -50,9 +50,14 @@ nonisolated struct BestOptions: Equatable, Codable {
     init(player: Profile) {
         self.init(game: player.game)
         if let data = UserDefaults.standard.data(forKey: Self.key(player)),
-           let saved = try? JSONDecoder().decode(Self.self, from: data),
+           var saved = try? JSONDecoder().decode(Self.self, from: data),
            (1...99).contains(saved.old), (1...99).contains(saved.recent),
-           saved.lower >= 1, saved.lower <= saved.upper, saved.upper <= upper {
+           saved.lower >= 1, saved.lower <= saved.upper {
+            if player.game == .ongeki {
+                saved.difficulties.formIntersection(BestSettings.companion.difficultyOptions(game: player.game))
+                if saved.upper == 16 { saved.upper = upper }
+            }
+            guard saved.upper <= upper else { return }
             self = saved
         }
     }

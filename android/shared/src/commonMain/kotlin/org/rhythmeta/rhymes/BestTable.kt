@@ -1,5 +1,6 @@
 package org.rhythmeta.rhymes
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -24,8 +25,20 @@ data class BestSettings(
     fun encode() = Json.encodeToString(serializer(), this)
 
     companion object {
+        fun difficultyOptions(game: Game) = listOf("BAS", "ADV", "EXP", "MAS") + when (game) {
+            Game.MAIMAI -> "Re:M"
+            Game.CHUNITHM -> "ULT"
+            Game.ONGEKI -> "LUN"
+        }
+
         fun defaults(game: Game) = BestSettings(game.oldSlots, game.newSlots, filters = CatalogFilters.defaults(game))
-        fun decode(raw: String) = Json.decodeFromString(serializer(), raw)
+        fun decode(game: Game, raw: String): BestSettings {
+            val saved = Json.decodeFromString(serializer(), raw)
+            if (game != Game.ONGEKI) return saved
+            return saved.copy(filters = saved.filters.migrateLevelRange(game).copy(
+                difficulties = saved.filters.difficulties.intersect(difficultyOptions(game).toSet())
+            ))
+        }
     }
 
     internal fun accepts(play: Play, category: String?, maximum: Int): Boolean {
@@ -35,7 +48,11 @@ data class BestSettings(
         return filters.categories.allows(category) && filters.types.allows(play.chartType) &&
             ranks.allows(play.result.rank.name) && clear.allows(play.clear) &&
             combo.allows(play.combo) && sync.allows(play.sync) &&
-            stars.allows(dxStars(play.dxScore ?: 0, maximum).toString())
+            when (val result = play.result) {
+                is ResultValue.Ongeki -> stars.isEmpty() || (result.platinum != null && maximum > 0 &&
+                    OngekiRating.platinumLevel(result.platinum, maximum).coerceAtMost(5).toString() in stars)
+                else -> stars.allows(dxStars(play.dxScore ?: 0, maximum).toString())
+            }
     }
 
     internal fun level(chart: CatalogChart, latest: String): Double? {
@@ -54,6 +71,12 @@ private fun theory(profile: Profile, songs: List<CatalogSong>): List<Play> = bui
     for (song in songs) for (chart in song.charts) {
         val level = chart.constant?.takeIf { it in 1.0..20.0 } ?: continue
         if (chart.level() in listOf("WE", "宴")) continue
+        if (profile.game == Game.ONGEKI) {
+            add(Play(profile.id, song.title, chart.level(), chart.scoreType(profile.game), level, false,
+                ResultValue.Ongeki(OngekiRating.MAX, chart.notes?.total?.times(2)), 0, song.id,
+                combo = "AB+", sync = "FB", chartKey = chart.key(song.id, profile.game)))
+            continue
+        }
         add(Play(profile.id, song.title, chart.level(), chart.scoreType(profile.game), level, false,
             if (mai) ResultValue.Mai(101.0) else ResultValue.Chuni(1_010_000), 0, song.id,
             dxScore = if (mai) chart.notes?.total?.times(3) else null,
@@ -70,6 +93,10 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
     if (game == Game.MAIMAI) {
         if (catalog == null || automatic.isBlank()) return null
         return Library(listOf(player), player.id, candidates).maimaiBest(player, catalog, automatic, this)
+    }
+    if (game == Game.ONGEKI) {
+        if (catalog == null) return null
+        return ongekiBest(player, candidates, catalog, automatic)
     }
     val versions = catalog?.versions
     val selected = player.gameVersion?.let { versions?.canonical(game, it) }
@@ -94,4 +121,43 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
     val b = ranked.filter { it.isNew }.take(recent)
     val sum = (a + b).sumOf { it.rating }
     return Best(a, b, displayedPlayerRating(sum, old + recent))
+}
+
+private fun BestSettings.ongekiBest(
+    profile: Profile, candidates: List<Play>, catalog: InstalledCatalog, automatic: String,
+): Best {
+    val game = Game.ONGEKI
+    val versions = catalog.versions.options(game)
+    val current = profile.gameVersion ?: automatic.ifBlank { versions.firstOrNull().orEmpty() }
+    val latest = catalog.versions.canonical(game, current)
+    val cutoff = versions.indexOf(latest)
+    val songs = catalog.songs[profile.server].orEmpty().associateBy { it.id }
+    val technical = mutableListOf<Play>()
+    val platinum = mutableListOf<Pair<Play, Int>>()
+    for (rows in candidates.filter { !it.historyOnly && it.result is ResultValue.Ongeki }.groupBy { it.chart }.values) {
+        val best = rows.chartSummary() ?: continue
+        val song = songs[best.songId] ?: continue
+        val chart = song.charts.firstOrNull {
+            it.level() == best.difficulty && it.scoreType(game) == best.chartType
+        } ?: continue
+        if (!chart.playable) continue
+        val constant = level(chart, latest)?.takeIf { it in 1.0..20.0 } ?: continue
+        val release = chart.originalVersion ?: song.ratingVersion
+        if (versions.indexOf(release) in 0 until cutoff) continue
+        val play = best.copy(title = song.title, constant = constant,
+            isNew = release?.equals(latest, true) ?: best.isNew, chartKey = chart.key(song.id, game))
+        val maximum = (chart.notes?.total ?: 0) * 2
+        if (!accepts(play, song.category, maximum)) continue
+        if (play.rating > 0) technical += play
+        val ps = OngekiRating.platinumMillis(play, maximum)
+        if (ps > 0) platinum += play to ps
+    }
+    val ranked = technical.sortedWith(compareByDescending<Play> { it.rating }
+        .thenByDescending { it.result.pointsValue }.thenBy { it.chartKey })
+    val b = ranked.filterNot { it.isNew }.take(old)
+    val n = ranked.filter { it.isNew }.take(recent)
+    val p = platinum.sortedWith(compareByDescending<Pair<Play, Int>> { it.second }
+        .thenByDescending { it.first.constant }.thenBy { it.first.chartKey }).take(50)
+    val millis = (b + n).sumOf { (it.rating * 1000).roundToInt() } + p.sumOf { it.second }
+    return Best(b, n, (millis / 50) / 1000.0, p.map { it.first })
 }

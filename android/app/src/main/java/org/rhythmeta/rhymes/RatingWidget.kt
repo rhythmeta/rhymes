@@ -83,6 +83,7 @@ internal suspend fun Context.widgetImage(profile: Profile?, best: Best?): Widget
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val gradient = when (profile.game) {
             Game.MAIMAI -> RatingBadgeColors.maimai(rating.toInt(), dimOnLightSurface = !dark)
+            Game.ONGEKI -> RatingBadgeColors.ongeki(rating, darkTheme = dark)
             Game.CHUNITHM -> RatingBadgeColors.chunithm(rating, darkTheme = dark)
         }
         paint.typeface = bold
@@ -153,7 +154,7 @@ internal class RatingWidgets(private val app: RhymesApplication) {
 
     suspend fun sync(profile: Profile?, best: Best?) {
         if (fixedId != null && fixedId != profile?.id) select(null)
-        if (profile != null && best == null) {
+        if (profile != null && profile.game != Game.ONGEKI && best == null) {
             val status = app.updates.status(profile.game).first { it.stage != UpdateStage.RESTORING }
             if (status.installed != null || profile.game == Game.CHUNITHM) return
         }

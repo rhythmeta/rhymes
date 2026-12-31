@@ -17,7 +17,7 @@ struct Home: View {
                     card
                     NavigationLink { BestTableView(player: player).id(player.id) } label: { bestBanner }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
-                        ForEach(HomeTool.tools(mai: mai), id: \.self) { tool in
+                        ForEach(player.game == .ongeki ? [HomeTool.random, .collections] : HomeTool.tools(mai: mai), id: \.self) { tool in
                             let feature = tool == .collectibles && !mai
                                 ? FeatureCard(L10n.text("收藏品查询"), L10n.text("按名称或 ID 查找称号、角色、姓名框等"), "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
                                 : tool.card
@@ -69,8 +69,8 @@ struct Home: View {
         HStack {
             Image(systemName: "trophy.fill").font(.system(size: 20)).foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 2) {
-                Text("查看 Best 50 成绩表").font(.system(size: 16, weight: .bold))
-                Text(mai ? L10n.text("基于 B35 + B15 计算的 DX Rating") : L10n.text("基于 B30 + N20 计算的玩家 Rating"))
+                Text(player.game == .ongeki ? L10n.text("查看 Best 110 成绩表") : L10n.text("查看 Best 50 成绩表")).font(.system(size: 16, weight: .bold))
+                Text(player.game == .ongeki ? L10n.text("基于 B50 + N10 + P50 计算的 Rating") : mai ? L10n.text("基于 B35 + B15 计算的 DX Rating") : L10n.text("基于 B30 + N20 计算的 Rating"))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer()

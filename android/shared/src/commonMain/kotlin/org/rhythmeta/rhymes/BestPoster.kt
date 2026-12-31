@@ -26,11 +26,12 @@ fun posterDifficulty(value: String) = when (value) {
     "MAS" -> "master"
     "Re:M" -> "remaster"
     "ULT" -> "ultima"
+    "LUN" -> "lunatic"
     else -> value
 }
 
 class BestPosterEntry internal constructor(
-    val play: Play, val song: CatalogSong?, chart: CatalogChart?, private val cover: CatalogCover?,
+    val play: Play, val song: CatalogSong?, chart: CatalogChart?, private val cover: CatalogCover?, val isPlatinum: Boolean = false,
 ) {
     // The local jacket can finish downloading after the table was opened.
     val jacketPath get() = cover?.model?.value?.takeIf { it.startsWith("/") }
@@ -39,25 +40,36 @@ class BestPosterEntry internal constructor(
     val title = play.title
     val difficulty = posterDifficulty(play.difficulty)
     val constant = play.constant
-    val rating = play.rating
+    val platinumMaximum = (chart?.notes?.total ?: 0) * 2
+    private val platinumMillis = if (isPlatinum) OngekiRating.platinumMillis(play, platinumMaximum) else 0
+    val rating = if (isPlatinum) platinumMillis / 1000.0 else play.rating
+    // P50 contributes roughly 5% of player Rating. Scale only the badge colour.
+    val colorRating = if (isPlatinum) platinumMillis / 50.0 else rating
     val rank = play.result.rank.name
     val dxScore = play.dxScore ?: 0
     val achievement = (play.result as? ResultValue.Mai)?.achievement ?: 0.0
-    val score = (play.result as? ResultValue.Chuni)?.score ?: 0
+    val score = (play.result as? ResultValue.Chuni)?.score ?: (play.result as? ResultValue.Ongeki)?.score ?: 0
 }
 
-class BestPoster(val recent: List<BestPosterEntry>, val old: List<BestPosterEntry>, val rating: Double)
+class BestPoster(
+    val recent: List<BestPosterEntry>, val old: List<BestPosterEntry>, val rating: Double,
+    val platinum: List<BestPosterEntry> = emptyList(),
+) {
+    val contributions by lazy {
+        listOf(old, recent, platinum).map { entries -> entries.sumOf { it.rating } / 50.0 }
+    }
+}
 
 fun Best.poster(profile: Profile, catalog: InstalledCatalog?): BestPoster {
-    val ids = (recent + old).mapNotNullTo(hashSetOf()) { it.songId }
+    val ids = (recent + old + platinum).mapNotNullTo(hashSetOf()) { it.songId }
     val songs = catalog?.songs?.get(profile.server).orEmpty().filter { it.id in ids }.associateBy { it.id }
-    fun group(plays: List<Play>) = plays.map { play ->
+    fun group(plays: List<Play>, ps: Boolean = false) = plays.map { play ->
         val song = songs[play.songId]
         val chart = song?.charts?.let { charts ->
             play.chartKey?.let { key -> charts.firstOrNull { it.key(song.id, profile.game) == key } }
                 ?: charts.firstOrNull { it.level() == play.difficulty && it.scoreType(profile.game) == play.chartType }
         }
-        BestPosterEntry(play, song, chart, song?.imageName?.let { catalog?.covers?.get(it) })
+        BestPosterEntry(play, song, chart, song?.imageName?.let { catalog?.covers?.get(it) }, ps)
     }
-    return BestPoster(group(recent), group(old), rating)
+    return BestPoster(group(recent), group(old), rating, group(platinum, true))
 }

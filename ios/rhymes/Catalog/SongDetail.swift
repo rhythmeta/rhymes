@@ -88,7 +88,7 @@ struct SongDetail: View {
         let detail = DetailSong(context: IosSongDetail(profile: player, song: song, catalog: catalog),
                                 community: community, aliasesStore: store.cloud.aliases(player.game), bridge: store.bridge)
         SongDetailPage(song: detail, preferredType: preferredType)
-            .task(id: player.game) { try? await detail.aliasesStore.refresh(store.cloud) }
-            .task(id: store.cloud.user?.id) { await community.load(detail, cloud: store.cloud) }
+            .task(id: player.game) { if player.game != .ongeki { try? await detail.aliasesStore.refresh(store.cloud) } }
+            .task(id: store.cloud.user?.id) { if player.game != .ongeki { await community.load(detail, cloud: store.cloud) } }
     }
 }

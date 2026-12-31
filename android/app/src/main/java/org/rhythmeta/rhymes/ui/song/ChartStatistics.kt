@@ -19,7 +19,9 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.format
+import org.rhythmeta.rhymes.ui.home.ratingBrush
 import ui.feice.mochi.basic.MochiStat
+import ui.feice.mochi.basic.MochiChip
 import ui.feice.mochi.basic.MochiStatRow
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiBlurVisibility
@@ -125,7 +127,7 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
     val entries = remember(notes, game) { notes.breakdown(game) }
     if (entries.isEmpty()) return
     val mai = game == Game.MAIMAI
-    val total = notes.total?.takeIf { it > 0 } ?: entries.sumOf { it.count }
+    val ongeki = game == Game.ONGEKI
     val weight = entries.sumOf { it.weighted }
     fun tint(name: String) = when (name) {
         "TAP" -> if (mai) Color(0xFFFF69B4) else Color(0xFFFF3030)
@@ -134,11 +136,17 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
         "TOUCH" -> Color(0xFF01FBFD)
         "BREAK" -> Color(0xFFFF8C00)
         "AIR" -> Color(0xFF31D62B)
+        "BELL" -> Color(0xFFFFBE22)
+        "TOTAL" -> Color(0xFF9180ED)
         else -> Color(0xFF00C8E8)
     }
-    ChartSection(appString(R.string.text_notes), colors, total.toString(), header = {
+    val summary = if (ongeki) notes.total?.let { "%,d".format(it) } ?: "—"
+        else (notes.total?.takeIf { it > 0 } ?: entries.sumOf { it.count }).toString()
+    ChartSection(appString(R.string.text_notes), colors, summary, header = {
         Row(Modifier.weight(1f).height(8.dp).clip(CircleShape)) {
-            entries.forEach { Spacer(Modifier.weight(it.weighted.toFloat()).fillMaxHeight().background(tint(it.name))) }
+            entries.forEach {
+                if (it.weighted > 0) Spacer(Modifier.weight(it.weighted.toFloat()).fillMaxHeight().background(tint(it.name)))
+            }
         }
     }) {
         val percent = remember { NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 } }
@@ -154,8 +162,10 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
                             Text(entry.name, style = style, color = MochiTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("%,d".format(entry.count), style = style)
-                        Text(percent.format(entry.weighted.toDouble() / weight), style = MochiTheme.textStyles.footnote,
-                            color = MochiTheme.colorScheme.onSurfaceVariant)
+                        if (!ongeki) {
+                            Text(percent.format(entry.weighted.toDouble() / weight), style = MochiTheme.textStyles.footnote,
+                                color = MochiTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -195,10 +205,30 @@ internal fun dxStarTint(stars: Int): Color {
 internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: DetailColors) {
     var all by rememberSaveable { mutableStateOf(false) }
     val mai = game == Game.MAIMAI
-    val current = best?.result?.takeUnless { mai && it.pointsValue == 0.0 }?.rank?.let(chartRanks::indexOf)
-    val ratings = remember(game, constant) { chartRanks.map { it.rating(game, constant) } }
+    val ongeki = game == Game.ONGEKI
+    val ranks = if (ongeki) OngekiRating.table else chartRanks
+    val current = best?.result?.takeUnless { mai && it.pointsValue == 0.0 }?.let { result ->
+        if (ongeki) ranks.indexOfFirst { result.pointsValue >= it.score } else ranks.indexOf(result.rank)
+    }?.takeIf { it >= 0 }
+    var combo by rememberSaveable(best) { mutableStateOf(best?.combo?.removeSuffix("+")) }
+    var fullBell by rememberSaveable(best) { mutableStateOf(best?.sync == "FB") }
+    val ratings = remember(game, constant, combo, fullBell) {
+        ranks.map { rank ->
+            if (ongeki) OngekiRating.technical(constant, rank.score, combo, fullBell)
+            else rank.rating(game, constant)
+        }
+    }
+    val currentRating = best?.let {
+        if (ongeki) OngekiRating.technical(constant, it.result.pointsValue.toInt(), it.combo, it.sync == "FB")
+        else it.rating
+    }
     val score = if (mai) appString(R.string.text_achievement) else appString(R.string.text_score)
-    ChartSection(if (mai) appString(R.string.text_rating_table) else appString(R.string.text_score_rating), colors, best?.let { game.format(it.rating) },
+    val title = when (game) {
+        Game.MAIMAI -> R.string.text_rating_table
+        Game.CHUNITHM -> R.string.text_score_rating
+        Game.ONGEKI -> R.string.ongeki_score_rating
+    }
+    ChartSection(appString(title), colors, currentRating?.let { game.format(it) },
         header = { expand ->
             if (current == null) Spacer(Modifier.weight(1f))
             else ChartOptions(listOf(appString(R.string.text_nearby), appString(R.string.text_all)), if (all) 1 else 0, colors) { all = it == 1; expand() }
@@ -206,8 +236,19 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
         val style = MochiTheme.textStyles.footnote.copy(fontFeatureSettings = "tnum")
         val bold = style.copy(fontWeight = FontWeight.Bold)
         val muted = MochiTheme.colorScheme.onSurfaceVariant
-        val range = if (current != null && !all) maxOf(0, current - 2)..minOf(chartRanks.lastIndex, current + 2)
-            else chartRanks.indices
+        val range = if (current != null && !all) maxOf(0, current - 2)..minOf(ranks.lastIndex, current + 2)
+            else ranks.indices
+        if (ongeki) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("FC", "AB").forEach { mark ->
+                    MochiChip(label = mark, selected = combo == mark, onClick = {
+                        combo = if (combo == mark) null else mark
+                    })
+                }
+                MochiChip(label = "FULL BELL", selected = fullBell, onClick = { fullBell = !fullBell })
+            }
+            Text("MAX · AB+ · FULL BELL", style = style, color = muted, modifier = Modifier.padding(4.dp))
+        }
         Row(Modifier.fillMaxWidth().padding(4.dp)) {
             Text(appString(R.string.text_level), style = bold, color = muted, modifier = Modifier.width(48.dp))
             Text(score, style = bold, color = muted, modifier = Modifier.weight(1f))
@@ -215,7 +256,7 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
             Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) { Text(appString(R.string.text_difference), style = bold, color = muted) }
         }
         range.forEach { i ->
-            val rank = chartRanks[i]
+            val rank = ranks[i]
             val delta = ratings[i] - (ratings.getOrNull(i + 1) ?: 0.0)
             val bg = when {
                 current == i -> colors.accent.copy(alpha = 0.16f)
@@ -227,9 +268,9 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
                 Box(Modifier.width(48.dp)) { ScoreBadge(rank.name, rankTint(rank.name)) }
                 Text(if (mai) "%.4f%%".format(Locale.ROOT, rank.achievement) else "%,d".format(Locale.ROOT, rank.score),
                     style = style, modifier = Modifier.weight(1f))
-                Text(game.format(ratings[i]), style = bold)
+                Text(game.format(ratings[i]), style = if (ongeki) bold.copy(brush = ratingBrush(game, ratings[i])) else bold)
                 Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (delta > 0) Text("↑${game.format(delta)}", style = style, color = muted)
+                    if (delta > 0 && (!ongeki || i < ranks.lastIndex)) Text("↑${game.format(delta)}", style = style, color = muted)
                 }
             }
         }
@@ -239,13 +280,17 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
 @Composable
 internal fun Tolerance(notes: NoteCounts, game: Game, colors: DetailColors) {
     var index by rememberSaveable { mutableIntStateOf(0) }
-    val target = chartRanks[index]
+    val ongeki = game == Game.ONGEKI
+    val ranks = if (ongeki) OngekiRating.ranks else chartRanks
+    val target = ranks[index]
     val mai = game == Game.MAIMAI
     val limits = notes.tolerance(game, target)
     if (limits.isEmpty() || mai && notes.breakdown(game).isEmpty()) return
     val muted = MochiTheme.colorScheme.onSurfaceVariant
-    val labels = if (mai) listOf("GREAT", "GOOD", "MISS") else listOf("JUSTICE", "ATTACK", "MISS")
+    val labels = if (mai) listOf("GREAT", "GOOD", "MISS") else if (ongeki) listOf("BREAK", "HIT", "MISS", "BELL MISS", "DAMAGE")
+        else listOf("JUSTICE", "ATTACK", "MISS")
     val tints = if (mai) listOf(Color(0xFFEF598A), Color(0xFF36AC6E), muted)
+        else if (ongeki) listOf(Color(0xFFE69A24), Color(0xFF34C759), muted, Color(0xFFDC9A17), Color(0xFFEF598A))
         else listOf(Color(0xFFE69A24), Color(0xFF34C759), muted)
     val small = MochiTheme.textStyles.footnote
     Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -258,24 +303,27 @@ internal fun Tolerance(notes: NoteCounts, game: Game, colors: DetailColors) {
             }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            chartRanks.forEachIndexed { i, rank ->
+            ranks.forEachIndexed { i, rank ->
                 Text(rank.name, style = small.copy(fontWeight = FontWeight.Bold),
                     color = if (i == index) colors.accent else rankTint(rank.name),
                     modifier = Modifier.clip(CircleShape).background(colors.accent.copy(alpha = if (index == i) 0.18f else 0.07f))
                         .clickable { index = i }.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            labels.forEachIndexed { i, name ->
-                val shape = MochiRoundedRectangle(12.dp)
-                Column(Modifier.weight(1f).background(tints[i].copy(alpha = 0.08f), shape)
-                    .border(1.dp, tints[i].copy(alpha = 0.15f), shape).padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(name, style = small.copy(fontWeight = FontWeight.Bold), color = tints[i])
-                    Text(limits[i].toString(), style = MochiTheme.textStyles.navTitle, color = tints[i])
+        labels.indices.chunked(3).forEach { indices ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                indices.forEach { i ->
+                    val name = labels[i]
+                    val shape = MochiRoundedRectangle(12.dp)
+                    Column(Modifier.weight(1f).background(tints[i].copy(alpha = 0.08f), shape)
+                        .border(1.dp, tints[i].copy(alpha = 0.15f), shape).padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(name, style = small.copy(fontWeight = FontWeight.Bold), color = tints[i])
+                        Text(if (limits[i] < 0) "—" else limits[i].toString(), style = MochiTheme.textStyles.navTitle, color = tints[i])
+                    }
                 }
             }
         }
-        if (!mai) Text(appString(R.string.text_each_value_assumes_all_other_notes_are), style = small, color = muted)
+        if (!mai) Text(appString(if (ongeki) R.string.ongeki_tolerance else R.string.text_each_value_assumes_all_other_notes_are), style = small, color = muted)
     }
 }

@@ -43,7 +43,7 @@ internal fun ProfileEditor(
     var name by rememberSaveable { mutableStateOf(original?.name.orEmpty()) }
     var title by rememberSaveable { mutableStateOf(original?.title.orEmpty()) }
     var game by rememberSaveable { mutableStateOf(original?.game ?: importTarget?.game ?: importGame ?: Game.MAIMAI) }
-    var server by rememberSaveable { mutableStateOf(original?.server ?: importTarget?.server ?: Server.CN) }
+    var server by rememberSaveable { mutableStateOf(original?.server ?: importTarget?.server ?: if (game == Game.ONGEKI) Server.JP else Server.CN) }
     val index = LocalCatalogs.current[game]?.versions ?: VersionIndex.bundled
     var version by rememberSaveable {
         mutableStateOf(original?.gameVersion?.takeIf { it.isNotBlank() }?.let { index.canonical(game, it) })
@@ -144,14 +144,16 @@ internal fun ProfileEditor(
         }
         MochiListSection(header = appString(R.string.text_game_server_and_version)) {
             if (original == null && importGame == null && importTarget?.game == null) {
-                OptionRow(appString(R.string.text_game), "gamepad-2", games, game.ordinal) {
-                    if (game != Game.entries[it]) version = null
-                    game = Game.entries[it]
+                val choices = Game.entries.filter { importTarget == null || it != Game.ONGEKI }
+                OptionRow(appString(R.string.text_game), "gamepad-2", choices.map { games[it.ordinal] }, choices.indexOf(game)) {
+                    if (game != choices[it]) version = null
+                    game = choices[it]
+                    if (server !in game.servers) server = game.servers.first()
                 }
             } else {
                 MochiListRow(appString(R.string.text_game), value = games[game.ordinal], leading = { Symbol("gamepad-2") })
             }
-            if (importTarget?.server == null) {
+            if (importTarget?.server == null && game.servers.size > 1) {
                 OptionRow(appString(R.string.text_server), "globe", serverNames, serverOrder.indexOf(server)) {
                     if (game == Game.MAIMAI && (server == Server.CN) != (serverOrder[it] == Server.CN)) version = null
                     server = serverOrder[it]

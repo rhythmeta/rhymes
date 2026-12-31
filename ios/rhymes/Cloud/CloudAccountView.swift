@@ -21,7 +21,7 @@ struct CloudAccountView: View {
             if let user = cloud.user {
                 Section {
                     action("备份到云端", "icloud.and.arrow.up.fill", .blue, operation: .backup) { await cloud.backup(store) }
-                        .disabled(store.library?.active == nil)
+                        .disabled(store.library?.profiles.isEmpty != false)
                     action("刷新备份列表", "arrow.clockwise", .green, operation: .refresh) { await cloud.refresh(store) }
                 } header: {
                     Text("数据同步")

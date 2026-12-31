@@ -17,7 +17,19 @@ import kotlin.uuid.Uuid
 expect fun gzipBackup(bytes: ByteArray, compress: Boolean): ByteArray
 expect fun secureRandomBytes(count: Int): ByteArray
 
-val Game.backupName get() = if (this == Game.MAIMAI) "maimaid" else "chunithmd"
+val Game.backupName get() = when (this) { Game.MAIMAI -> "maimaid"; Game.CHUNITHM -> "chunithmd"; Game.ONGEKI -> "ongekid" }
+
+val legacyBackupGames = setOf(Game.MAIMAI, Game.CHUNITHM)
+
+// RHY1 predates ONGEKI. Restoring it must not remove local ONGEKI data.
+fun Library.retainedForRestore(parts: List<BackupSnapshot>): Library {
+    val replaced = if (parts.any { it.game == Game.ONGEKI.backupName }) Game.entries.toSet() else legacyBackupGames
+    val retained = profiles.filterNot { it.game in replaced }
+    return Library(profiles = retained, plays = retained.flatMap { playsFor(it.id) },
+        favorites = favorites + replaced.associateWith { emptySet<String>() },
+        collections = collections.filterKeys { it !in replaced },
+        collectionItems = collectionItems.filterKeys { it !in replaced })
+}
 
 class BackupImportError(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -31,6 +43,7 @@ object BackupCodec {
     const val MAX_COMPRESSED = 64 * 1024 * 1024
     const val MAX_RAW = 512 * 1024 * 1024
     private const val RHY1 = 0x52485931
+    private const val RHY2 = 0x52485932
     private const val MAGIC = "RHYTHMETA_BACKUP"
     fun sha256(bytes: ByteArray) = bytes.toByteString().sha256().hex()
 
@@ -57,7 +70,7 @@ object BackupCodec {
             val label = SharedMessage.ProfileDetail(index + 1)
             checkBackup(profile.name.isNotBlank() && profile.name.length <= 200, SharedMessage.InvalidName(label))
             checkBackup(profile.avatar.size <= 16 * 1024 * 1024, SharedMessage.AvatarExceeds16Mib(label))
-            checkBackup(Server.entries.any { it.name.equals(profile.server, true) }, SharedMessage.UnsupportedServer(label))
+            checkBackup(Game.entries.single { it.backupName == game }.servers.any { it.name.equals(profile.server, true) }, SharedMessage.UnsupportedServer(label))
         }
         ids(value.playRecords.map { it.id }, SharedMessage.PlayHistoryDetail())
         val collections = ids(value.collections.map { it.id }, SharedMessage.Collections())
@@ -69,7 +82,7 @@ object BackupCodec {
         fun validate(score: BackupScore, label: String) {
             checkBackup(score.profileId in profiles, SharedMessage.ProfileNotFound(label))
             checkBackup(score.chartKey.isNotBlank() && score.chartKey.length <= 1024, SharedMessage.InvalidChartKey(label))
-            checkBackup(score.score in 0..1010000 && score.achievement in 0.0..101.0 && score.dxScore >= 0,
+            checkBackup(score.score in 0..1010000 && score.achievement in 0.0..101.0 && score.dxScore >= 0 && (score.platinum ?: 0) >= 0,
                 SharedMessage.ScoreOutOfRange(label))
             checkBackup(score.constant == 0.0 || score.constant in 1.0..20.0, SharedMessage.InvalidChartConstant(label))
         }
@@ -79,15 +92,15 @@ object BackupCodec {
     }
 
     private fun partitions(data: BufferedSource, rawSize: Long): Map<Game, Int> {
-        checkBackup(rawSize >= 12 && data.readInt() == RHY1, SharedMessage.InvalidRhymesBackupHeader())
-        val mai = data.readInt()
-        val chuni = data.readInt()
-        checkBackup(mai >= 0 && chuni >= 0 && 12L + mai + chuni == rawSize && rawSize > 12,
+        checkBackup(rawSize >= 12, SharedMessage.InvalidRhymesBackupHeader())
+        val magic = data.readInt()
+        checkBackup(magic == RHY1 || (magic == RHY2 && rawSize >= 16), SharedMessage.InvalidRhymesBackupHeader())
+        val games = if (magic == RHY2) listOf(Game.MAIMAI, Game.CHUNITHM, Game.ONGEKI) else listOf(Game.MAIMAI, Game.CHUNITHM)
+        val sizes = games.associateWith { data.readInt() }
+        checkBackup(sizes.values.all { it >= 0 } && sizes.values.any { it > 0 } &&
+            4L + games.size * 4 + sizes.values.sumOf { it.toLong() } == rawSize,
             SharedMessage.InvalidRhymesBackupPartitionSize())
-        return buildMap {
-            if (mai > 0) put(Game.MAIMAI, mai)
-            if (chuni > 0) put(Game.CHUNITHM, chuni)
-        }
+        return sizes.filterValues { it > 0 }
     }
 
     internal fun gamesInHeader(prefix: ByteArray, rawSize: Long): Set<Game> =
@@ -153,14 +166,20 @@ object BackupCodec {
         }
         val mai = part(Game.MAIMAI)
         val chuni = part(Game.CHUNITHM)
-        checkBackup(12L + mai.size + chuni.size <= 16 * 1024 * 1024, SharedMessage.BackupExceedsThe16MibUncompressedLimit())
-        return Buffer().writeInt(RHY1).writeInt(mai.size).writeInt(chuni.size).write(mai).write(chuni).readByteArray()
+        val ongeki = part(Game.ONGEKI)
+        val header = if (ongeki.isEmpty()) 12 else 16
+        checkBackup(header.toLong() + mai.size + chuni.size + ongeki.size <= 16 * 1024 * 1024,
+            SharedMessage.BackupExceedsThe16MibUncompressedLimit())
+        val data = Buffer().writeInt(if (ongeki.isEmpty()) RHY1 else RHY2).writeInt(mai.size).writeInt(chuni.size)
+        if (ongeki.isNotEmpty()) data.writeInt(ongeki.size)
+        return data.write(mai).write(chuni).write(ongeki).readByteArray()
     }
 }
 
 val ResultValue.pointsValue get() = when (this) {
     is ResultValue.Mai -> achievement
     is ResultValue.Chuni -> score.toDouble()
+    is ResultValue.Ongeki -> score.toDouble()
 }
 
 fun CatalogChart.key(song: String, game: Game): String = if (game == Game.MAIMAI)
@@ -169,7 +188,7 @@ fun CatalogChart.key(song: String, game: Game): String = if (game == Game.MAIMAI
 private fun Play.export(owner: String, game: Game): BackupScore {
     val rawDifficulty = when (difficulty) {
         "BAS" -> "basic"; "ADV" -> "advanced"; "EXP" -> "expert"; "MAS" -> "master"
-        "ULT" -> "ultima"; "Re:M" -> "remaster"; else -> difficulty
+        "LUN" -> "lunatic"; "ULT" -> "ultima"; "Re:M" -> "remaster"; else -> difficulty
     }
     val id = songId ?: "manual:$title"
     val key = chartKey ?: CatalogChart(if (chartType == "DX") "dx" else "std", rawDifficulty, constant).key(id, game)
@@ -182,7 +201,8 @@ private fun Play.export(owner: String, game: Game): BackupScore {
         "FDX" -> "fsd"; "FDX+" -> "fsdp"
         else -> sync.orEmpty().lowercase().replace("+", "p")
     }
+    val ongeki = result as? ResultValue.Ongeki
     return BackupScore(owner, key, mai?.achievement ?: 0.0, result.rank.name, dxScore ?: 0, fc,
-        fs, playedAt, (result as? ResultValue.Chuni)?.score ?: 0, clear.orEmpty().lowercase(), id,
-        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType, historyOnly)
+        fs, playedAt, (result as? ResultValue.Chuni)?.score ?: ongeki?.score ?: 0, clear.orEmpty().lowercase(), id,
+        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType, historyOnly, ongeki?.platinum)
 }

@@ -12,7 +12,7 @@ struct ScoreHistorySection: View {
     private enum ScoreHistorySort { case time, score }
     @State private var sort: ScoreHistorySort = .time
     @State private var page = 1
-    private let pageSize = 5
+    private var pageSize: Int { sheet.context.profile.game == .ongeki ? 10 : 5 }
 
     var body: some View {
         let records = history.sorted { sort == .time ? $0.playedAt > $1.playedAt : $0.numericValue > $1.numericValue }

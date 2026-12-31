@@ -34,9 +34,11 @@ import org.rhythmeta.rhymes.ui.catalog.displayTitle
 import org.rhythmeta.rhymes.ui.components.MorphSymbol
 import org.rhythmeta.rhymes.ui.components.format
 import org.rhythmeta.rhymes.ui.home.ratingBrush
+import org.rhythmeta.rhymes.ui.home.ratingGlow
 import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.automaticVersion
 import org.rhythmeta.rhymes.ui.profile.versionLabel
+import org.rhythmeta.rhymes.ui.song.RainbowFive
 import org.rhythmeta.rhymes.ui.song.ScoreBadge
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.dxStarTint
@@ -53,7 +55,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private data class BestEntry(val position: Int, val play: Play, val row: SongRow, val maxDx: Int)
+private data class BestEntry(val position: Int, val play: Play, val row: SongRow, val maxDx: Int, val source: BestPosterEntry)
 
 private fun entries(profile: Profile, catalog: InstalledCatalog?, poster: BestPoster): List<BestEntry> {
     val latest = catalog?.let { profile.versionLabel(it.versions) }
@@ -61,9 +63,9 @@ private fun entries(profile: Profile, catalog: InstalledCatalog?, poster: BestPo
         val song = entry.song
         val row = if (song != null && catalog != null && latest != null) song.asRow(profile, catalog, latest)
             else entry.play.asRow()
-        BestEntry(index + 1, entry.play, row, entry.maxDxScore)
+        BestEntry(index + 1, entry.play, row, entry.maxDxScore, entry)
     }
-    return group(poster.recent) + group(poster.old)
+    return group(poster.recent) + group(poster.old) + group(poster.platinum)
 }
 
 @Composable
@@ -90,7 +92,9 @@ internal fun BestTablePage(
     val poster = remember(profile, catalog, best) { best?.poster(profile, catalog) }
     val all = remember(poster) { poster?.let { entries(profile, catalog, it) }.orEmpty() }
     val recent = all.take(best?.recent?.size ?: 0)
-    val old = all.drop(recent.size)
+    val old = all.drop(recent.size).take(best?.old?.size ?: 0)
+    val platinum = all.drop(recent.size + old.size)
+    val ongeki = game == Game.ONGEKI
     val newLabel = (if (mai) "B" else "N") + settings.recent
     val oldLabel = "B${settings.old}"
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -100,32 +104,35 @@ internal fun BestTablePage(
     val sheet = rememberMochiSheetState()
     val canAct = pageActionGuard(sheet) { exportMenuOpen }
     val toast = rememberMochiToastState()
-    val group = if (tab == 0) recent else old
-    val label = if (tab == 0) newLabel else oldLabel
+    val psList = rememberLazyListState()
+    val group = when (tab) { 2 -> platinum; 1 -> old; else -> recent }
+    val label = when (tab) { 2 -> "P50"; 1 -> oldLabel; else -> newLabel }
+    val state = when (tab) { 2 -> psList; 1 -> oldList; else -> newList }
     RhymesLazyPage(
-        title = appString(R.string.text_best_scores), listState = if (tab == 0) newList else oldList, contentSpacing = 12.dp,
+        title = appString(R.string.text_best_scores), listState = state, contentSpacing = 12.dp,
         navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             MochiBarGroup {
                 MochiBarGroupItem({ if (canAct()) sheet.show() }) {
                     MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = appString(R.string.text_best_settings))
                 }
-                BestExportMenu(profile, catalog, poster, settings, exportMenuOpen,
+                if (!ongeki) BestExportMenu(profile, catalog, poster, settings, exportMenuOpen,
                     { if (!it || canAct()) exportMenuOpen = it }) { toast.show(it) }
             }
         },
     ) {
         item("groups") {
-            val tabs = persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title))
+            val songs = persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title))
+            val tabs = if (ongeki) songs.add(appString(R.string.best_platinum_score)) else songs
             MochiSegmentedControl(tab, { tab = it }, tabs, Modifier.fillMaxWidth())
         }
         if (best == null) {
             item {
-                if (mai && catalog == null) {
+                if ((mai || ongeki) && catalog == null) {
                     val app = LocalContext.current.applicationContext as RhymesApplication
                     val status by app.updates.status(game).collectAsState()
                     if (!status.busy && status.installed == null) {
-                        Text(appString(R.string.text_download_the_maimai_library_in_game_data))
+                        Text(appString(if (ongeki) R.string.text_download_the_song_library_first else R.string.text_download_the_maimai_library_in_game_data))
                         return@item
                     }
                 }
@@ -133,7 +140,10 @@ internal fun BestTablePage(
             }
             return@RhymesLazyPage
         }
-        item("summary") { BestSummary(game, best, recent, old, newLabel, oldLabel, settings) }
+        item("summary") {
+            if (ongeki && poster != null) OngekiSummary(poster)
+            else BestSummary(game, best, recent, old, newLabel, oldLabel, settings)
+        }
         if (group.isEmpty()) item {
             val empty = when {
                 !mai -> appString(R.string.text_no_eligible_scores_for, label)
@@ -146,7 +156,7 @@ internal fun BestTablePage(
         // 同一排名复用卡片，让文字在新旧曲切换时原位过渡。
         items(group, key = { it.position }) { entry ->
             val from = "best:$label:${entry.position}"
-            ScoreListCard(entry.play, entry.row, entry.maxDx, game, from) {
+            ScoreListCard(entry.play, entry.row, entry.maxDx, game, from, entry.source) {
                 if (canAct()) showSong(entry.row.source, from, entry.play.chartType)
             }
         }
@@ -157,6 +167,50 @@ internal fun BestTablePage(
             version = it.version
             preferences.update(it.copy(version = null))
             sheet.hide()
+        }
+    }
+}
+
+@Composable
+private fun OngekiSummary(poster: BestPoster) {
+    val colors = MochiTheme.colorScheme
+    val type = MochiTheme.textStyles
+    val amounts = poster.contributions
+    val total = amounts.sum()
+    val labels = listOf("B50", "N10", "P50")
+    val counts = listOf(poster.old.size, poster.recent.size, poster.platinum.size)
+    val tints = if (colors.isDark) listOf(Color(0xFF8BBEFF), Color(0xFFFF90AE), Color(0xFF52D8C7))
+        else listOf(Color(0xFF326BC2), Color(0xFFC03865), Color(0xFF087E78))
+    Column(Modifier.fillMaxWidth().background(MochiDefaults.groupedContainer(),
+        MochiRoundedRectangle(MochiListDefaults.SectionCorner)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(appString(R.string.text_player_rating), style = type.subhead, color = colors.onSurfaceVariant)
+                Text(Game.ONGEKI.format(poster.rating), style = type.titleLarge.copy(
+                    brush = ratingBrush(Game.ONGEKI, poster.rating), shadow = ratingGlow(Game.ONGEKI, poster.rating, 38),
+                    fontSize = 38.sp, lineHeight = 44.sp,
+                    fontWeight = FontWeight.ExtraBold), maxLines = 1, minFontScale = .7f)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                labels.forEachIndexed { index, label ->
+                    Text("$label  ${Game.ONGEKI.format(amounts[index])}", style = type.subhead, color = tints[index])
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(MochiCapsule).background(colors.onSurface.copy(alpha = .08f))) {
+            amounts.forEachIndexed { index, value ->
+                if (value > 0) Spacer(Modifier.fillMaxHeight().weight(value.toFloat()).background(tints[index]))
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEachIndexed { index, label ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val percent = if (total > 0) amounts[index] * 100 / total else 0.0
+                    Text(appString(R.string.text_rating_share, label, percent), color = tints[index], style = type.footnote, maxLines = 1, minFontScale = .7f)
+                    Text("${counts[index]} / ${label.drop(1)}", style = type.footnote, color = colors.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -244,11 +298,14 @@ private fun StatRow(mai: Boolean, label: String, entries: List<BestEntry>?, tint
 }
 
 @Composable
-internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, from: String, open: () -> Unit) {
+internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, from: String, entry: BestPosterEntry? = null, open: () -> Unit) {
     val colors = MochiTheme.colorScheme
     val type = MochiTheme.textStyles
     val surface = MochiDefaults.groupedContainer()
     val accent = chartColor(game, play.difficulty, colors.isDark)
+    val ps = entry?.takeIf { it.isPlatinum }
+    val points = (play.result as? ResultValue.Ongeki)?.platinum ?: 0
+    val rating = entry?.rating ?: play.rating
     MochiSurface(Modifier.fillMaxWidth().mochiNavSource(from, 18.dp, surface),
         shape = MochiRoundedRectangle(18.dp), color = surface, onClick = open) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -264,14 +321,22 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
                         style = type.body.copy(fontWeight = FontWeight.SemiBold, lineHeight = 21.sp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MochiBlurText(play.result.display(), Modifier.weight(1f, fill = false), style = type.subhead,
+                    MochiBlurText(if (ps != null) "$points / ${ps.platinumMaximum}" else play.result.display(), Modifier.weight(1f, fill = false), style = type.subhead,
                         color = colors.onSurfaceVariant, maxLines = 1, minFontScale = .75f)
-                    ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
+                    if (ps == null) ScoreBadge(play.result.rank.name, rankTint(play.result.rank.name))
+                    else {
+                        val level = OngekiRating.platinumLevel(points, ps.platinumMaximum)
+                        if (level == 6) RainbowFive(dxStarTint(5), badge = true)
+                        else ScoreBadge("$level★", dxStarTint(level))
+                    }
                 }
                 val stars = dxStars(play.dxScore ?: 0, maxDx)
                 val mai = game == Game.MAIMAI
                 val combo = play.combo ?: "AP".takeIf { (play.result as? ResultValue.Mai)?.circleAp == true }
-                if (mai || combo != null || play.sync != null || play.clear != null) {
+                if (ps != null) {
+                    Text("%.2f%%".format(Locale.ROOT, points * 100.0 / ps.platinumMaximum),
+                        style = type.footnote, color = colors.onSurfaceVariant)
+                } else if (mai || combo != null || play.sync != null || play.clear != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (mai) when (play.chartType.lowercase()) {
                             "dx" -> ScoreBadge("DX", if (colors.isDark) Color(0xFFFFB74D) else Color(0xFFE87500))
@@ -291,8 +356,9 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
                     Text(if (play.difficulty == "WE") "WORLD'S END" else "宴", style = type.footnote, color = colors.onSurfaceVariant)
                 }
             } else Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val brush = ratingBrush(game, if (game == Game.MAIMAI) play.rating * 50 else play.rating)
-                MochiBlurText(game.format(play.rating), contentAlignment = Alignment.CenterEnd, style = type.navTitle.copy(brush = brush,
+                val colorRating = if (game == Game.MAIMAI) rating * 50 else entry?.colorRating ?: rating
+                val brush = ratingBrush(game, colorRating)
+                MochiBlurText(game.format(rating), contentAlignment = Alignment.CenterEnd, style = type.navTitle.copy(brush = brush, shadow = ratingGlow(game, colorRating, 23),
                     fontSize = 23.sp, fontWeight = FontWeight.Bold))
                 MochiBlurText(appString(R.string.text_constant_1_f).format(Locale.ROOT, play.constant),
                     contentAlignment = Alignment.CenterEnd, style = type.footnote, color = colors.onSurfaceVariant)

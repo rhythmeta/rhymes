@@ -2,9 +2,9 @@ import SwiftUI
 import Shared
 
 extension Game {
-    var label: String { self == .maimai ? "maimai DX" : "CHUNITHM" }
-    var color: Color { self == .maimai ? .indigo : .orange }
-    var symbol: String { self == .maimai ? "circle.hexagongrid.fill" : "pianokeys" }
+    var label: String { self == .maimai ? "maimai DX" : self == .ongeki ? "ONGEKI" : "CHUNITHM" }
+    var color: Color { self == .maimai ? .indigo : self == .ongeki ? .pink : .orange }
+    var symbol: String { self == .maimai ? "circle.hexagongrid.fill" : self == .ongeki ? "music.note" : "pianokeys" }
 }
 
 extension Server {
@@ -221,7 +221,10 @@ extension VersionIndex {
             throw error
         }
         if replace {
-            baseline.library.profiles.forEach { removeAvatar($0.avatarFile) }
+            let inUse = Set(result.archive.library.profiles.compactMap(\.avatarFile))
+            for name in baseline.library.profiles.compactMap(\.avatarFile) where !inUse.contains(name) {
+                removeAvatar(name)
+            }
         }
     }
 }

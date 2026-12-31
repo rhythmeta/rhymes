@@ -3,22 +3,24 @@ import SwiftUI
 
 struct BestFilters: View {
     let game: Game
+    let catalog: InstalledCatalog?
     let categories: [String]
     @Binding var options: BestOptions
     private var mai: Bool { game == .maimai }
 
+    private var ongeki: Bool { game == .ongeki }
+    private var levels: [String] {
+        BestSettings.companion.difficultyOptions(game: game)
+    }
+
     var body: some View {
         Section {
-            FilterChoices(options: ["BAS", "ADV", "EXP", "MAS", mai ? "Re:M" : "ULT"],
+            FilterChoices(options: levels,
                           selection: $options.difficulties, displayValue: { level in
                 level == "Re:M" ? "Re:MASTER" : BestPosterKt.posterDifficulty(value: level).uppercased()
             }, tint: { ChartInk.filter(BestPosterKt.posterDifficulty(value: $0)) })
-            VStack {
-                LabeledContent(L10n.text("定数区间")) {
-                    Text("\(options.lower, specifier: "%.1f") – \(options.upper, specifier: "%.1f")").monospacedDigit()
-                }
-                LevelRangeSlider(lower: $options.lower, upper: $options.upper, range: 1...BestOptions(game: game).upper)
-            }.disabled(options.difficulties.isEmpty)
+            CatalogLevelRange(game: game, catalog: catalog, lower: $options.lower, upper: $options.upper)
+                .disabled(options.difficulties.isEmpty)
         } header: {
             Text("难度等级")
         } footer: {
@@ -37,7 +39,7 @@ struct BestFilters: View {
             }
         }
         Section(mai ? L10n.text("评级") : "Rank") {
-            FilterChoices(options: ChartDetailsKt.chartRanks.map(\.name), selection: $options.ranks,
+            FilterChoices(options: (ongeki ? OngekiRating.shared.ranks : ChartDetailsKt.chartRanks).map(\.name), selection: $options.ranks,
                 tint: { ChartInk(level: $0, base: scoreRankColor($0)) })
         }
         if mai {
@@ -46,18 +48,22 @@ struct BestFilters: View {
                     displayValue: { $0 + "★" },
                     tint: { ChartInk(level: $0, base: Color(hex: ThemeUtils.dxStarBadgeHex(Int($0) ?? 0, highContrastOnLight: true))) })
             }
+        } else if ongeki {
+            Section("白金星") {
+                FilterChoices(options: (0...5).map(String.init), selection: $options.stars, displayValue: { $0 + "★" })
+            }
         } else {
             Section("CLEAR") {
                 FilterChoices(options: ["CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"],
                               selection: $options.clear)
             }
         }
-        Section(mai ? "FC" : "FULL COMBO") {
-            FilterChoices(options: mai ? ["AP+", "AP", "FC+", "FC"] : ["AJC", "AJ", "FC"],
+        Section(mai ? "FC" : ongeki ? "COMBO" : "FULL COMBO") {
+            FilterChoices(options: mai ? ["AP+", "AP", "FC+", "FC"] : ongeki ? ["AB+", "AB", "FC"] : ["AJC", "AJ", "FC"],
                           selection: $options.combo, tint: { ChartInk(level: $0, base: mai ? ThemeUtils.fcColor($0) : ($0.hasPrefix("FC") ? .green : .orange)) })
         }
-        Section(mai ? "FS" : "FULL CHAIN") {
-            FilterChoices(options: mai ? ["FDX+", "FDX", "FS+", "FS", "SYNC"] : ["金 FC", "铂 FC", "彩 FC"],
+        Section(mai ? "FS" : ongeki ? "FULL BELL" : "FULL CHAIN") {
+            FilterChoices(options: mai ? ["FDX+", "FDX", "FS+", "FS", "SYNC"] : ongeki ? ["FB"] : ["金 FC", "铂 FC", "彩 FC"],
                           selection: $options.sync, tint: { status in
                 ChartInk(level: status, base: mai ? ThemeUtils.fsColor(status) : ScoreStatusBadges.chainColor(status))
             })

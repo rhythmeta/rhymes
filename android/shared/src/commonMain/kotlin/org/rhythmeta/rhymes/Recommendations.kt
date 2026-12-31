@@ -45,6 +45,7 @@ fun InstalledCatalog.recommendations(
                 val rating = when (val result = best?.result) {
                     is ResultValue.Mai -> MaiRating.calculate(constant, result.achievement,
                         best.combo ?: "AP".takeIf { result.circleAp }, rules?.afterCircle == true).toDouble()
+                    is ResultValue.Ongeki -> OngekiRating.technical(constant, result.score, best.combo, best.sync == "FB")
                     is ResultValue.Chuni -> calculateSingleRating(constant, result.score)
                     null -> 0.0
                 }

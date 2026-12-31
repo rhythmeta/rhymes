@@ -30,6 +30,8 @@
 "DX 分数" = "DX score";
 "DX 分数达成率" = "DX achievement";
 "DX 星" = "DX stars";
+"白金分" = "Platinum Score";
+"白金星" = "Platinum stars";
 "DX 星级分布" = "DX STAR DISTRIBUTION";
 "Diving Fish 提供查分与社区数据" = "Diving Fish provides score lookup and community data";
 "FC / AJ 分布" = "FC / AJ distribution";
@@ -409,7 +411,8 @@
 "在水鱼查分器网页中完成授权，rhymes 不会保存你的密码。本机所有档案共用此授权。" = "Authorize on Diving-Fish. rhymes won’t store your password. All profiles on this device share access.";
 "在浏览器中打开授权页面" = "Open Browser";
 "地图图标" = "Map icons";
-"基于 B30 + N20 计算的玩家 Rating" = "Player rating based on B30 + N20";
+"基于 B30 + N20 计算的 Rating" = "Rating based on B30 + N20";
+"基于 B50 + N10 + P50 计算的 Rating" = "Rating based on B50 + N10 + P50";
 "基于 B35 + B15 计算的 DX Rating" = "DX Rating based on B35 + B15";
 "基本信息" = "Basic info";
 "备份到云端" = "Back up to cloud";
@@ -713,6 +716,7 @@
 "杂项" = "Miscellaneous";
 "极" = "極";
 "查看 Best 50 成绩表" = "View Best 50 scores";
+"查看 Best 110 成绩表" = "View Best 110 scores";
 "查看全曲与新曲进度" = "Track all songs and new songs";
 "查看各版本段位考核曲目" = "View Dan exam songs for each version";
 "查看各版本牌子获取进度" = "Version plate progress";
@@ -806,6 +810,7 @@
 "玩家与贡献者" = "Players and contributors";
 "玩家仍在线机台登录中，请结束游戏后稍候再试。" = "Still signed in at the cabinet. End the game and try again later.";
 "理论 B50" = "Theoretical B50";
+"理论 B110" = "Theoretical B110";
 "理论 OP" = "Maximum OP";
 "生成并分享定数表图片" = "Create and share constant chart images";
 "生成日期" = "Generated on";
@@ -1016,3 +1021,7 @@
 "任意服可玩" = "Any server";
 "全部歌曲（含删除曲）" = "All songs (incl. removed)";
 "可在筛选中将「歌曲范围」设为「全部歌曲（含删除曲）」。" = "In filters, set Song availability to “All songs (incl. removed)”.";
+"ongeki_tolerance" = "Each limit assumes a perfect result otherwise. Do not add them together. DAMAGE ignores life and the number of bullets.";
+"ongeki_score_rating" = "Score → Rating";
+"show_unplayable" = "Show unplayable songs";
+"text_this_feature_is_not_yet_available_in" = "This feature is not yet available in rhymes.";

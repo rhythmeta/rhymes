@@ -71,7 +71,7 @@ private fun String.typeLabel() = when (lowercase()) {
 
 internal val difficultyNames = mapOf(
     "BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT", "MAS" to "MASTER",
-    "Re:M" to "Re:MASTER", "ULT" to "ULTIMA",
+    "Re:M" to "Re:MASTER", "ULT" to "ULTIMA", "LUN" to "LUNATIC",
 )
 
 @Composable
@@ -171,7 +171,7 @@ private fun SongDetailContent(
     val userId = session?.user?.id
     val communityAliases = community.searchable(game, userId)
     val submission = remember(game, song?.id, userId) {
-        song?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
+        song?.takeIf { game != Game.ONGEKI }?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
     }
     val settled = rememberMochiNavSettled()
     LaunchedEffect(submission) {
@@ -203,7 +203,7 @@ private fun SongDetailContent(
         title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             if (song != null) MochiBarGroup {
-                visible.firstOrNull()?.let { chart ->
+                if (game != Game.ONGEKI) visible.firstOrNull()?.let { chart ->
                     MochiBarGroupItem(onClick = { if (canAct()) preview(song, chart) }) {
                         Symbol("play", detail.accent, label = appString(R.string.text_chart_preview))
                     }
@@ -240,7 +240,7 @@ private fun SongDetailContent(
             SongAliasSection(submission, approvedCount,
                 { if (canAct()) openAliases() }, { if (canAct()) login() }, scope) { toast.show(it) }
         }
-        if (song != null) item { SongRegions(song, game, detail) }
+        if (song != null && game.servers.size > 1) item { SongRegions(song, game, detail) }
         item { SongSearch(row.title, game, detail) { toast.show(it) } }
         if (types.size > 1) item {
             ChartTypes(types, type) { selected = it }
@@ -287,7 +287,7 @@ private fun SongDetailContent(
                         songId = song?.id,
                         chartKey = key,
                         best = best,
-                        maxDx = (chart.notes?.total ?: 0) * 3,
+                        secondaryMax = chart.secondaryMaximum(game),
                         levelLabel = chart.levelLabel,
                     )
                     sheet.show()
@@ -394,7 +394,7 @@ private fun ChartDetails(
     val brush = chartBrush(level, accent, false)
     val constant = chart.constant?.takeIf { level in difficultyNames && it in 1.0..20.0 }
     val best = remember(scores) { scores.chartSummary() }
-    val maxDx = (chart.notes?.total ?: 0) * 3
+    val secondaryMax = chart.secondaryMaximum(game)
     val label = difficultyNames[level] ?: chart.difficulty.uppercase()
     val stars = chart.levelLabel.orEmpty().count { it == '☆' }.coerceAtMost(5)
     val value = when {
@@ -426,7 +426,7 @@ private fun ChartDetails(
             if (!expanded && best != null) {
                 Column(Modifier.widthIn(max = 144.dp), horizontalAlignment = Alignment.End) {
                     Text(best.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                    StatusBadges(best, maxDx, colors.accent, wrap = true)
+                    StatusBadges(best, secondaryMax, colors.accent, wrap = true)
                 }
                 Spacer(Modifier.width(8.dp))
             }
@@ -436,7 +436,7 @@ private fun ChartDetails(
         }
         MochiBlurVisibility(visible = expanded) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!chart.playable) Text(appString(R.string.text_unplayable_on_this_server), color = colors.accent, style = styles.footnote)
+                if (game.servers.size > 1 && !chart.playable) Text(appString(R.string.text_unplayable_on_this_server), color = colors.accent, style = styles.footnote)
                 if (game == Game.MAIMAI) chart.version?.takeIf { it.isNotBlank() && it != mainVersion }?.let {
                     Text(appString(R.string.text_added_in, versions.badge(game, it)), style = styles.subhead, color = colors.accent)
                 }
@@ -447,9 +447,9 @@ private fun ChartDetails(
                 chart.notes?.let { NoteStatistics(it, game, colors) }
                 if (constant != null) RatingTable(game, constant, best, colors)
                 chart.notes?.let { Tolerance(it, game, colors) }
-                ScoreHistory(scores, game, colors, maxDx, delete)
+                ScoreHistory(scores, game, colors, secondaryMax, delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (constant != null || level in listOf("WE", "宴"))
+                    if (game == Game.ONGEKI || constant != null || level in listOf("WE", "宴"))
                         ChartAction(appString(R.string.text_record_score), "square-pen") { record(constant ?: 0.0, best) }
                     if (collect != null) ChartAction(if (collected) appString(R.string.text_in_collection) else appString(R.string.text_add_to_collection),
                         if (collected) "folder-heart" else "folder-plus", collect)

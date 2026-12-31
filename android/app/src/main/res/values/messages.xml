@@ -434,7 +434,11 @@
     <string name="text_arrange_cards">"整理功能卡片"</string>
     <string name="text_view_best">"查看 Best %1$s 成绩表"</string>
     <string name="text_dx_rating_based_on_b_b">"基于 B%1$s + B%2$s 计算的 DX Rating"</string>
-    <string name="text_player_rating_based_on_b_n">"基于 B%1$s + N%2$s 计算的玩家 Rating"</string>
+    <string name="text_player_rating_based_on_b_n">"基于 B%1$s + N%2$s 计算的 Rating"</string>
+    <string name="text_player_rating_based_on_b_n_p">"基于 B%1$s + N%2$s + P%3$s 计算的 Rating"</string>
+    <string name="best_platinum_score">白金分</string>
+    <string name="best_platinum_stars">白金星</string>
+    <string name="best110_theoretical">理论 B110</string>
     <string name="text_move_earlier">"向前移动"</string>
     <string name="text_move_later">"向后移动"</string>
     <string name="text_widen_by_one_column">"加宽一列"</string>
@@ -848,7 +852,7 @@
     <string name="text_manual_entry">"手动录入"</string>
     <string name="text_song_library">"曲库"</string>
     <string name="text_checking_versions">"正在检查版本…"</string>
-    <string name="text_updating_2_ready">"正在更新 · %1$s / 2 已就绪"</string>
+    <string name="text_updating_2_ready">"正在更新 · %1$s / %2$s 已就绪"</string>
     <string name="text_all_up_to_date">"全部已是最新"</string>
     <string name="text_update_all">"全部更新 · %1$s"</string>
     <string name="text_update_all_detail">"全部更新"</string>
@@ -1072,4 +1076,7 @@
     <string name="import_switch_card">"点击上方档案卡片切换。"</string>
     <string name="song_release_region">歌曲收录版本</string>
     <string name="song_date_region">歌曲收录日期</string>
+    <string name="show_unplayable">显示不可玩歌曲</string>
+    <string name="ongeki_tolerance">各项独立计算，其余均按满分计，不可相加。DAMAGE 仅按扣分计算，不考虑生命值和弹幕数量。</string>
+    <string name="ongeki_score_rating">分数 → 得分</string>
 </resources>

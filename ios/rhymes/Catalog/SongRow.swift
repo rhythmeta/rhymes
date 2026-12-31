@@ -82,9 +82,9 @@ struct SongRow: View {
         plays.lazy.filter { !$0.historyOnly && $0.difficulty == chart.level() && $0.chartType == chart.scoreType(game: game) }
             .map { play -> Double in
                 if let mai = play.result as? ResultValueMai { return mai.achievement }
-                guard let chuni = play.result as? ResultValueChuni else { return 0 }
-                let score = Double(chuni.score)
-                // Map CHUNITHM's 975k–1M ring and 1M–1.01M center onto the shared dot.
+                guard let points = (play.result as? ResultValueOngeki)?.score ?? (play.result as? ResultValueChuni)?.score else { return 0 }
+                let score = Double(points)
+                // Map the 975k–1M ring and 1M–1.01M center onto the shared dot.
                 return score >= 1_000_000 ? 100 + (score - 1_000_000) / 10_000 : 97 + (score - 975_000) * 3 / 25_000
             }.max() ?? 0
     }
@@ -108,7 +108,9 @@ private struct VersionBadge: View {
             .padding(.horizontal, 5).padding(.vertical, 2)
             .foregroundStyle(game == .chunithm ? color(dark ? palette.darkForeground : palette.lightForeground) : maiText)
             .background {
-                if game == .chunithm {
+                if game == .ongeki {
+                    color(dark ? 0x91385F : 0xAC3263)
+                } else if game == .chunithm {
                     color(dark ? palette.darkBackground : palette.lightBackground)
                 } else if split {
                     LinearGradient(stops: [.init(color: .blue, location: 0.5), .init(color: .orange, location: 0.5)],

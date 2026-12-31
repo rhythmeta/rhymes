@@ -7,7 +7,7 @@ struct BestChartSummaryView: View {
 
     var body: some View {
         let mai = sheet.context.profile.game == .maimai
-        let op = mai || sheet.type.lowercased() == "we" ? nil : sheet.ratingLevel.map {
+        let op = sheet.context.profile.game != .chunithm || sheet.type.lowercased() == "we" ? nil : sheet.ratingLevel.map {
             ChartDetailsKt.overPower(constant: $0, score: best?.score ?? 0, combo: best?.fullCombo)
         }
         HStack {
@@ -24,6 +24,8 @@ struct BestChartSummaryView: View {
             Spacer(minLength: 6)
             if mai, let best, best.dxScore > 0 {
                 SongDetailDXScore(dxScore: best.dxScore, maxDxScore: (sheet.total ?? 0) * 3)
+            } else if let platinum = best?.ongeki?.platinum {
+                SongDetailDXScore(dxScore: platinum.intValue, maxDxScore: (sheet.total ?? 0) * 2, platinum: true)
             } else if let op {
                 Text(opNumber(op.earned) + " / " + opNumber(op.maximum) + " OP")
                     .font(.subheadline.monospacedDigit()).multilineTextAlignment(.trailing)

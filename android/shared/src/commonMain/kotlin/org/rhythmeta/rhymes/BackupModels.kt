@@ -128,6 +128,7 @@ data class BackupScore(
     @ProtoNumber(24) val difficulty: String = "",
     @ProtoNumber(25) val chartType: String = "",
     @ProtoNumber(26) val historyOnly: Boolean = false,
+    @ProtoNumber(27) val platinum: Int? = null,
 )
 
 @Serializable

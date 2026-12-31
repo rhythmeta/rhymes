@@ -77,7 +77,7 @@ internal data class ScoreEntryTarget(
     val songId: String?,
     val chartKey: String?,
     val best: Play?,
-    val maxDx: Int,
+    val secondaryMax: Int,
     val levelLabel: String?,
     val scan: ScanReading? = null,
 )
@@ -124,7 +124,12 @@ private val chuniChainChoices = listOf(
     ScoreChoice("金 FC", "金 FC"),
 )
 
-private enum class StatusKind { MaiCombo, MaiSync, ChuniClear, ChuniCombo, ChuniChain }
+private val ongekiComboChoices = listOf(
+    ScoreChoice("无", null), ScoreChoice("FC", "FC"), ScoreChoice("AB", "AB"),
+)
+private val ongekiBellChoices = listOf(ScoreChoice("无", null), ScoreChoice("FB", "FB"))
+
+private enum class StatusKind { OngekiMark, MaiCombo, MaiSync, ChuniClear, ChuniCombo, ChuniChain }
 
 /**
  * 歌曲详情页的记录成绩底部面板。布局与字段顺序沿用旧 maimaid / chunithmd，
@@ -139,22 +144,31 @@ internal fun RecordScoreSheet(
     record: suspend (Play) -> Unit,
 ) {
     val mai = profile.game == Game.MAIMAI
+    val ongeki = profile.game == Game.ONGEKI
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
-    val key = target.key
+    val key = profile.id + ":" + target.key
     val best = target.best
 
     val scan = target.scan
-    val previous = best.takeIf { scan == null }
+    val previous = best.takeIf { scan == null && it?.profileId == profile.id }
+    val previousOngeki = previous?.result as? ResultValue.Ongeki
     val initialAchievement = (scan?.achievement ?: (previous?.result as? ResultValue.Mai)?.achievement)?.let(::formatAchievement).orEmpty()
-    val initialScore = (scan?.score ?: (previous?.result as? ResultValue.Chuni)?.score)?.toString().orEmpty()
+    val initialScore = (scan?.score ?: previousOngeki?.score ?: (previous?.result as? ResultValue.Chuni)?.score)?.toString().orEmpty()
     val initialDx = (scan?.dx ?: previous?.dxScore?.takeIf { it > 0 })?.toString().orEmpty()
-    val initialCombo = normalizeCombo(profile.game, scan?.combo ?: previous?.combo).orEmpty()
-    val initialSync = if (mai) normalizeMaiSync(scan?.sync ?: previous?.sync).orEmpty() else normalizeChuniChain(previous?.sync).orEmpty()
+    val initialCombo = if (ongeki) previous?.combo?.removeSuffix("+").orEmpty()
+        else normalizeCombo(profile.game, scan?.combo ?: previous?.combo).orEmpty()
+    val initialSync = when (profile.game) {
+        Game.MAIMAI -> normalizeMaiSync(scan?.sync ?: previous?.sync)
+        Game.CHUNITHM -> normalizeChuniChain(previous?.sync)
+        Game.ONGEKI -> previous?.sync
+    }.orEmpty()
     val initialClear = normalizeClear(scan?.clear ?: previous?.clear) ?: "CLEAR"
 
     var achievementText by rememberSaveable(key) { mutableStateOf(initialAchievement) }
     var scoreText by rememberSaveable(key) { mutableStateOf(initialScore) }
+    var platinumText by rememberSaveable(key) { mutableStateOf(previousOngeki?.platinum?.toString().orEmpty()) }
+
     var dxText by rememberSaveable(key) { mutableStateOf(initialDx) }
     var combo by rememberSaveable(key) { mutableStateOf(initialCombo) }
     var sync by rememberSaveable(key) { mutableStateOf(initialSync) }
@@ -175,7 +189,7 @@ internal fun RecordScoreSheet(
         dxText.isBlank() -> null
         dxValue == null -> appString(R.string.text_enter_a_valid_dx_score)
         dxValue < 0 -> appString(R.string.text_dx_score_cannot_be_negative)
-        target.maxDx > 0 && dxValue > target.maxDx -> appString(R.string.text_dx_score_cannot_exceed, target.maxDx)
+        target.secondaryMax > 0 && dxValue > target.secondaryMax -> appString(R.string.text_dx_score_cannot_exceed, target.secondaryMax)
         else -> null
     }
     val scoreValue = scoreText.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
@@ -186,8 +200,19 @@ internal fun RecordScoreSheet(
         else -> null
     }
     val parsedScore = scoreValue?.takeIf { it in 0..1_010_000 }
-    val valid = if (mai) parsedAchievement != null && dxError == null else parsedScore != null
+    val maximum = ongeki && parsedScore == OngekiRating.MAX
+    val selectedCombo = if (maximum) "AB+" else combo.ifEmpty { null }
+    val selectedSync = if (maximum) "FB" else sync.ifEmpty { null }
+    val platinum = platinumText.toIntOrNull()
+
+    val platinumMax = target.secondaryMax.takeIf { it > 0 }
+    val platinumError = if (platinumText.isNotEmpty() &&
+        (platinum == null || platinumMax != null && platinum > platinumMax))
+        appString(R.string.text_score_out_of_range, "PLATINUM") else null
+    val valid = if (mai) parsedAchievement != null && dxError == null
+        else parsedScore != null && platinumError == null
     val rank = if (mai) parsedAchievement?.let { ResultValue.Mai(it).rank.name }
+        else if (ongeki) parsedScore?.let { ResultValue.Ongeki(it).rank.name }
         else parsedScore?.let { ResultValue.Chuni(it).rank.name }
 
     fun edited() {
@@ -202,7 +227,6 @@ internal fun RecordScoreSheet(
         scope.launch {
             try {
                 val play = if (mai) {
-                    val selectedCombo = combo.ifEmpty { null }
                     Play(
                         profileId = profile.id,
                         title = target.title,
@@ -229,12 +253,13 @@ internal fun RecordScoreSheet(
                         chartType = target.chartType,
                         constant = target.constant,
                         isNew = target.isNew,
-                        result = ResultValue.Chuni(parsedScore!!),
+                        result = if (ongeki) ResultValue.Ongeki(parsedScore!!, platinum)
+                            else ResultValue.Chuni(parsedScore!!),
                         playedAt = System.currentTimeMillis(),
                         songId = target.songId,
-                        combo = combo.ifEmpty { null },
-                        sync = sync.ifEmpty { null },
-                        clear = clear.ifEmpty { null },
+                        combo = selectedCombo,
+                        sync = selectedSync,
+                        clear = if (ongeki) null else clear.ifEmpty { null },
                         chartKey = target.chartKey,
                     )
                 }
@@ -310,26 +335,6 @@ internal fun RecordScoreSheet(
                         ),
                         error = achievementError,
                     )
-                    MochiTextField(
-                        value = dxText,
-                        onValueChange = { raw ->
-                            acceptedDxScoreInput(raw, target.maxDx)?.let {
-                                if (it != dxText) {
-                                    dxText = it
-                                    edited()
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = if (target.maxDx > 0) appString(R.string.text_dx_score, target.maxDx) else appString(R.string.text_dx_score_detail),
-                        enabled = !busy,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        error = dxError,
-                    )
                 } else {
                     MochiTextField(
                         value = scoreText,
@@ -342,14 +347,37 @@ internal fun RecordScoreSheet(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = appString(R.string.text_score),
+                        placeholder = if (ongeki) "TECHNICAL SCORE" else appString(R.string.text_score),
+                        enabled = !busy,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = if (ongeki) ImeAction.Next else ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        error = scoreError,
+                    )
+                }
+                if (mai || ongeki) {
+                    MochiTextField(
+                        value = if (ongeki) platinumText else dxText,
+                        onValueChange = { raw ->
+                            acceptedPointsInput(raw, target.secondaryMax)?.let {
+                                if (it != (if (ongeki) platinumText else dxText)) {
+                                    if (ongeki) platinumText = it else dxText = it
+                                    edited()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = if (ongeki) "PLATINUM SCORE" + platinumMax?.let { " / $it" }.orEmpty()
+                            else if (target.secondaryMax > 0) appString(R.string.text_dx_score, target.secondaryMax) else appString(R.string.text_dx_score_detail),
                         enabled = !busy,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Done,
                         ),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        error = scoreError,
+                        error = if (ongeki) platinumError else dxError,
                     )
                 }
             }
@@ -362,6 +390,16 @@ internal fun RecordScoreSheet(
                     edited()
                 }
                 ScoreOptionRow("SYNC", "link", maiSyncChoices, sync, StatusKind.MaiSync, !busy) {
+                    sync = it.orEmpty()
+                    edited()
+                }
+            } else if (ongeki) {
+                val choices = if (maximum) listOf(ScoreChoice("AB+", "AB+")) else ongekiComboChoices
+                ScoreOptionRow("COMBO", "sparkles", choices, selectedCombo, StatusKind.OngekiMark, !busy && !maximum) {
+                    combo = it.orEmpty()
+                    edited()
+                }
+                ScoreOptionRow("FULL BELL", "bell", ongekiBellChoices, selectedSync, StatusKind.OngekiMark, !busy && !maximum) {
                     sync = it.orEmpty()
                     edited()
                 }
@@ -390,7 +428,7 @@ internal fun RecordScoreSheet(
             )
         }
 
-        if (best != null) ScoreEntryBestCard(best, target.maxDx, clearTint)
+        if (best != null) ScoreEntryBestCard(best, target.secondaryMax, clearTint)
     }
 }
 
@@ -511,7 +549,7 @@ private fun ScoreOptionRow(
 }
 
 @Composable
-private fun ScoreEntryBestCard(best: Play, maxDx: Int, clearTint: Color) {
+private fun ScoreEntryBestCard(best: Play, secondaryMax: Int, clearTint: Color) {
     MochiListSection(header = appString(R.string.text_current_best)) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -521,7 +559,7 @@ private fun ScoreEntryBestCard(best: Play, maxDx: Int, clearTint: Color) {
                 text = best.result.display(),
                 style = MochiTheme.textStyles.navTitle.copy(fontWeight = FontWeight.Bold),
             )
-            StatusBadges(best, maxDx, clearTint, rank = true, alwaysShowClear = true)
+            StatusBadges(best, secondaryMax, clearTint, rank = true, alwaysShowClear = true, wrap = best.result is ResultValue.Ongeki)
         }
     }
 }
@@ -532,6 +570,7 @@ private fun statusTint(kind: StatusKind, value: String?): Color? {
     val dark = MochiTheme.colorScheme.isDark
     fun tone(darkColor: Long, lightColor: Long) = if (dark) Color(darkColor) else Color(lightColor)
     return when (kind) {
+        StatusKind.OngekiMark -> if (value == "FC") rankTint("A") else rankTint("S")
         StatusKind.MaiCombo -> when (value) {
             "FC", "FC+" -> tone(0xFF33BF33, 0xFF196839)
             "AP", "AP+" -> rankTint("S")
@@ -621,7 +660,7 @@ private fun acceptedAchievementInput(value: String): String? {
     return normalized
 }
 
-private fun acceptedDxScoreInput(value: String, maximum: Int): String? {
+private fun acceptedPointsInput(value: String, maximum: Int): String? {
     if (value.isEmpty()) return value
     if (value.any { it !in '0'..'9' }) return null
     val parsed = value.toIntOrNull() ?: return null

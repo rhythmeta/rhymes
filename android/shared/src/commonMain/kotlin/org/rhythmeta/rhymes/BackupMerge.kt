@@ -78,7 +78,11 @@ fun Library.mergeBackup(
         val separator = if (mai) '|' else ':'
         val raw = chart ?: CatalogChart(key.substringBeforeLast(separator).substringAfterLast(separator),
             key.substringAfterLast(separator), null)
-        val result = if (mai) ResultValue.Mai(score.achievement, score.circleAp) else ResultValue.Chuni(score.score)
+        val result = when (game) {
+            Game.MAIMAI -> ResultValue.Mai(score.achievement, score.circleAp)
+            Game.CHUNITHM -> ResultValue.Chuni(score.score)
+            Game.ONGEKI -> ResultValue.Ongeki(score.score, score.platinum)
+        }
         val combo = when (score.fc.lowercase()) {
             "fullcombo" -> "FC"; "alljustice" -> "AJ"; "alljusticecritical" -> "AJC"
             "fcp" -> "FC+"; "app" -> "AP+"; else -> score.fc.uppercase().ifBlank { null }

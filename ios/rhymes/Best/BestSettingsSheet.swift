@@ -14,7 +14,7 @@ struct BestSettingsSheet: View {
             Section {
                 Toggle(isOn: $options.theoretical) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("理论 B50")
+                        Text(game == .ongeki ? L10n.text("理论 B110") : L10n.text("理论 B50"))
                         Text("显示当前版本的理论最高 Rating").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -32,15 +32,17 @@ struct BestSettingsSheet: View {
                     }.tint(.secondary)
                 }
             }
-            Section {
-                BestCapacitySlider(title: L10n.text("旧曲"), value: $options.old, standard: defaults.old)
-                BestCapacitySlider(title: L10n.text("新曲"), value: $options.recent, standard: defaults.recent)
-            } header: {
-                Text("容量设置")
-            } footer: {
-                Text(L10n.format("当前总计 @1 首", "\(options.old + options.recent)"))
+            if game != .ongeki {
+                Section {
+                    BestCapacitySlider(title: L10n.text("旧曲"), value: $options.old, standard: defaults.old)
+                    BestCapacitySlider(title: L10n.text("新曲"), value: $options.recent, standard: defaults.recent)
+                } header: {
+                    Text("容量设置")
+                } footer: {
+                    Text(L10n.format("当前总计 @1 首", "\(options.old + options.recent)"))
+                }
             }
-            BestFilters(game: game, categories: data.catalog?.filterCategories.filter {
+            BestFilters(game: game, catalog: data.catalog, categories: data.catalog?.filterCategories.filter {
                 !$0.localizedCaseInsensitiveContains("utage") && !$0.contains("宴")
             } ?? [], options: $options)
         }

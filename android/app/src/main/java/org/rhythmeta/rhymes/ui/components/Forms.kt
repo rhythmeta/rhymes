@@ -9,7 +9,7 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import ui.feice.mochi.basic.*
 
-internal val games = listOf("maimai DX", "CHUNITHM")
+internal val games = Game.entries.map { if (it == Game.MAIMAI) "maimai DX" else it.name }
 internal val Server.displayName: String
     get() = when (this) {
         Server.JP -> appString(R.string.text_japan)
@@ -18,7 +18,11 @@ internal val Server.displayName: String
     }
 
 internal fun Game.format(value: Double) =
-    if (this == Game.MAIMAI) value.toInt().toString() else "%.2f".format(Locale.ROOT, value)
+    when (this) {
+        Game.MAIMAI -> value.toInt().toString()
+        Game.CHUNITHM -> "%.2f".format(Locale.ROOT, value)
+        Game.ONGEKI -> "%.3f".format(Locale.ROOT, value)
+    }
 
 @Composable
 internal fun Action(title: String, enabled: Boolean = true, click: () -> Unit) {

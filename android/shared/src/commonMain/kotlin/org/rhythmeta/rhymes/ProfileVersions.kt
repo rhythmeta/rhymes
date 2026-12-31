@@ -11,6 +11,9 @@ class VersionIndex internal constructor(
     internal val maiReleases: List<MaiRelease> = org.rhythmeta.rhymes.maiReleases,
     cnRows: List<CnRelease> = emptyList(),
     cnDates: Map<String, String> = emptyMap(),
+    private val ongekiVersions: List<String> = listOf(
+        "Re:Fresh Act.2", "Re:Fresh", "bright MEMORY", "bright", "R.E.D. PLUS",
+        "R.E.D.", "SUMMER PLUS", "SUMMER", "オンゲキ PLUS", "オンゲキ"),
     private val chuniVersions: List<String> = org.rhythmeta.rhymes.chuniVersions,
     private val chuniCurrent: Map<Server, String> = org.rhythmeta.rhymes.chuniCurrent,
 ) {
@@ -30,6 +33,7 @@ class VersionIndex internal constructor(
     fun options(game: Game): List<String> = when (game) {
         Game.MAIMAI -> maiVersions
         Game.CHUNITHM -> chuniVersions
+        Game.ONGEKI -> ongekiVersions
     }
 
     // Older manual profiles used NEW and MATE PLUS instead of the catalog's raw names.
@@ -41,6 +45,7 @@ class VersionIndex internal constructor(
     }
 
     fun badge(game: Game, version: String): String = when (game) {
+        Game.ONGEKI -> version
         Game.CHUNITHM -> ChuniVersionFormatter.badge(version)
         Game.MAIMAI -> {
             val match = maiReleases.firstOrNull { it.name == version }
@@ -52,6 +57,7 @@ class VersionIndex internal constructor(
 
     // ISO dates keep the legacy cutoff policy independent of the platform calendar.
     fun automatic(game: Game, server: Server, intlCutoff: String): String {
+        if (game == Game.ONGEKI) return ongekiVersions.first()
         if (game == Game.CHUNITHM) return chuniCurrent.getValue(server)
         return when (server) {
             Server.JP -> maiReleases.last().name

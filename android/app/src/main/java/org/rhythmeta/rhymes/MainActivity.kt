@@ -197,10 +197,13 @@ class MainActivity : ComponentActivity() {
                 .collectAsState(initial = null)
             val chuni by remember { updates.status(Game.CHUNITHM).map { it.installed }.distinctUntilChanged() }
                 .collectAsState(initial = null)
-            val catalogs = remember(mai, chuni) {
+            val ongeki by remember { updates.status(Game.ONGEKI).map { it.installed }.distinctUntilChanged() }
+                .collectAsState(initial = null)
+            val catalogs = remember(mai, chuni, ongeki) {
                 buildMap {
                     mai?.let { put(Game.MAIMAI, it) }
                     chuni?.let { put(Game.CHUNITHM, it) }
+                    ongeki?.let { put(Game.ONGEKI, it) }
                 }
             }
             val preferences = remember { ThemePreferences(this@MainActivity) }
@@ -413,10 +416,10 @@ internal fun Rhymes(
         for (player in listOf(profile) + library.profiles.filterNot { it.id == profile.id }) {
             if (player in bests) continue
             val playerCatalog = catalogs[player.game]
-            if (player.game == Game.MAIMAI && playerCatalog == null) continue
+            if (player.game != Game.CHUNITHM && playerCatalog == null) continue
             val computed = withContext(Dispatchers.Default) {
                 val scores = if (player == profile) resolved else library.resolvedFor(player, playerCatalog)
-                val version = player.takeIf { it.game == Game.MAIMAI }
+                val version = player.takeIf { it.game != Game.CHUNITHM }
                     ?.automaticVersion(playerCatalog?.versions ?: VersionIndex.bundled)
                 scores.best(player, playerCatalog, version)
             }

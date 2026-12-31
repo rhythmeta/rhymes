@@ -10,5 +10,5 @@ enum class ImportTarget(val game: Game? = null, val server: Server? = null) {
     WAHLAP(Game.CHUNITHM, Server.CN);
 
     fun accepts(profile: Profile) =
-        (game == null || game == profile.game) && (server == null || server == profile.server)
+        profile.game != Game.ONGEKI && (game == null || game == profile.game) && (server == null || server == profile.server)
 }

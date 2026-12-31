@@ -90,6 +90,7 @@ private suspend fun renderPoster(
         Game.MAIMAI -> checkNotNull(Best50ImageExporter.renderToCache(
             context, poster, profile.name, version, dark, server, avatar, settings,
         ))
+        Game.ONGEKI -> error("ONGEKI score export is unavailable")
         Game.CHUNITHM -> BestTableImageExporter.renderToCache(
             context, poster.old, poster.recent, poster.rating, settings.old, settings.recent,
             settings.filters, version, server,

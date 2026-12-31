@@ -202,6 +202,7 @@ internal fun SongRegions(song: CatalogSong, game: Game, colors: DetailColors) {
     val theme = MochiTheme.colorScheme
     val regions = remember(catalog, song) {
         listOf(Triple(Server.JP, "🇯🇵", appString(R.string.text_region_japan)), Triple(Server.INTL, "🌏", appString(R.string.text_region_intl)), Triple(Server.CN, "🇨🇳", appString(R.string.text_region_china)))
+            .filter { it.first in game.servers }
             .map { (server, flag, name) ->
                 Triple(flag, name, catalog?.songs?.get(server)?.firstOrNull { it.id == song.id }?.playable == true)
             }

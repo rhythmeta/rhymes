@@ -58,7 +58,7 @@ struct SongDetailPage: View {
                 SongDetailHero(song: song, onCopy: copy)
                 VStack(spacing: 20) {
                     SongMetadataSection(song: song, version: version)
-                    SongAliasSection(song: song)
+                    if game != .ongeki { SongAliasSection(song: song) }
                     SongLinksSection(song: song)
                     if game == .maimai && !sheets.isEmpty { chartTypeSection }
                     VStack(spacing: 12) {
@@ -86,7 +86,7 @@ struct SongDetailPage: View {
             }
         }
         .toolbar {
-            if !sheets.isEmpty {
+            if game != .ongeki && !sheets.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("chart.preview.title", systemImage: "play") { previewing = true }
                         .labelStyle(.iconOnly).tint(.primary)

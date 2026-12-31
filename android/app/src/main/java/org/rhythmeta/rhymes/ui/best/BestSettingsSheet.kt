@@ -26,7 +26,7 @@ internal class BestPreferences(context: Context, profile: Profile) {
     private val store = context.getSharedPreferences("best_table", Context.MODE_PRIVATE)
     private val key = "${profile.game}:${profile.id}"
     var settings by mutableStateOf(store.getString(key, null)?.let {
-        runCatching { BestSettings.decode(it) }.getOrNull()
+        runCatching { BestSettings.decode(profile.game, it) }.getOrNull()
     } ?: BestSettings.defaults(profile.game))
         private set
 
@@ -44,6 +44,7 @@ internal fun BestSettingsSheet(
 ) {
     val game = profile.game
     val mai = game == Game.MAIMAI
+    val ongeki = game == Game.ONGEKI
     val defaults = BestSettings.defaults(game)
     var draft by remember { mutableStateOf(initial) }
     val filter = draft.filters
@@ -65,7 +66,8 @@ internal fun BestSettingsSheet(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (catalog != null) MochiListSection {
-            MochiListRow(appString(R.string.best50_theoretical), subtitle = appString(R.string.text_show_the_maximum_rating_for_this_version),
+            MochiListRow(appString(if (ongeki) R.string.best110_theoretical else R.string.best50_theoretical),
+                subtitle = appString(R.string.text_show_the_maximum_rating_for_this_version),
                 onClick = { draft = draft.copy(theoretical = !draft.theoretical) },
                 trailing = { MochiSwitch(draft.theoretical, onCheckedChange = null) })
             OptionRow(appString(R.string.text_game_version), "layers", listOf(appString(R.string.text_auto)) + versions.map { catalog.versions.serverBadge(game, profile.server, it) },
@@ -75,18 +77,18 @@ internal fun BestSettingsSheet(
             if (mai) OptionRow(appString(R.string.text_calculation_constants), "calculator", listOf(appString(R.string.text_default), appString(R.string.text_use_fitted_constants), appString(R.string.text_use_version_constants)),
                 draft.constant.ordinal) { draft = draft.copy(constant = BestConstant.entries[it]) }
         }
-        MochiListSection(header = appString(R.string.text_capacity), footer = appString(R.string.text_total_songs, draft.old + draft.recent)) {
+        if (!ongeki) MochiListSection(header = appString(R.string.text_capacity), footer = appString(R.string.text_total_songs, draft.old + draft.recent)) {
             CapacitySlider(appString(R.string.best50_export_old_title), draft.old) { draft = draft.copy(old = it) }
             CapacitySlider(appString(R.string.best50_export_new_title), draft.recent) { draft = draft.copy(recent = it) }
         }
         MochiListSection(header = appString(R.string.text_difficulty), footer =
             appString(R.string.text_select_a_difficulty_to_filter_by_its)) {
             val names = mapOf("BAS" to "BASIC", "ADV" to "ADVANCED", "EXP" to "EXPERT",
-                "MAS" to "MASTER", "Re:M" to "Re:MASTER", "ULT" to "ULTIMA")
-            val levels = listOf("BAS", "ADV", "EXP", "MAS", if (mai) "Re:M" else "ULT")
+                "MAS" to "MASTER", "Re:M" to "Re:MASTER", "ULT" to "ULTIMA", "LUN" to "LUNATIC")
+            val levels = BestSettings.difficultyOptions(game)
             FilterChoices(levels, filter.difficulties, levels.associateWith { chartColor(game, it, colors.isDark) },
                 label = { names.getValue(it) }) { draft = draft.copy(filters = filter.copy(difficulties = it)) }
-            LevelRange(filter, defaults.filters.maxLevel) { draft = draft.copy(filters = it) }
+            LevelRange(filter, game, catalog) { draft = draft.copy(filters = it) }
         }
         if (catalog != null && catalog.filterCategories.isNotEmpty()) MochiListSection(header = appString(R.string.best50_export_filter_category)) {
             FilterChoices(catalog.filterCategories, filter.categories) { draft = draft.copy(filters = filter.copy(categories = it)) }
@@ -97,10 +99,12 @@ internal fun BestSettingsSheet(
             }
         }
         MochiListSection(header = if (mai) appString(R.string.best50_export_filter_rank) else "Rank") {
-            FilterChoices(chartRanks.map { it.name }, draft.ranks) { draft = draft.copy(ranks = it) }
+            FilterChoices((if (ongeki) OngekiRating.ranks else chartRanks).map { it.name }, draft.ranks) { draft = draft.copy(ranks = it) }
         }
         if (mai) MochiListSection(header = appString(R.string.best50_export_filter_dx_stars)) {
             FilterChoices((0..6).map { it.toString() }, draft.stars, label = { "$it★" }) { draft = draft.copy(stars = it) }
+        } else if (ongeki) MochiListSection(header = appString(R.string.best_platinum_stars)) {
+            FilterChoices((0..5).map { it.toString() }, draft.stars, label = { "$it★" }) { draft = draft.copy(stars = it) }
         } else MochiListSection(header = "CLEAR") {
             FilterChoices(listOf("CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED"), draft.clear) {
                 draft = draft.copy(clear = it)
@@ -108,13 +112,13 @@ internal fun BestSettingsSheet(
         }
         val gold = rankTint("S")
         val goldAccents = if (mai) mapOf("AP" to gold, "AP+" to gold, "FDX" to gold, "FDX+" to gold) else emptyMap()
-        MochiListSection(header = if (mai) "FC" else "FULL COMBO") {
-            FilterChoices(if (mai) listOf("AP+", "AP", "FC+", "FC") else listOf("AJC", "AJ", "FC"), draft.combo, goldAccents) {
+        MochiListSection(header = if (mai) "FC" else if (ongeki) "COMBO" else "FULL COMBO") {
+            FilterChoices(if (mai) listOf("AP+", "AP", "FC+", "FC") else if (ongeki) listOf("AB+", "AB", "FC") else listOf("AJC", "AJ", "FC"), draft.combo, goldAccents) {
                 draft = draft.copy(combo = it)
             }
         }
-        MochiListSection(header = if (mai) "FS" else "FULL CHAIN") {
-            FilterChoices(if (mai) listOf("FDX+", "FDX", "FS+", "FS") else listOf("金 FC", "铂 FC", "彩 FC"), draft.sync, goldAccents) {
+        MochiListSection(header = if (mai) "FS" else if (ongeki) "FULL BELL" else "FULL CHAIN") {
+            FilterChoices(if (mai) listOf("FDX+", "FDX", "FS+", "FS") else if (ongeki) listOf("FB") else listOf("金 FC", "铂 FC", "彩 FC"), draft.sync, goldAccents) {
                 draft = draft.copy(sync = it)
             }
         }

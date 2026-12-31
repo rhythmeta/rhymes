@@ -39,6 +39,12 @@ fun NoteCounts.breakdown(game: Game) = buildList {
     fun note(label: String, count: Int?, weight: Int) {
         if (count != null && count > 0) add(NoteShare(label, count, weight))
     }
+    if (game == Game.ONGEKI) {
+        // OGKR T_TOTAL counts judged notes only. Bells are counted separately.
+        total?.takeIf { it >= 0 }?.let { add(NoteShare("TOTAL", it, 1)) }
+        bell?.takeIf { it >= 0 }?.let { add(NoteShare("BELL", it, 1)) }
+        return@buildList
+    }
     note("TAP", tap, 1)
     note("HOLD", hold, 2)
     note("SLIDE", slide, 3)
@@ -53,8 +59,11 @@ fun NoteCounts.breakdown(game: Game) = buildList {
 
 data class ChartRank(val name: String, val achievement: Double, val score: Int) {
     fun threshold(game: Game) = if (game == Game.MAIMAI) achievement else score.toDouble()
-    fun rating(game: Game, level: Double) = if (game == Game.MAIMAI)
-        MaiRating.calculate(level, achievement).toDouble() else calculateSingleRating(level, score)
+    fun rating(game: Game, level: Double) = when (game) {
+        Game.MAIMAI -> MaiRating.calculate(level, achievement).toDouble()
+        Game.CHUNITHM -> calculateSingleRating(level, score)
+        Game.ONGEKI -> OngekiRating.technical(level, score, null, false)
+    }
 }
 
 val chartRanks = listOf(
@@ -67,10 +76,11 @@ val chartRanks = listOf(
     ChartRank("C", 50.0, 500000), ChartRank("D", 0.0, 0),
 )
 
-val ResultValue.rank get() = chartRanks.first {
+val ResultValue.rank get() = (if (this is ResultValue.Ongeki) OngekiRating.ranks else chartRanks).first {
     when (this) {
         is ResultValue.Mai -> achievement >= it.achievement
         is ResultValue.Chuni -> score >= it.score
+        is ResultValue.Ongeki -> score >= it.score
     }
 }
 
@@ -81,6 +91,15 @@ fun NoteCounts.tolerance(game: Game, rank: ChartRank): List<Int> {
         return listOf(200, 500, 1000).map { (budget / it).coerceAtMost((tap ?: 0).toLong()).toInt() }
     }
     val size = total?.takeIf { it > 0 } ?: return emptyList()
+    if (game == Game.ONGEKI) {
+        // Each limit spends the entire loss budget independently. Life and
+        // the number of bullets on the chart are not part of the score formula.
+        val loss = (OngekiRating.MAX - rank.score).coerceAtLeast(0)
+        fun limit(count: Int, penalty: Int) =
+            (loss.toLong() * count / penalty).coerceAtMost(count.toLong()).toInt()
+        return listOf(limit(size, 95_000), limit(size, 380_000), limit(size, 950_000),
+            bell?.takeIf { it >= 0 }?.let { limit(it, 60_000) } ?: -1, loss / 10)
+    }
     val budget = (1010000L - rank.score) * size
     return listOf(10000, 510000, 1010000).map { (budget / it).coerceAtMost(size.toLong()).toInt() }
 }

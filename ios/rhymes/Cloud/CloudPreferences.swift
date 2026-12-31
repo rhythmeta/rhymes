@@ -38,11 +38,11 @@ struct CloudPreferences {
     private func export(_ game: Game, players: [Profile]) -> GameOptions {
         let scores = "scores.\(game.name)."
         let constants = "constants.\(game.name)."
-        let items = game == .maimai ? "collectibles." : "chunithm.collectibles."
+        let items = game == .maimai ? "collectibles." : game.name.lowercased() + ".collectibles."
         let options = read(constants + "options", fallback: ConstantOptions(filters: SongFilters(game: game)))
         var filters = options.filters
         let maximum = SongFilters(game: game).upper
-        filters.lower = defaults.object(forKey: constants + "lower") as? Double ?? maximum - 1
+        filters.lower = defaults.object(forKey: constants + "lower") as? Double ?? (game == .ongeki ? 1 : maximum - 1)
         filters.upper = defaults.object(forKey: constants + "upper") as? Double ?? maximum
         let profiles = Dictionary(uniqueKeysWithValues: players.map { player in
             let plate = read("plate.\(game.name).\(player.id)", fallback: PlateSelection(game: game))
@@ -95,7 +95,7 @@ struct CloudPreferences {
             filters.lower = 1
             filters.upper = SongFilters(game: game).upper
             save(ConstantOptions(filters: filters, scores: options.scores, special: options.special), constants + "options")
-            let items = game == .maimai ? "collectibles." : "chunithm.collectibles."
+            let items = game == .maimai ? "collectibles." : game.name.lowercased() + ".collectibles."
             defaults.set(options.kind, forKey: items + "kind")
             defaults.set(options.rarity, forKey: items + "rarity")
             defaults.set(options.byName, forKey: items + "byName")

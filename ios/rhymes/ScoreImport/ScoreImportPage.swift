@@ -121,7 +121,7 @@ struct ScoreImportPage: View {
             if session.source == .sgwcmaid || session.source == .sdga { session.cancel() }
             session.clearNotice()
         }
-        .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: target.game, importServer: target.server) }
+        .sheet(isPresented: $creatingProfile) { ProfileEditor(importGame: target.game, importServer: target.server, importingScores: true) }
         .navigationDestination(item: $loginGame) { game in
             if let otogame = session.otogame { OtogameLogin(session: otogame, game: game) }
         }

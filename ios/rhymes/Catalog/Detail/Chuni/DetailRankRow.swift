@@ -9,11 +9,16 @@ struct DetailRankRow: Equatable {
     let rating: Double
     let delta: Double
 
-    static func rows(_ constant: Double) -> [Self] {
-        let ranks = ChartDetailsKt.chartRanks
+    static func rows(_ constant: Double, game: Game = .chunithm, combo: String? = nil, fullBell: Bool = false) -> [Self] {
+        let ranks = game == .ongeki ? OngekiRating.shared.table : ChartDetailsKt.chartRanks
+        let ratings = ranks.map { rank in
+            game == .ongeki
+                ? OngekiRating.shared.technical(constant: constant, score: rank.score, combo: combo, fullBell: fullBell)
+                : rank.rating(game: game, level: constant)
+        }
         return ranks.enumerated().map { index, rank in
-            let rating = rank.rating(game: .chunithm, level: constant)
-            let next = index + 1 < ranks.count ? ranks[index + 1].rating(game: .chunithm, level: constant) : 0
+            let rating = ratings[index]
+            let next = index + 1 < ranks.count ? ratings[index + 1] : (game == .ongeki ? rating : 0)
             return Self(rank: rank.name, score: rank.score, rating: rating, delta: max(0, rating - next))
         }
     }

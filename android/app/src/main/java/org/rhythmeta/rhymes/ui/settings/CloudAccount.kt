@@ -45,7 +45,7 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
-private val clients = listOf("rhymes") + Game.entries.map { it.backupName }
+private val clients = listOf("rhymes") + legacyBackupGames.map { it.backupName }
 
 private fun legacyStatusKey(userId: String, client: String) =
     if (client == "rhymes") null else stringPreferencesKey("legacy_backup_${userId}_$client")
@@ -78,11 +78,11 @@ internal class CloudAccount(private val app: RhymesApplication) {
     private var authTask: CloudTask = CloudTask.Login
     private val backupGames = mutableStateMapOf<String, Set<Game>>()
 
-    // A null result means only one library is installed and the header is still unknown.
+    // A null result means some libraries are missing and the header is still unknown.
     fun canRestore(backup: CloudBackup, installed: Set<Game>): Boolean? = when {
         backup.game != "rhymes" -> installed.any { it.backupName == backup.game }
         installed.isEmpty() -> false
-        installed.size == Game.entries.size -> true
+        installed.containsAll(Game.entries) -> true
         else -> backupGames[backup.sha256]?.let { installed.containsAll(it) }
     }
 
@@ -186,7 +186,7 @@ internal class CloudAccount(private val app: RhymesApplication) {
         val userId = api.session.value?.user?.id ?: return@runTask appString(R.string.text_session_expired_sign_in_again)
         val prefs = app.store.data.first()
         val data = local(prefs[libraryKey])
-        val transferred = Game.entries.map { it.backupName }.filter { client ->
+        val transferred = legacyBackupGames.map { it.backupName }.filter { client ->
             legacyStatusKey(userId, client)?.let { prefs[it] } == "transferred"
         }.toSet()
         val images = data.profiles.mapNotNull { p -> p.avatarFile?.let(avatars::bytes)?.let { p.id to it } }.toMap()
@@ -211,7 +211,8 @@ internal class CloudAccount(private val app: RhymesApplication) {
         val staged = mutableListOf<String>()
         var changes: BindingChanges? = null
         var applyPreferences: (() -> Unit)? = null
-        var merged = if (replace) Library(favorites = Game.entries.associateWith { emptySet() }) else local(baseline)
+        val current = local(baseline)
+        var merged = if (replace) current.retainedForRestore(parts) else current
         try {
             for (part in parts) {
                 val game = Game.entries.single { it.backupName == part.game }
@@ -258,7 +259,10 @@ internal class CloudAccount(private val app: RhymesApplication) {
             throw error
         }
         applyPreferences?.let { withContext(NonCancellable + Dispatchers.Main) { it() } }
-        if (replace) local(baseline).profiles.forEach { avatars.remove(it.avatarFile) }
+        if (replace) {
+            val inUse = merged.profiles.mapNotNull { it.avatarFile }.toSet()
+            current.profiles.mapNotNull { it.avatarFile }.filterNot { it in inUse }.forEach { avatars.remove(it) }
+        }
         withContext(Dispatchers.Main) { backups = backups - completed }
         appString(R.string.text_complete_profiles_plays, if (replace) appString(R.string.text_restore) else appString(R.string.text_merge), merged.profiles.size, merged.plays.count { !it.bestOnly })
     }
@@ -454,7 +458,7 @@ internal fun CloudAccountPage(cloud: CloudAccount, library: Library, back: () ->
         }
         MochiListSection(header = appString(R.string.text_data_sync),
             footer = appString(R.string.text_create_a_rhymes_backup_manually_the_last)) {
-            CloudActionRow(appString(R.string.text_back_up_to_cloud), "cloud-upload", enabled && library.active != null,
+            CloudActionRow(appString(R.string.text_back_up_to_cloud), "cloud-upload", enabled && library.profiles.isNotEmpty(),
                 loading = cloud.active == CloudTask.Backup, onClick = cloud::backup)
             CloudActionRow(appString(R.string.text_refresh_backups), "refresh-cw", enabled,
                 loading = cloud.active == CloudTask.Refresh, onClick = cloud::refresh)
