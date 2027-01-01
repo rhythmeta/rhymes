@@ -201,6 +201,9 @@
     <string name="text_current_best">"目前最佳"</string>
     <string name="best50_export_no_scores">"暫無成績"</string>
     <string name="text_from_perfect">"距滿分 %1$s"</string>
+    <string name="text_delete_score_snapshot">"確定刪除這條成績快照嗎？"</string>
+    <string name="text_score_snapshot">"成績快照"</string>
+    <string name="text_unknown_time">"未知時間"</string>
     <string name="text_play_history">"歷史成績"</string>
     <string name="text_time">"時間"</string>
     <string name="text_achievement">"達成率"</string>

@@ -101,7 +101,9 @@ fun Library.mergeBackup(
             result, score.achievedAt, songId.takeUnless { manual }, score.dxScore.takeIf { it > 0 },
             combo, sync, score.clear.uppercase().ifBlank { null }, score.playCount.takeIf { it > 0 },
             recordId, key, bestOnly = recordId == null,
-            historyOnly = mai && owner.server == Server.CN && recordId != null && score.historyOnly)
+            historyOnly = mai && recordId != null && score.historyOnly &&
+                (owner.server == Server.CN || owner.server == Server.INTL && score.cabinet),
+            cabinet = mai && score.cabinet, usesImportTime = score.usesImportTime)
     }
     // maimaid stored the current best separately from the play log. Its cabinet
     // snapshot can be lower than a past play, even before the first rhymes backup.

@@ -75,6 +75,9 @@ data class Play(
     val bestOnly: Boolean = false,
     // A cabinet replacement superseded this play, but it still belongs in the timeline.
     val historyOnly: Boolean = false,
+    // International cabinet updates supersede previous cabinet scores only.
+    val cabinet: Boolean = false,
+    val usesImportTime: Boolean = false,
 ) {
     init {
         // The x0o0x_ track in maimai has a single ideographic space as both title and ID.
@@ -91,6 +94,16 @@ data class Play(
 }
 
 internal val bestScoreOrder = compareBy<Play>({ it.result.pointsValue }, { it.playCount ?: 0 }, { it.bestOnly }, { it.playedAt })
+
+class ChartHistoryEntry(val play: Play, val isBest: Boolean)
+
+// A snapshot has no reliable play time. Pin it above dated plays and retain
+// the original source for deletion, never the composite chartSummary().
+fun List<Play>.chartHistory(): List<ChartHistoryEntry> {
+    val source = asSequence().filterNot { it.historyOnly }.maxWithOrNull(bestScoreOrder)
+    return sortedWith(compareByDescending<Play> { it.bestOnly }.thenByDescending { it.playedAt })
+        .map { ChartHistoryEntry(it, it === source) }
+}
 
 // Lamps and DX scores are independent personal bests, even when earned on different plays.
 fun List<Play>.chartSummary(): Play? {
@@ -173,6 +186,15 @@ data class Library(
     fun select(id: String): Library {
         require(profiles.any { it.id == id })
         return copy(activeId = id)
+    }
+
+    fun removeChartEntry(play: Play): Library {
+        // resolveSongs may have supplied a song ID for an old manual entry.
+        val index = plays.indexOf(play).let {
+            if (it < 0 && play.songId != null) plays.indexOf(play.copy(songId = null)) else it
+        }
+        if (index < 0) return this
+        return copy(plays = plays.toMutableList().apply { removeAt(index) })
     }
 
     fun record(play: Play): Library {

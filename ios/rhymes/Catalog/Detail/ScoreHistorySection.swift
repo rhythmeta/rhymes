@@ -15,8 +15,8 @@ struct ScoreHistorySection: View {
     private var pageSize: Int { sheet.context.profile.game == .ongeki ? 10 : 5 }
 
     var body: some View {
-        let records = history.sorted { sort == .time ? $0.playedAt > $1.playedAt : $0.numericValue > $1.numericValue }
-        let bestID = records.max { $0.numericValue < $1.numericValue }?.id
+        let deleteTitle: LocalizedStringKey = deleting?.raw.bestOnly == true ? "确定删除这条成绩快照吗？" : "确定删除这条历史成绩吗？"
+        let records = sort == .time ? history : history.sorted { $0.numericValue > $1.numericValue }
         let totalPages = max(1, (records.count + pageSize - 1) / pageSize)
         let validPage = min(page, totalPages)
         let visible = Array(records.dropFirst((validPage - 1) * pageSize).prefix(pageSize))
@@ -44,7 +44,7 @@ struct ScoreHistorySection: View {
             if expanded {
                 VStack(spacing: 0) {
                     ForEach(Array(visible.enumerated()), id: \.element.id) { index, record in
-                        ScoreHistoryRow(sheet: sheet, record: record, isBest: record.id == bestID, alternate: index.isMultiple(of: 2), tint: tint) { deleting = record }
+                        ScoreHistoryRow(sheet: sheet, record: record, alternate: index.isMultiple(of: 2), tint: tint) { deleting = record }
                     }
                     if totalPages > 1 {
                         PageControls(page: $page, totalPages: totalPages)
@@ -54,7 +54,7 @@ struct ScoreHistorySection: View {
             }
         }
         .onChange(of: totalPages) { page = min(page, totalPages) }
-        .confirmationDialog("确定删除这条历史成绩吗？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             if let deleting {
                 Button("删除", role: .destructive) { sheet.remove(deleting, store: store); self.deleting = nil }
             }

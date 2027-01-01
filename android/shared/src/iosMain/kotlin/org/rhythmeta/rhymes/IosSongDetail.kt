@@ -34,6 +34,7 @@ class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: In
         }
     }
 
+    fun history(data: Library, chart: CatalogChart) = scores(data, chart).chartHistory()
     fun summary(rows: List<Play>) = rows.chartSummary()
     fun rank(play: Play) = play.result.rank.name
 
@@ -52,8 +53,8 @@ class IosSongDetail(val profile: Profile, val song: CatalogSong, val catalog: In
     }
 
     fun delete(data: Library, play: Play): Library {
-        val index = data.plays.indexOfFirst { it === play && it.profileId == profile.id && it.songId == song.id && !it.bestOnly }
-        return if (index < 0) data else data.copy(plays = data.plays.filterIndexed { i, _ -> i != index })
+        if (play.profileId != profile.id || play.songId != song.id) return data
+        return data.removeChartEntry(play)
     }
 
     private fun entry(chart: CatalogChart) = SharedChart(song.id, chart.type, chart.difficulty)

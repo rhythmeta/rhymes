@@ -150,7 +150,7 @@ private class OtogameMapper(
                 (tag.isNullOrBlank() || normalize(it.difficulty).filter(Char::isLetterOrDigit) == normalize(tag).filter(Char::isLetterOrDigit))
         }.map { song to it } }.singleOrNull() ?: return null
         val seconds = if (rating) 0L else row.text("play_date")?.toLongOrNull()
-            ?.takeIf { it in 1..Long.MAX_VALUE / 1000 } ?: return null
+            ?.takeIf { it in 1..Long.MAX_VALUE / 1000 } ?: 0L
         val score = row.int("score")
         val dx = if (mai) row.int("deluxe_score") ?: 0 else 0
         val notes = chart.notes?.total ?: 0
@@ -173,7 +173,7 @@ private class OtogameMapper(
             val value = row.int("achievement")?.takeIf { it in 0..1010000 } ?: return null
             ResultValue.Mai(value / 10000.0, combo == "AP" || combo == "AP+")
         } else ResultValue.Chuni(score?.takeIf { it in 0..1010000 } ?: return null)
-        val recordId = if (rating) null else {
+        val recordId = if (rating || seconds == 0L) null else {
             val id = music.text("music_id")?.takeIf { it.isNotBlank() } ?: return null
             val track = if (mai) row.int("track_no") ?: 0 else row.int("track")?.takeIf { it > 0 } ?: return null
             val identity = if (mai) listOf(profile.id.lowercase(), "otogame", id, index, seconds, track,

@@ -839,6 +839,9 @@
 "直接通过这个别名？" = "Approve this alias directly?";
 "相机不可用，仍可从相册选择照片。" = "Camera unavailable. You can still choose a photo.";
 "真段位" = "True Dan";
+"确定删除这条成绩快照吗？" = "Delete this score snapshot?";
+"成绩快照" = "Snapshot";
+"未知时间" = "Unknown time";
 "确定删除这条历史成绩吗？" = "Delete this score from history?";
 "确定退出当前账号吗？本机档案和成绩会保留。" = "Sign out of this account? Profiles and scores on this device will be kept.";
 "确认并录入成绩" = "Confirm and save score";

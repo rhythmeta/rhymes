@@ -204,5 +204,5 @@ private fun Play.export(owner: String, game: Game): BackupScore {
     val ongeki = result as? ResultValue.Ongeki
     return BackupScore(owner, key, mai?.achievement ?: 0.0, result.rank.name, dxScore ?: 0, fc,
         fs, playedAt, (result as? ResultValue.Chuni)?.score ?: ongeki?.score ?: 0, clear.orEmpty().lowercase(), id,
-        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType, historyOnly, ongeki?.platinum)
+        playCount ?: 0, title, constant, isNew, mai?.circleAp == true, difficulty, chartType, historyOnly, ongeki?.platinum, cabinet, usesImportTime)
 }

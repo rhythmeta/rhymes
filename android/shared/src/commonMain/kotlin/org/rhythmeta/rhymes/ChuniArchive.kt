@@ -67,10 +67,10 @@ class ChuniArchive internal constructor(
             val (song, chart) = matcher.match(track.title, level, tag) ?: return null
             val score = number(if (snapshot) "scoreMax" else "score")?.takeIf { it in 0..1_010_000 } ?: return null
             val time = if (snapshot) now else {
-                val date = row.string("userPlayDate")?.trim()?.replace(' ', 'T') ?: return null
+                val date = row.string("userPlayDate")?.trim()?.replace(' ', 'T')
                 // Cabinet timestamps without an explicit offset are in Japan time.
-                val instant = Instant.parseOrNull(date) ?: Instant.parseOrNull(date + "+09:00") ?: return null
-                instant.toEpochMilliseconds().takeIf { it > 0 } ?: return null
+                val instant = date?.let { Instant.parseOrNull(it) ?: Instant.parseOrNull(it + "+09:00") }
+                instant?.toEpochMilliseconds()?.takeIf { it > 0 } ?: 0L
             }
             val clear = if (snapshot) when (number("isSuccess")) {
                 0 -> "FAILED"

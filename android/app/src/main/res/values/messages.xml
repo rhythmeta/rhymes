@@ -191,6 +191,9 @@
     <string name="text_play_count">"%1$s次"</string>
     <string name="text_current_best">"当前最佳"</string>
     <string name="text_from_perfect">"距满分 %1$s"</string>
+    <string name="text_delete_score_snapshot">"确定删除这条成绩快照吗？"</string>
+    <string name="text_score_snapshot">"成绩快照"</string>
+    <string name="text_unknown_time">"未知时间"</string>
     <string name="text_play_history">"历史成绩"</string>
     <string name="text_time">"时间"</string>
     <string name="text_achievement">"达成率"</string>

@@ -92,8 +92,8 @@ struct DetailSheet: Identifiable {
     }
     func history(_ store: AppStore) -> [DetailRecord] {
         guard let data = store.library else { return [] }
-        return context.scores(data: data, chart: chart).filter { !$0.bestOnly }.map {
-            DetailRecord(raw: $0, rank: context.rank(play: $0))
+        return context.history(data: data, chart: chart).map {
+            DetailRecord(raw: $0.play, rank: context.rank(play: $0.play), isBest: $0.isBest)
         }
     }
     func remove(_ record: DetailRecord, store: AppStore) {
@@ -115,6 +115,7 @@ struct DetailSheet: Identifiable {
 struct DetailRecord: Identifiable {
     let raw: Play
     let rank: String
+    var isBest = false
     var id: String { raw.recordId ?? String(describing: ObjectIdentifier(raw)) }
     var playedAt: Int64 { raw.playedAt }
     var playDate: Date { Date(timeIntervalSince1970: Double(playedAt) / 1000) }

@@ -137,7 +137,6 @@ internal class ChartMatcher(val profile: Profile, val catalog: InstalledCatalog,
         } else ResultValue.Chuni(score?.takeIf { it in 0..1010000 } ?: return null)
         val time = if (lxns) row.string("play_time")?.takeIf { it.isNotBlank() } else null
         val date = time?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }?.takeIf { it > 0 }
-        if (!mai && time != null && date == null) return null
         return Play(profile.id, song.title, level, type, chart.constant?.takeIf { it in 1.0..20.0 } ?: 0.0,
             catalog.isNewScore(profile, song, chart, version), result, date ?: now, song.id,
             dx.takeIf { it > 0 }, combo, sync, clear, chartKey = chart.key(song.id, game), bestOnly = date == null)
@@ -156,32 +155,56 @@ class ScoreBatch internal constructor(private val profile: Profile, private val 
         val seen = existing.filterNot { it.bestOnly }.mapTo(hashSetOf(), ::fingerprint)
         val recordIds = existing.mapNotNullTo(hashSetOf()) { it.recordId?.lowercase() }
         val additions = mutableListOf<Play>()
-        val replaced = mutableSetOf<Triple<String, String, String>>()
-        for (play in incoming) {
+        val replaced = mutableSetOf<Play>()
+        val importedAt = Clock.System.now().toEpochMilliseconds()
+        // Dated plays take precedence when both forms occur in one batch.
+        for (row in incoming.sortedBy { it.bestOnly || it.playedAt <= 0 }) {
+            val undated = row.bestOnly || row.playedAt <= 0
+            val play = if (row.playedAt > 0) row else row.copy(playedAt = importedAt)
             val history = histories.getOrPut(play.chart) { mutableListOf() }
-            if (!play.bestOnly) {
-                if (play.recordId != null && !recordIds.add(play.recordId.lowercase())) continue
-                if (!seen.add(fingerprint(play))) continue
-                val record = if (play.recordId != null) play else play.copy(recordId = Uuid.random().toString())
-                history.add(record)
-                additions.add(record)
-            } else {
+            val snapshot = history.firstOrNull { it.bestOnly && it.sameScore(play) }
+            if (play.bestOnly) {
                 val before = history.chartSummary()
-                val after = (history + play).chartSummary()!!
-                if (before != null && before.result.pointsValue == after.result.pointsValue &&
-                    before.dxScore == after.dxScore && before.combo == after.combo &&
-                    before.sync == after.sync && before.clear == after.clear) continue
-                val best = after.copy(bestOnly = true, recordId = null,
-                    playedAt = if (before?.result?.pointsValue == after.result.pointsValue) before.playedAt else after.playedAt)
-                history.removeAll { it.bestOnly }
-                history.add(best)
-                replaced.add(play.chart)
+                if (snapshot == null && before != null && before.sameScore((history + play).chartSummary()!!)) continue
+            } else if (undated && history.any { !it.bestOnly && it.sameScore(play) }) {
+                // Undated play logs can contain lower scores as well as bests.
+                continue
             }
+            if (play.recordId != null && !recordIds.add(play.recordId.lowercase())) continue
+            if (snapshot != null) {
+                replaced.add(snapshot)
+                history.remove(snapshot)
+                if (undated && history.any { !it.historyOnly && it.sameScore(play) }) continue
+            }
+            // A later play log may supply the real date of an imported best.
+            // Never coalesce two dated plays solely because their scores match.
+            val fallback = if (undated) null else history.firstOrNull {
+                it.usesImportTime && !it.historyOnly && it.sameScore(play)
+            }
+            if (!seen.add(fingerprint(play)) && fallback?.playedAt != play.playedAt) continue
+            if (fallback != null) {
+                if (fallback.playedAt != play.playedAt) seen.remove(fingerprint(fallback))
+                replaced.add(fallback)
+                history.remove(fallback)
+            }
+            val record = play.asHistoryRecord(undated, fallback)
+            history.add(record)
+            additions.add(record)
         }
-        val snapshots = replaced.map { chart -> histories.getValue(chart).single { it.bestOnly } }
-        val summary = ImportSummary(fetched, additions.size + snapshots.size, fetched - incoming.size)
-        if (summary.updated == 0) return library to summary
-        val kept = library.plays.filterNot { it.profileId == profile.id && it.bestOnly && it.chart in replaced }
-        return library.copy(plays = kept + snapshots + additions) to summary
+        val summary = ImportSummary(fetched, additions.size, fetched - incoming.size)
+        if (additions.isEmpty() && replaced.isEmpty()) return library to summary
+        val kept = if (replaced.isEmpty()) library.plays else library.plays.filterNot { it in replaced }
+        return library.copy(plays = kept + additions) to summary
     }
 }
+
+internal fun Play.sameScore(other: Play) =
+    result == other.result && dxScore == other.dxScore && combo == other.combo &&
+        sync == other.sync && clear == other.clear && playCount == other.playCount
+
+internal fun Play.asHistoryRecord(undated: Boolean, fallback: Play? = null) = copy(
+    bestOnly = false,
+    usesImportTime = undated,
+    cabinet = cabinet || fallback?.cabinet == true,
+    recordId = recordId ?: fallback?.recordId ?: Uuid.random().toString(),
+)

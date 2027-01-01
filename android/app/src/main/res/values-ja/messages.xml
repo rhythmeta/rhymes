@@ -201,6 +201,9 @@
     <string name="text_current_best">"現在の最高記録"</string>
     <string name="best50_export_no_scores">"記録なし"</string>
     <string name="text_from_perfect">"満点まで %1$s"</string>
+    <string name="text_delete_score_snapshot">"このスコア概要を削除しますか？"</string>
+    <string name="text_score_snapshot">"スコア概要"</string>
+    <string name="text_unknown_time">"日時不明"</string>
     <string name="text_play_history">"プレイ履歴"</string>
     <string name="text_time">"時間"</string>
     <string name="text_achievement">"達成率"</string>

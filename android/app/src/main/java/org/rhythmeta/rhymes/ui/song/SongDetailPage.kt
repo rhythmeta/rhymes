@@ -151,7 +151,6 @@ private fun SongDetailContent(
     }
     val records = remember(history, row) {
         history.filter { if (song != null) it.songId == song.id else it.chart == row.play?.chart }
-            .sortedByDescending { it.playedAt }
     }
     val sheet = rememberMochiSheetState(detents = listOf(MochiSheetDetent.Large))
     val folderSheet = rememberMochiSheetState()
@@ -296,7 +295,8 @@ private fun SongDetailContent(
         }
     }
     pending?.let { chosen ->
-        MochiDialog(visible = confirm, onDismissRequest = { confirm = false }, title = appString(R.string.text_delete_play_record),
+        MochiDialog(visible = confirm, onDismissRequest = { confirm = false },
+            title = appString(if (chosen.bestOnly) R.string.text_delete_score_snapshot else R.string.text_delete_play_record),
             message = "${chosen.title} · ${chosen.result.display()}",
             actions = persistentListOf(
                 MochiDialogAction(appString(R.string.text_cancel), MochiDialogActionRole.Cancel) { confirm = false },
@@ -304,12 +304,7 @@ private fun SongDetailContent(
                     confirm = false
                     scope.launch {
                         try {
-                            save { data ->
-                                val index = data.plays.indexOfFirst {
-                                    (it.songId == null || it.songId == chosen.songId) && it.copy(songId = chosen.songId) == chosen
-                                }
-                                if (index < 0) data else data.copy(plays = data.plays.toMutableList().apply { removeAt(index) })
-                            }
+                            save { data -> data.removeChartEntry(chosen) }
                             if (song == null && records.size == 1) back()
                         } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
                     }

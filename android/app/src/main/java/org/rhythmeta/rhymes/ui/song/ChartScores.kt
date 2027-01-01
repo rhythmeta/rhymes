@@ -178,7 +178,7 @@ private val time = DateTimeFormatter.ofPattern("HH:mm")
 internal fun ScoreHistory(
     scores: List<Play>, game: Game, colors: DetailColors, secondaryMax: Int, delete: (Play) -> Unit,
 ) {
-    val records = remember(scores) { scores.filterNot { it.bestOnly } }
+    val records = remember(scores) { scores.chartHistory() }
     if (records.isEmpty()) return
     val mai = game == Game.MAIMAI
     var byScore by rememberSaveable { mutableStateOf(false) }
@@ -186,8 +186,9 @@ internal fun ScoreHistory(
     val size = if (mai) 5 else 10
     val last = records.lastIndex / size
     val current = page.coerceIn(0, last)
-    val sorted = remember(records) { records.sortedByDescending { it.result.pointsValue } }
-    val display = if (byScore) sorted else records
+    val display = remember(records, byScore) {
+        if (byScore) records.sortedByDescending { it.play.result.pointsValue } else records
+    }
     val theme = MochiTheme.colorScheme
     val styles = MochiTheme.textStyles
     ChartSection(appString(R.string.text_play_history), colors, records.size.toString(), header = { expand ->
@@ -197,18 +198,21 @@ internal fun ScoreHistory(
             expand()
         }
     }) {
-        display.drop(current * size).take(size).forEachIndexed { index, play ->
-            val whenPlayed = Instant.ofEpochMilli(play.playedAt).atZone(ZoneId.systemDefault())
+        display.drop(current * size).take(size).forEachIndexed { index, entry ->
+            val play = entry.play
             val highlight = when {
-                sorted.first() == play -> Modifier.background(colors.accent.copy(alpha = 0.16f))
+                entry.isBest -> Modifier.background(colors.accent.copy(alpha = 0.16f))
                 index % 2 == 1 -> Modifier.background(theme.onSurface.copy(alpha = 0.03f))
                 else -> Modifier
             }
             Row(Modifier.fillMaxWidth().then(highlight).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(71.dp)) {
-                    Text(date.format(whenPlayed), style = styles.footnote.copy(fontWeight = FontWeight.Bold))
-                    Text(time.format(whenPlayed), style = styles.footnote, color = theme.onSurfaceVariant)
+                    val whenPlayed = if (play.bestOnly) null else Instant.ofEpochMilli(play.playedAt).atZone(ZoneId.systemDefault())
+                    Text(whenPlayed?.let(date::format) ?: appString(R.string.text_score_snapshot),
+                        style = styles.footnote.copy(fontWeight = FontWeight.Bold))
+                    Text(whenPlayed?.let(time::format) ?: appString(R.string.text_unknown_time),
+                        style = styles.footnote, color = theme.onSurfaceVariant)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(play.result.display(), style = styles.subhead.copy(fontWeight = FontWeight.Bold))

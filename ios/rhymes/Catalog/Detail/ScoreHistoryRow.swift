@@ -12,7 +12,6 @@ struct ScoreHistoryRow: View {
 
     let sheet: DetailSheet
     let record: DetailRecord
-    let isBest: Bool
     let alternate: Bool
     let tint: AnyShapeStyle
     let onDelete: () -> Void
@@ -21,9 +20,13 @@ struct ScoreHistoryRow: View {
         let date = Date(timeIntervalSince1970: Double(record.playedAt) / 1000)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.dateFormatter.string(from: date))
-                    .font(.caption.bold())
-                Text(date, style: .time).font(.caption).foregroundStyle(.secondary)
+                if record.raw.bestOnly {
+                    Text("成绩快照").font(.caption.bold())
+                    Text("未知时间").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(Self.dateFormatter.string(from: date)).font(.caption.bold())
+                    Text(date, style: .time).font(.caption).foregroundStyle(.secondary)
+                }
             }.frame(width: 70, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(record.displayValue).font(.caption.monospaced().bold()).lineLimit(1).minimumScaleFactor(0.75)
@@ -45,7 +48,7 @@ struct ScoreHistoryRow: View {
             }.buttonStyle(.plain)
         }.padding(.horizontal, 20).padding(.vertical, 8)
             .background {
-                if isBest {
+                if record.isBest {
                     Rectangle().fill(tint.opacity(0.16))
                         .padding(.horizontal, 10).padding(.vertical, 2)
                 } else if alternate { Color.primary.opacity(0.02) }
