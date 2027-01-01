@@ -33,7 +33,7 @@ enum CollectibleVoice: Equatable {
                 try Task.checkCancellation()
                 audio = try AVAudioPlayer(contentsOf: URL(filePath: path))
             case .system(let clip):
-                let path = try await IosCollectibles.shared.localVoice(store: store.chuniCollectibles, voice: clip)
+                let path = try await IosCollectibles.shared.localVoice(store: store.collectibleVoices, voice: clip)
                 try Task.checkCancellation()
                 let data = try await Task.detached { try Self.decode(path) }.value
                 try Task.checkCancellation()

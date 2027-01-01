@@ -55,7 +55,7 @@ struct UnlistedSong: View {
                             CollectibleDetail(player: player, catalog: catalog, item: item)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                if item.isTitle { TitleRibbon(item: item) } else { Text(item.displayName) }
+                                if item.isTitle { TitleRibbon(game: player.game, item: item) } else { Text(item.displayName) }
                                 Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
                                 if item.kind != "trophy", let text = item.condition, !text.isEmpty {
                                     Text(text)
@@ -72,6 +72,6 @@ struct UnlistedSong: View {
         }
         .navigationTitle("歌曲详情")
         .navigationBarTitleDisplayMode(.large)
-        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, index: player.game == .maimai ? nil : store.chuniCollection.index, ref: ref)) ?? [] }
+        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, index: player.game == .chunithm ? store.chuniCollection.index : nil, ref: ref)) ?? [] }
     }
 }

@@ -11,7 +11,11 @@ actor CollectibleImages {
             guard let file = Bundle.main.url(forResource: "114514", withExtension: "png") else { throw URLError(.fileDoesNotExist) }
             return file
         }
-        let game = url.host == "chusandump.rhythmeta.org" ? "chunithm" : "maimai"
+        let game = switch url.host {
+        case "chusandump.rhythmeta.org": "chunithm"
+        case "ongekid-assets.rhythmeta.org": "ongeki"
+        default: "maimai"
+        }
         let folder = URL.applicationSupportDirectory.appending(path: "rhymes/catalogs/\(game)/collectible-images")
             .appending(path: url.deletingLastPathComponent().lastPathComponent)
         let file = folder.appending(path: url.lastPathComponent)
@@ -65,6 +69,8 @@ struct CollectibleArtwork: View {
         switch item.kind {
         case "uiframe": 764 / 140
         case "namePlate": 576 / 228
+        case "card": 768 / 1052
+        case "ogPlate": 1080 / 296
         case "plate": 720 / 116
         case "frame": 1080 / 452
         default: 1
@@ -84,10 +90,13 @@ struct CollectibleArtwork: View {
 struct ArtworkActions: ViewModifier {
     let path: String?
     let toast: DetailToast
+    var render: ((UIImage) -> UIImage?)? = nil
     @State private var artwork: URL?
+    @State private var share: BestShare?
 
     func body(content: Content) -> some View {
         content.contextMenu { imageMenu }
+            .sheet(item: $share) { $0 }
             .task(id: path) {
                 artwork = nil
                 guard let path, let url = URL(string: path) else { return }
@@ -99,18 +108,36 @@ struct ArtworkActions: ViewModifier {
     @ViewBuilder private var imageMenu: some View {
         if let artwork, let image = UIImage(contentsOfFile: artwork.path(percentEncoded: false)) {
             Button("复制图片", systemImage: "doc.on.doc") {
-                UIPasteboard.general.image = image
+                let output = render.map { $0(image) } ?? image
+                guard let output else { toast.show(L10n.text("操作失败")); return }
+                UIPasteboard.general.image = output
                 toast.show(L10n.text("已复制"))
             }
             Button("保存图片", systemImage: "square.and.arrow.down") {
                 Task {
                     do {
-                        try await BestImageExport.saveToAlbum(artwork)
+                        let file = try render.map { try printedFile($0(image)) } ?? artwork
+                        defer { if file != artwork { try? FileManager.default.removeItem(at: file) } }
+                        try await BestImageExport.saveToAlbum(file)
                         toast.show(L10n.text("已保存到相册"))
                     } catch { toast.show(L10n.text("无法保存图片")) }
                 }
             }
-            ShareLink(item: artwork) { Label("分享图片", systemImage: "square.and.arrow.up") }
+            if let render {
+                Button("分享图片", systemImage: "square.and.arrow.up") {
+                    do { share = BestShare(url: try printedFile(render(image))) }
+                    catch { toast.show(L10n.text("分享失败")) }
+                }
+            } else {
+                ShareLink(item: artwork) { Label("分享图片", systemImage: "square.and.arrow.up") }
+            }
         }
+    }
+
+    private func printedFile(_ image: UIImage?) throws -> URL {
+        guard let data = image?.pngData() else { throw CocoaError(.fileWriteUnknown) }
+        let file = URL.temporaryDirectory.appending(path: "ongeki-\(UUID()).png")
+        try data.write(to: file, options: .atomic)
+        return file
     }
 }

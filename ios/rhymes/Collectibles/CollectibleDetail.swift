@@ -11,6 +11,7 @@ struct CollectibleDetail: View {
     @State private var voicePage = 1
     @State private var toast = DetailToast()
     @State private var busy = false
+    @AppStorage("ongeki.collectibles.printMode") private var printMode = 1
     @State private var songs: [IosRelatedSong] = []
     @State private var unlistedSong: CollectibleSong?
     @State private var related: [Collectible] = []
@@ -47,30 +48,111 @@ struct CollectibleDetail: View {
     }
 
     var body: some View {
+        Group {
+            if let card = item.card {
+                cardPage(card)
+            } else {
+                itemList
+            }
+        }
+        .navigationDestination(item: $unlistedSong) { ref in
+            UnlistedSong(player: player, catalog: catalog, ref: ref)
+        }
+        .navigationTitle("收藏品详情")
+        .navigationBarTitleDisplayMode(.large)
+        .modifier(DetailToastModifier(toast: toast))
+        .task(id: audio.playbackID) {
+            await audio.playback(store: store.updates, toast: toast)
+        }
+        .onChange(of: phase) { if phase != .active { audio.play(nil) } }
+        .onDisappear { audio.play(nil) }
+        .task {
+            let index = player.game == .chunithm ? store.chuniCollection.index : nil
+            related = IosCollectibles.shared.related(catalog: catalog, index: index, item: item)
+            songs = (try? await IosCollectibles.shared.songs(catalog: catalog, server: player.server, item: item)) ?? []
+            if !songs.isEmpty {
+                guard let library = store.library else { plays = [:]; return }
+                let history = try? await store.bridge.songHistory(library: library, profile: player)
+                if !Task.isCancelled { plays = history ?? [:] }
+            }
+        }
+    }
+
+    // The rotating card and its shadow need to extend beyond the row bounds.
+    private func cardPage(_ card: OngekiCard) -> some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if item.imageUrl != nil {
+                    PrintedCard(item: item, card: card, printed: printMode != 0, foil: printMode == 2, toast: toast)
+                        .frame(maxWidth: 480)
+                }
+                header
+                    .padding(16)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+                cardInfo(L10n.text("最大攻击力"), card.powerText)
+                cardInfo(L10n.text("技能"), card.skill.summary)
+                cardInfo(L10n.text("超解花技能"), card.enhanced.summary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func cardInfo(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 16)
+            Button { copy(value) } label: {
+                Text(verbatim: value).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private var header: some View {
         let translation = player.game == .chunithm
             ? store.chuniCollection.index?.translation(key: item.key, language: L10n.language) ?? item.translations[L10n.language]
             : item.translations[L10n.language]
-        List {
-            Section {
-                VStack(spacing: 12) {
-                    if isTitle {
-                        Button { copy(item.name) } label: { TitleRibbon(item: item) }
-                    } else {
-                        CollectibleArtwork(item: item)
-                            .frame(maxWidth: ["plate", "frame", "namePlate", "uiframe"].contains(item.kind) ? .infinity : 210)
-                            .modifier(ArtworkActions(path: item.imageUrl, toast: toast))
-                        Button(item.displayName) { copy(item.displayName) }.font(.headline)
-                        if let name = translation?.name, !name.isEmpty, name != item.name {
-                            Button(name) { copy(name) }.font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    Button("ID " + String(item.id)) { copy(String(item.id)) }.font(.subheadline).foregroundStyle(.secondary)
-                }.buttonStyle(.plain).frame(maxWidth: .infinity)
+        return VStack(spacing: 12) {
+            if isTitle {
+                Button { copy(item.name) } label: { TitleRibbon(game: player.game, item: item) }
+            } else {
+                if item.card != nil, item.imageUrl != nil {
+                    Picker(L10n.text("印刷预览"), selection: $printMode) {
+                        Text(L10n.text("原图")).tag(0)
+                        Text(L10n.text("普通印刷")).tag(1)
+                        Text(L10n.text("镭射印刷")).tag(2)
+                    }.pickerStyle(.segmented)
+                } else if !item.textOnly {
+                    CollectibleArtwork(item: item)
+                        .frame(maxWidth: ["plate", "frame", "namePlate", "uiframe", "card", "ogPlate"].contains(item.kind) ? .infinity : 210)
+                        .modifier(ArtworkActions(path: item.imageUrl, toast: toast))
+                }
+                Button(item.displayName) { copy(item.displayName) }.font(.headline)
+                if let name = translation?.name, !name.isEmpty, name != item.name {
+                    Button(name) { copy(name) }.font(.subheadline).foregroundStyle(.secondary)
+                }
             }
+            Button(item.idLabel) { copy(String(item.id)) }.font(.subheadline).foregroundStyle(.secondary)
+        }.buttonStyle(.plain).frame(maxWidth: .infinity)
+    }
+
+    private var itemList: some View {
+        let translation = player.game == .chunithm
+            ? store.chuniCollection.index?.translation(key: item.key, language: L10n.language) ?? item.translations[L10n.language]
+            : item.translations[L10n.language]
+        return List {
+            Section { header }
             if item.kind == "partner" {
                 PartnerSection(id: item.id, store: store.updates.partners, audio: audio)
             }
             if isTitle || ["icon", "characters", "namePlate"].contains(item.kind) { selection() }
+            if !item.voices.isEmpty {
+                VoiceSection(title: item.kind == "profileVoice" ? L10n.text("资料语音") : L10n.text("系统语音"),
+                             voices: item.voices.map(CollectibleVoice.system), labels: item.voiceLabels,
+                             audio: audio, page: $voicePage)
+            }
             if let extra = item.chuni {
                 info(L10n.text("画师"), extra.illustrator, translation?.illustrator)
                 ForEach(extra.variants, id: \.self) { variant in
@@ -116,27 +198,6 @@ struct CollectibleDetail: View {
                 }
                 // Keep the grouped list's corner mask outside the first and last song cards.
                 .listSectionMargins(.horizontal, 0)
-            }
-        }
-        .navigationDestination(item: $unlistedSong) { ref in
-            UnlistedSong(player: player, catalog: catalog, ref: ref)
-        }
-        .navigationTitle("收藏品详情")
-        .navigationBarTitleDisplayMode(.large)
-        .modifier(DetailToastModifier(toast: toast))
-        .task(id: audio.playbackID) {
-            await audio.playback(store: store.updates, toast: toast)
-        }
-        .onChange(of: phase) { if phase != .active { audio.play(nil) } }
-        .onDisappear { audio.play(nil) }
-        .task {
-            let index = player.game == .maimai ? nil : store.chuniCollection.index
-            related = IosCollectibles.shared.related(catalog: catalog, index: index, item: item)
-            songs = (try? await IosCollectibles.shared.songs(catalog: catalog, server: player.server, item: item)) ?? []
-            if !songs.isEmpty {
-                guard let library = store.library else { plays = [:]; return }
-                let history = try? await store.bridge.songHistory(library: library, profile: player)
-                if !Task.isCancelled { plays = history ?? [:] }
             }
         }
     }

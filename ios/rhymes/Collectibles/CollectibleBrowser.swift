@@ -20,8 +20,8 @@ struct CollectibleBrowser: View {
     init(player: Profile) {
         self.player = player
         let chuni = player.game == .chunithm
-        let key = chuni ? "chunithm.collectibles." : "collectibles."
-        _kind = AppStorage(wrappedValue: chuni ? "trophy" : "title", key + "kind")
+        let key = player.game == .ongeki ? "ongeki.collectibles." : (chuni ? "chunithm.collectibles." : "collectibles.")
+        _kind = AppStorage(wrappedValue: player.game == .ongeki ? "card" : (chuni ? "trophy" : "title"), key + "kind")
         _text = AppStorage(wrappedValue: "", key + "query")
         _rarity = AppStorage(wrappedValue: "", key + "rarity")
         _byName = AppStorage(wrappedValue: false, key + "byName")
@@ -33,7 +33,24 @@ struct CollectibleBrowser: View {
                                           ("systemVoice", L10n.text("系统语音")), ("uiframe", L10n.text("界面边框"))]
     private static let chuniTiers = [("", L10n.text("全部")), ("normal", L10n.text("普通")), ("aj", "AJ"),
                                      ("character", L10n.text("角色")), ("version", L10n.text("版本")), ("other", L10n.text("其他"))]
-    private var categories: [(String, String)] { chuni ? Self.chuniCategories : Self.categories }
+    private var categories: [(String, String)] {
+        if player.game == .ongeki {
+            return [("card", L10n.text("卡片")), ("title", L10n.text("称号")), ("ogPlate", L10n.text("姓名框")),
+                    ("costume", L10n.text("服装")), ("attachment", L10n.text("配饰")), ("navVoice", L10n.text("系统语音")),
+                    ("profileVoice", L10n.text("资料语音"))]
+        }
+        return chuni ? Self.chuniCategories : Self.categories
+    }
+
+    private var rarityOptions: [(String, String)] {
+        if kind == "card" { return [("", L10n.text("全部"))] + ["N", "R", "SR", "SR+", "SSR"].map { ($0, $0) } }
+        if player.game == .ongeki {
+            var options = Self.tiers.filter { $0.0 != "Bronze" }
+            options.insert(("Platinum", L10n.text("白金")), at: 3)
+            return options
+        }
+        return chuni ? Self.chuniTiers : Self.tiers
+    }
     @State private var loaded = false
     @State private var results: [Collectible]?
     private static let categories = [("title", L10n.text("称号")), ("icon", L10n.text("头像")), ("plate", L10n.text("姓名框")),
@@ -59,7 +76,7 @@ struct CollectibleBrowser: View {
                 ProgressView(L10n.text("正在读取曲库"))
             } else {
                 ContentUnavailableView {
-                    Label("请先下载或更新 maimai 曲库", systemImage: "square.stack")
+                    Label(player.game == .ongeki ? L10n.text("请先下载或更新 ONGEKI 曲库") : L10n.text("请先下载或更新 maimai 曲库"), systemImage: "square.stack")
                 } actions: {
                     NavigationLink(L10n.text("静态数据")) { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
@@ -104,7 +121,7 @@ struct CollectibleBrowser: View {
         let query = CollectibleQuery(kind: kind, text: text, rarity: rarity.isEmpty ? nil : rarity,
                                      byName: byName, ascending: ascending)
         let category = categories.first { $0.0 == kind }?.1 ?? ""
-        let wide = ["title", "plate", "frame", "trophy", "namePlate", "uiframe"].contains(kind)
+        let wide = ["ogPlate", "profileVoice", "costume", "title", "plate", "frame", "trophy", "namePlate", "uiframe"].contains(kind)
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: PageTabLayout.spacing) {
@@ -113,9 +130,9 @@ struct CollectibleBrowser: View {
                             Task { await store.chuniCollection.load(store.updates.chuniCollectibles) }
                         }.font(.subheadline)
                     }
-                    if kind == "trophy" || kind == "title" {
+                    if kind == "trophy" || kind == "title" || kind == "card" {
                         Picker(chuni ? L10n.text("称号分类") : L10n.text("稀有度"), selection: $rarity) {
-                            ForEach(chuni ? Self.chuniTiers : Self.tiers, id: \.0) { tier in
+                            ForEach(rarityOptions, id: \.0) { tier in
                                 Text(tier.1).tag(tier.0)
                             }
                         }.pickerStyle(.segmented)
@@ -133,12 +150,12 @@ struct CollectibleBrowser: View {
                                         } label: {
                                             VStack(alignment: .leading, spacing: 5) {
                                                 if item.isTitle {
-                                                    TitleRibbon(item: item)
+                                                    TitleRibbon(game: player.game, item: item)
                                                 } else {
-                                                    CollectibleArtwork(item: item)
-                                                    Text(item.displayName).font(.subheadline).lineLimit(1)
+                                                    if !item.textOnly { CollectibleArtwork(item: item) }
+                                                    Text(item.displayName).font(.subheadline).lineLimit(item.textOnly || item.card != nil ? 2 : 1)
                                                 }
-                                                Text(verbatim: "ID \(item.id)").font(.footnote).foregroundStyle(.secondary)
+                                                Text(verbatim: item.idLabel).font(.footnote).foregroundStyle(.secondary)
                                             }
                                             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                                             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))

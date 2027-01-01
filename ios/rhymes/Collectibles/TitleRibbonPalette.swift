@@ -41,6 +41,7 @@ struct TitleRibbonPalette {
         switch rarity {
         case "Bronze": bronze
         case "Silver": silver
+        case "Platinum": Self("526389", "8ECBE8", "F3FFFF", "ACEEE8")
         case "Gold": gold
         case "Rainbow": rainbow
         default: normal
