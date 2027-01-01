@@ -61,6 +61,7 @@ import org.rhythmeta.rhymes.preview.chuni.HudTitle
 import org.rhythmeta.rhymes.preview.mai.*
 import org.rhythmeta.rhymes.preview.mai.render.ChartRenderer
 import org.rhythmeta.rhymes.preview.mai.render.TempoPainter
+import org.rhythmeta.rhymes.preview.ongeki.OngekiRenderer
 import org.rhythmeta.rhymes.ui.collectibles.CollectibleImages
 import org.rhythmeta.rhymes.ui.collectibles.trophyImageBytes
 import org.rhythmeta.rhymes.ui.components.Symbol
@@ -76,20 +77,33 @@ import ui.feice.mochi.theme.MochiTheme
 // Lazy list items can leave composition while settings are expanded. Keep costly
 // analysis and renderer preparation scoped to the loaded difficulty.
 internal class PreviewVisuals(private val data: PreviewData) {
+    // Keep the same 奏華 rank (BpRankTableRecord 22) across inline and full screen.
+    val ongekiBattlePoint by lazy { kotlin.random.Random.nextInt(17_000, 19_000) }
     val maiRenderer by lazy { ChartRenderer() }
-    val analysis = (data as? PreviewData.Chuni)?.let { it.chart.analysis(it.duration) }
+    val analysis = (data as? PreviewData.Vorbis)?.let { it.chart.analysis(it.duration) }
     val density by lazy {
         when (val source = data) {
             is PreviewData.Mai -> ChartDensityData.from(source.chart.notes, source.duration.toDouble())
-            is PreviewData.Chuni -> ChartDensityData.from(requireNotNull(analysis).density)
+            is PreviewData.Ongeki -> ChartDensityData.ongeki(source.field, source.duration.toDouble())
+            is PreviewData.Vorbis -> ChartDensityData.from(requireNotNull(analysis).density)
         }
     }
     val rhythm by lazy {
         when (val source = data) {
             is PreviewData.Mai -> ChartRhythmData.from(source.chart, source.timeline)
-            is PreviewData.Chuni -> ChartRhythmData.from(requireNotNull(analysis))
+            is PreviewData.Ongeki -> ChartRhythmData.ongeki(source.field, requireNotNull(analysis))
+            is PreviewData.Vorbis -> ChartRhythmData.from(requireNotNull(analysis))
         }
     }
+
+    private val mirroredDensity by lazy {
+        ChartDensityData.ongeki((data as PreviewData.Ongeki).field, data.duration.toDouble(), true)
+    }
+    private val mirroredRhythm by lazy {
+        ChartRhythmData.ongeki((data as PreviewData.Ongeki).field, requireNotNull(analysis), true)
+    }
+    fun density(mirror: Boolean) = if (mirror && data is PreviewData.Ongeki) mirroredDensity else density
+    fun rhythm(mirror: Boolean) = if (mirror && data is PreviewData.Ongeki) mirroredRhythm else rhythm
 
     private data class StageKey(val art: ChartArt, val width: Float, val height: Float, val name: String, val rating: Double)
     private var stage: Pair<StageKey, ChuniRenderer>? = null
@@ -143,13 +157,18 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
         }
     }
     val appearance = profile.previewAppearance.takeIf { game == Game.CHUNITHM }
-    val namePlate = rememberPreviewBitmap(appearance?.namePlateUrl, sampleSize = 1)
+    val ogPlate = remember(catalog, profile.previewAppearance, game) {
+        if (game == Game.ONGEKI) catalog?.collectibles?.firstOrNull {
+            it.kind == "ogPlate" && it.id == (profile.previewAppearance?.namePlateId ?: 1)
+        }?.imageUrl else null
+    }
+    val namePlate = rememberPreviewBitmap(ogPlate ?: appearance?.namePlateUrl, sampleSize = 1)
     // The character occupies an 82 × 82 slot. Decode 1080px portraits once at quarter size.
     val character = rememberPreviewBitmap(appearance?.characterUrl, sampleSize = 4)
     val playerArt = remember(hudTitle.value, namePlate, character) {
         HudPlayerArt(hudTitle.value, namePlate, character)
     }
-    val options = remember(game) { PreviewOptions(context, game == Game.MAIMAI) }
+    val options = remember(game) { PreviewOptions(context, game) }
     val toast = rememberMochiToastState()
     val scope = rememberCoroutineScope()
     val activity = LocalContext.current
@@ -161,7 +180,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     var track by remember(song) { mutableStateOf<String?>(null) }
     var error by remember(song, index, retry) { mutableStateOf<Exception?>(null) }
     val model = catalog?.covers?.get(song.imageName)?.model?.collectAsState()?.value
-    val jacket = model?.takeIf { it.startsWith("/") }
+    val jacket = model?.takeIf { game == Game.ONGEKI || it.startsWith("/") }
     var art by remember(song) { mutableStateOf<ChartArt?>(null) }
     var artError by remember(song, retry) { mutableStateOf(false) }
     LaunchedEffect(song, retry, jacket) {
@@ -178,7 +197,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
             if (choices.isEmpty()) {
                 choices = repository.options(game, song, initial.type)
                 if (index !in choices.indices) {
-                    index = choices.lastIndex
+                    index = choices.indexOfFirst { it.sheet === initial }.takeIf { game == Game.ONGEKI && it >= 0 } ?: choices.lastIndex
                     return@LaunchedEffect
                 }
             }
@@ -191,10 +210,10 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     val engine = rememberPreviewEngine(game, track)
     val clock = remember(data, engine) { data?.let { PreviewPlayback(it, engine) } }
     if (!artError) clock?.Bind(options, repository)
-    LaunchedEffect(options.m, options.c) { options.save() }
+    LaunchedEffect(options.m, options.c, options.ongekiSpeed) { options.save() }
 
     if (full && clock != null && !artError) {
-        Fullscreen({ full = false }) {
+        Fullscreen(options.ongeki, { full = false }) {
             PreviewStage(clock, options, profile, rating, art, jacket, playerArt) { full = false }
         }
     } else RhymesCompactLazyPage(
@@ -253,16 +272,17 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
         } else {
             item { PreviewStage(clock, options, profile, rating, art, jacket, playerArt) }
             item { Transport(clock, options) { full = true } }
-            item { Density(clock, false) }
+            item { Density(clock, false, mirror = options.ongeki && options.c.mirror) }
             item {
                 val scale = options.rhythm / if (options.keep) options.speed * (if (!options.mai && clock.boost) 1.5f else 1f) else 1f
-                ChartRhythmTimeline(data = clock.visuals.rhythm,
+                ChartRhythmTimeline(data = clock.visuals.rhythm(options.ongeki && options.c.mirror),
                     positionMs = { clock.position }, speedScale = scale, isPlaying = clock.playing)
             }
             item { ChartDensityLegend(clock.visuals.density.style) }
             if (clock.audioError || clock.data.track == null) item {
                 MochiListSection {
                     if (clock.audioError) MochiListRow(appString(R.string.text_audio_failed_to_load_tap_to_retry), onClick = { clock.attempt++ })
+                    else if (clock.data is PreviewData.Ongeki) MochiListRow(appString(R.string.text_no_music_track))
                     else MochiListRow(appString(R.string.text_no_audio))
                 }
             }
@@ -273,7 +293,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
 }
 
 @Composable
-private fun Fullscreen(exit: () -> Unit, stage: @Composable () -> Unit) {
+private fun Fullscreen(portrait: Boolean, exit: () -> Unit, stage: @Composable () -> Unit) {
     val activity = LocalActivity.current
     val view = LocalView.current
     BackHandler(onBack = exit)
@@ -281,7 +301,7 @@ private fun Fullscreen(exit: () -> Unit, stage: @Composable () -> Unit) {
         val previous = activity?.requestedOrientation
         val controller = activity?.let { WindowCompat.getInsetsController(it.window, view) }
         val behavior = controller?.systemBarsBehavior
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.requestedOrientation = if (portrait) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
@@ -305,6 +325,8 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
         if (reveal != 0 && !clock.scrubbing) { delay(2500); reveal = 0 }
     }
     val frame = when {
+        full && options.ongeki -> Modifier.aspectRatio(OngekiRenderer.ASPECT_RATIO, matchHeightConstraintsFirst = true)
+        options.ongeki -> Modifier.fillMaxWidth().aspectRatio(OngekiRenderer.ASPECT_RATIO)
         full && options.mai -> Modifier.fillMaxSize()
         full -> Modifier.aspectRatio(16f / 9f)
         options.mai -> Modifier.fillMaxWidth().aspectRatio(1f)
@@ -317,6 +339,9 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
     BoxWithConstraints(frame.background(Color.Black), contentAlignment = Alignment.Center) {
         when (val data = clock.data) {
             is PreviewData.Mai -> MaiStage(data, clock, options, jacket, full)
+            is PreviewData.Ongeki -> key(data) {
+                OngekiStage(data, clock, options, profile, rating, jacket, playerArt.namePlate)
+            }
             is PreviewData.Chuni -> if (art != null) {
                 val name = profile.name
                 val current by rememberUpdatedState(options.c)
@@ -366,7 +391,7 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
                 }
             } finally { clock.finish() }
         })
-        if (clock.waiting || (!options.mai && art == null)) MochiActivityIndicator()
+        if (clock.waiting || (clock.data is PreviewData.Chuni && art == null)) MochiActivityIndicator()
         else if (!clock.playing && !clock.scrubbing) MochiBarIconButton(clock::toggle) {
             Symbol("play", size = 32, label = appString(R.string.text_play))
         }
@@ -386,7 +411,8 @@ private fun PreviewStage(clock: PreviewPlayback, options: PreviewOptions, profil
                     )
                 }
                 Density(clock, true, inset.background(mask)
-                    .padding(start = 16.dp, end = exitTargetSize, top = 32.dp, bottom = 6.dp)) { reveal++ }
+                    .padding(start = 16.dp, end = exitTargetSize, top = 32.dp, bottom = 6.dp),
+                    mirror = options.ongeki && options.c.mirror) { reveal++ }
             }
         }
         if (clock.boost || (BuildConfig.DEBUG && clock.progress != null && (!full || (!options.mai && reveal == 0 && !clock.scrubbing)))) {
@@ -452,9 +478,9 @@ private fun MaiStage(data: PreviewData.Mai, clock: PreviewPlayback, options: Pre
 }
 
 @Composable
-private fun Density(clock: PreviewPlayback, full: Boolean, modifier: Modifier = Modifier, reveal: () -> Unit = {}) {
+private fun Density(clock: PreviewPlayback, full: Boolean, modifier: Modifier = Modifier, mirror: Boolean = false, reveal: () -> Unit = {}) {
     ChartDensityTimeline(
-        data = clock.visuals.density,
+        data = clock.visuals.density(mirror),
         positionMs = { clock.position },
         onScrubStart = { reveal(); clock.scrub(it) },
         onScrub = clock::scrub,

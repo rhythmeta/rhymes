@@ -64,6 +64,7 @@ class PreviewChart internal constructor(
     records: List<ChartNote>,
     val stars: Int?,
     val version: String,
+    lastEventMs: Float = 0f,
 ) {
     val sounds: List<ChartSound> by lazy { ChartSounds.build(records, timeline) }
 
@@ -80,8 +81,10 @@ class PreviewChart internal constructor(
 
     fun scoreAt(combo: Int) = (combo * 1_010_000L / judgments.size.coerceAtLeast(1)).toInt()
 
-    val durationMs = notes.maxOf { it.points.last().ms }.toInt() + 1500
+    val durationMs = maxOf(lastEventMs, notes.maxOf { it.points.last().ms }).toInt() + 1500
     val bars = timeline.measureTicks(durationMs).map(timeline::timeAt)
+    internal fun tempoAtTick(tick: Int) = timeline.bpmAt(timeline.timeAt(tick).toDouble())
+    fun timeAtTick(tick: Int) = timeline.timeAt(tick)
     fun firstBarAfter(ms: Float) = bars.firstAfter(ms) { it }
     fun analysis(duration: Float) = ChartAnalysis(notes, judgments, timeline, duration)
     fun distanceAt(ms: Float) = timeline.adjust(0f, ms, 0)

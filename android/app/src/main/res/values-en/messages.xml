@@ -186,6 +186,7 @@
     <string name="text_could_not_load_chart">"Could not load chart"</string>
     <string name="text_try_again_later">"Try again later."</string>
     <string name="text_audio_failed_to_load_tap_to_retry">"Audio failed to load. Tap to retry."</string>
+    <string name="text_no_music_track">"No music track available. Only chart sound effects will play."</string>
     <string name="text_no_audio">"No audio"</string>
     <string name="text_play">"Play"</string>
     <string name="text_exit_fullscreen">"Exit fullscreen"</string>

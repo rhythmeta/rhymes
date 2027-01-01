@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.preview
 
+import org.rhythmeta.rhymes.preview.ongeki.OngekiInput
+import org.rhythmeta.rhymes.preview.ongeki.OngekiField
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,6 +69,8 @@ internal data class RhythmStep(
     val launchMs: Double = 0.0,
     /** Holds trail above the dot, slides below it. */
     val lineSide: DurationLineSide = DurationLineSide.NONE,
+    val inputs: List<Color> = emptyList(),
+    val sustains: List<Pair<Color, Double>> = emptyList(),
 )
 
 /** A BPM change point already resolved to chart time. */
@@ -85,6 +89,7 @@ internal class ChartRhythmData private constructor(
     val measureTicks: List<Double>,
     private val bpmMarks: List<BpmMark> = emptyList(),
     val analysis: ChartAnalysis? = null,
+    val ongeki: Boolean = false,
 ) {
     /** BPM in effect at [timeMs], following the chart's own BPM events. */
     fun bpmAt(timeMs: Double): Double {
@@ -105,6 +110,21 @@ internal class ChartRhythmData private constructor(
     }
 
     companion object {
+        fun ongeki(field: OngekiField, analysis: ChartAnalysis, mirror: Boolean = false): ChartRhythmData {
+            val divisions = analysis.steps.associate { it.timeMs to it.divisor }
+            val steps = field.keys.filter { it.t >= 0 && OngekiInput.of(it, mirror) != null }
+                .groupBy { it.t.toDouble() }.map { (time, keys) ->
+                    val inputs = keys.sortedBy { if (mirror) -it.x else it.x }.map { requireNotNull(OngekiInput.of(it, mirror)).tint }
+                    val holds = keys.filter { it.end > it.t }.map {
+                        requireNotNull(OngekiInput.of(it, mirror)).tint to it.end.toDouble()
+                    }
+                    RhythmStep(time, divisions[time] ?: 1.0, inputs.first(), noteCount = inputs.size,
+                        durationMs = (holds.maxOfOrNull { it.second } ?: time) - time,
+                        inputs = inputs, sustains = holds)
+                }
+            return ChartRhythmData(steps, analysis.measureTicks, analysis = analysis, ongeki = true)
+        }
+
         fun from(data: ChartAnalysis) = ChartRhythmData(
             steps = data.steps.map { RhythmStep(it.timeMs, it.divisor, it.kind.color(), noteCount = it.noteCount) },
             measureTicks = data.measureTicks,
@@ -298,7 +318,7 @@ internal fun ChartRhythmTimeline(
         }
         drawLine(primary, Offset(anchorX, 0f), Offset(anchorX, size.height), 2.dp.toPx())
 
-        data.analysis?.let { drawChuniLines(it.lines, position, anchorX, pxPerMs) }
+        if (!data.ongeki) data.analysis?.let { drawChuniLines(it.lines, position, anchorX, pxPerMs) }
 
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
@@ -329,6 +349,11 @@ internal fun ChartRhythmTimeline(
                 if (xAt(step.timeMs) > width + chordRingRadius) break
                 val color = step.color
 
+                for ((i, hold) in step.sustains.withIndex()) {
+                    val y = (if (i % 2 == 0) holdLineY else slideLineY) + (i / 2) * durationLineWidth
+                    drawSegment(xAt(step.timeMs), xAt(hold.second), y, hold.first, durationLineWidth,
+                        anchorX, width, null)
+                }
                 if (step.durationMs > 0.0 && step.lineSide != DurationLineSide.NONE) {
                     val lineY = if (step.lineSide == DurationLineSide.ABOVE) holdLineY else slideLineY
                     drawDurationLine(
@@ -355,6 +380,14 @@ internal fun ChartRhythmTimeline(
                     radius = dotRadius,
                     center = Offset(x, dotCenterY),
                 )
+                if (step.inputs.size > 1) {
+                    val stripe = 2 * dotRadius / step.inputs.size
+                    for (i in 1 until step.inputs.size) {
+                        clipRect(left = x - dotRadius + stripe * i, right = x - dotRadius + stripe * (i + 1)) {
+                            drawCircle(step.inputs[i], dotRadius, Offset(x, dotCenterY))
+                        }
+                    }
+                }
                 if (step.noteCount > 1) {
                     // Chord: the ring sits outside the fill so the yellow stays readable even on a
                     // yellow tap dot.

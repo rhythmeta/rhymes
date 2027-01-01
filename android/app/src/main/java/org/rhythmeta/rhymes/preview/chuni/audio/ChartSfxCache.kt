@@ -16,8 +16,8 @@ import org.jflac.util.ByteData
 /**
  * Persistent FLAC -> PCM16 cache for the bundled cue samples.
  *
- * The APK ships the original FLAC files under `assets/chart/sfx/<index>.flac`. On the first chart
- * preview the cues are decoded alongside the song into `filesDir/chart-sfx/<index>.pcm`
+ * The APK ships the original FLAC files in separate game directories. On the first chart
+ * preview the cues are decoded alongside the song into a per-game cache
  * (48 kHz stereo signed 16-bit little-endian) plus a manifest. Later previews validate the
  * manifest/file lengths and load the cached PCM directly without touching FLAC assets again.
  *
@@ -25,21 +25,25 @@ import org.jflac.util.ByteData
  * manifest published atomically, so a cancelled conversion, process kill or corrupt cue never
  * leaves a cache that looks complete. Call [ensure] on an IO dispatcher.
  */
-object ChartSfxCache {
-    const val CACHE_VERSION = 1
-    const val SAMPLE_RATE = 48_000
-    const val CHANNELS = 2
-    const val BITS_PER_SAMPLE = 16
-    private const val DIRECTORY = "chart-sfx"
-    private const val MANIFEST = "manifest.txt"
-    private const val FRAME_BYTES = CHANNELS * (BITS_PER_SAMPLE / 8)
-    private const val HEADER = "version=$CACHE_VERSION\nrate=$SAMPLE_RATE\nchannels=$CHANNELS\nbits=$BITS_PER_SAMPLE"
-    private val cueIndices: List<Int> = ChartSfxKind.entries.map { it.index }.distinct().sorted()
-    private val lock = Any()
+internal class ChartSfxCache(
+    private val directoryName: String,
+    private val assetPath: String,
+    private val cueIndices: List<Int>,
+) {
+    companion object {
+        const val CACHE_VERSION = 1
+        const val SAMPLE_RATE = 48_000
+        const val CHANNELS = 2
+        const val BITS_PER_SAMPLE = 16
+        private const val MANIFEST = "manifest.txt"
+        private const val FRAME_BYTES = CHANNELS * (BITS_PER_SAMPLE / 8)
+        private const val HEADER = "version=$CACHE_VERSION\nrate=$SAMPLE_RATE\nchannels=$CHANNELS\nbits=$BITS_PER_SAMPLE"
+        private val lock = Any()
+    }
 
     /** Persistent directory under `filesDir`, not evicted with the five-song audio cache. */
     fun directory(context: Context): File =
-        File(context.applicationContext.filesDir, DIRECTORY).apply { mkdirs() }
+        File(context.applicationContext.filesDir, directoryName).apply { mkdirs() }
 
     /**
      * Returns [directory] once every cue is present as valid PCM. A valid cache is reused without
@@ -63,7 +67,7 @@ object ChartSfxCache {
             for (id in cueIndices) {
                 isActive()
                 val output = File(staging, "$id.pcm")
-                val frames = decodeCue(openAsset("chart/sfx/$id.flac"), output, isActive)
+                val frames = decodeCue(openAsset("$assetPath/$id.flac"), output, isActive)
                 entries += "$id=$frames"
             }
             isActive()

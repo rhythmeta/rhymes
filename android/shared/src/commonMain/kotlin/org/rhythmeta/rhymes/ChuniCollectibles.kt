@@ -34,7 +34,7 @@ data class ChuniPreviewAppearance(
     val characterUrl get() = if (characterId == PREVIEW_PENGUIN_ID) null else chuniImageUrl("characters", characterImage)
 
     fun withItem(item: Collectible, variant: ChuniIllustration? = null): ChuniPreviewAppearance = when (item.kind) {
-        "namePlate" -> copy(namePlateId = item.id)
+        "namePlate", "ogPlate" -> copy(namePlateId = item.id)
         "characters" -> copy(characterId = item.id, characterImage = variant?.images?.firstOrNull() ?: item.image.orEmpty())
         else -> error("Unsupported preview item")
     }

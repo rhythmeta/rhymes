@@ -2,11 +2,21 @@ package org.rhythmeta.rhymes.preview.chuni
 
 import kotlin.math.ceil
 
+/** A cue index is scoped to its game's sample bank. */
+interface ChartCue {
+    val index: Int
+    val looping: Boolean
+    val resumeOnSeek: Boolean get() = looping
+    val releaseFrames: Int
+    val curved: Boolean get() = false
+}
+
 /** One audible sample, in 48 kHz chart frames. A negative stop lets the sample finish naturally. */
-class ChartSound(val frame: Long, val kind: ChartSoundKind, val stopFrame: Long = -1L)
+class ChartSound(val frame: Long, val kind: ChartCue, val stopFrame: Long = -1L,
+                 val fadeInFrames: Int = 0)
 
 /** The minimum release for the zero-duration entries in the pack is 5 ms. */
-enum class ChartSoundKind(val index: Int, val releaseMs: Int, val looping: Boolean = false) {
+enum class ChartSoundKind(override val index: Int, val releaseMs: Int, override val looping: Boolean = false) : ChartCue {
     Ex(2, 100), HoldLoop(3, 500, true), SlideLoop(3, 500, true),
     Hit(4, 500), HitEcho(5, 500, true),
     AirUpA(6, 500), AirUpB(7, 500), AirUpC(8, 500),
@@ -14,8 +24,8 @@ enum class ChartSoundKind(val index: Int, val releaseMs: Int, val looping: Boole
     AirStart(11, 5), AirLoop(12, 350, true), AirHit(13, 5), Flick(14, 5),
     AirDown(15, 500), CrushA(16, 15), CrushB(17, 15);
 
-    val releaseFrames = releaseMs * 48
-    val curved = index == 5
+    override val releaseFrames = releaseMs * 48
+    override val curved = index == 5
 }
 
 /** Default autoplay judgment sounds. Each step is 1/120 s, or exactly 400 output frames at 1x. */

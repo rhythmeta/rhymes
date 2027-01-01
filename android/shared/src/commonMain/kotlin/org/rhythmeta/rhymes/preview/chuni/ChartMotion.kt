@@ -15,10 +15,11 @@ internal inline fun <T> List<T>.firstAfter(ms: Float, time: (T) -> Float): Int {
 
 // C2S ticks are 1/96 beat. Keep the rounded beat duration and the accumulated
 // time at each BPM change separate, including in long songs with fractional BPM.
-internal class Timeline(lines: List<C2sRow>) {
-    private data class Tempo(val tick: Int, val bpm: Float, val time: Float) {
+internal class Timeline(lines: List<C2sRow>, private val ogkrResolution: Int? = null) {
+    private val unit = ogkrResolution ?: 384
+    private inner class Tempo(val tick: Int, val bpm: Float, val time: Float) {
         fun at(target: Int): Float {
-            val beats = (target - tick) * (1f / 96f)
+            val beats = (target - tick) * (4f / unit)
             return time + beats * 60000f / bpm
         }
     }
@@ -37,7 +38,7 @@ internal class Timeline(lines: List<C2sRow>) {
         if (isEmpty() || ms < first().latestEnd) 0 else firstAfter(ms) { it.latestEnd }
 
     private val tempos = mutableListOf<Tempo>()
-    private val meters = mutableMapOf(0 to 384)
+    private val meters = mutableMapOf(0 to unit)
     // Some charts end their meter list with a zero numerator/denominator (e.g. Melodiniq
     // MASTER's "MET 144 0 4 0"). The reference engine treats it as a terminator: one final
     // measure line is kept at that tick and no further meter-based lines are generated.
@@ -45,9 +46,13 @@ internal class Timeline(lines: List<C2sRow>) {
     private val layers = mutableMapOf<Int, MutableList<Span>>()
     private val scrolls = mutableListOf<Span>()
 
+    // OGKR uses its full grid for both tempo changes and note positions.
+    private fun timingTick(row: C2sRow) =
+        if (ogkrResolution == null) row.tick else row.int(1) * unit + row.int(2)
+
     init {
-        for (row in lines.filter { it.name == "BPM" }.sortedBy { it.tick }) {
-            val tick = row.tick
+        for (row in lines.filter { it.name == "BPM" }.sortedBy(::timingTick)) {
+            val tick = timingTick(row)
             val bpm = row[3].toFloat()
             require(bpm.isFinite() && bpm > 0)
             tempos.add(Tempo(tick, bpm, tempos.lastOrNull()?.at(tick) ?: 0f))
@@ -57,12 +62,17 @@ internal class Timeline(lines: List<C2sRow>) {
             when (row.name) {
                 "MET" -> {
                     if (row.int(3) <= 0 || row.int(4) <= 0) {
-                        val tick = row.tick
+                        val tick = timingTick(row)
+                        if (ogkrResolution != null) {
+                            // A zero numerator suppresses bars until the next MET.
+                            meters[tick] = 0
+                            continue
+                        }
                         val current = meterTerminatorTick
                         if (current == null || tick < current) meterTerminatorTick = tick
                         continue
                     }
-                    meters[row.tick] = (384 * row.int(4) / row.int(3)).coerceAtLeast(1)
+                    meters[timingTick(row)] = (unit * row.int(4) / row.int(3)).coerceAtLeast(1)
                 }
                 "SFL", "SLP", "STP", "DCM" -> {
                     val from = row.tick
@@ -138,7 +148,7 @@ internal class Timeline(lines: List<C2sRow>) {
         return tempos[if (index >= 0) index else (-index - 2).coerceAtLeast(0)].bpm.toDouble()
     }
 
-    fun measureLength(tick: Int) = meters.getValue(meters.keys.filter { it <= tick }.max())
+    fun measureLength(tick: Int) = meters.getValue(meters.keys.filter { it <= tick }.max()).takeIf { it > 0 } ?: unit
 
     fun measureTicks(duration: Int): List<Int> = buildList {
         val stop = meterTerminatorTick
@@ -151,7 +161,9 @@ internal class Timeline(lines: List<C2sRow>) {
                 val ms = timeAt(tick)
                 if (ms > duration) return@buildList
                 add(tick)
-                tick += meters.getValue(start)
+                val interval = meters.getValue(start)
+                if (interval == 0) break
+                tick += interval
             }
             if (stop != null && next >= stop) break
         }

@@ -96,6 +96,8 @@ internal fun ProfileEditor(
             MochiBarIconButton(
                 onClick = {
                     save(Profile(id, name.trim(), game, server, title.trim(), version, file,
+                        previewAppearance = if (original == null && game == Game.ONGEKI)
+                            ChuniPreviewAppearance(namePlateId = 1) else null,
                         showJapaneseVersions = game == Game.MAIMAI && china && japanese, showJapaneseDates = china && japaneseDates), cropped)
                 },
                 enabled = name.isNotBlank() && !loading && !busy,

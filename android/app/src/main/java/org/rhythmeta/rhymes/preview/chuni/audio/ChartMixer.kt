@@ -80,7 +80,7 @@ internal class ChartMixer(
             val event = events[cursor++]
             if (event.stopFrame >= 0 && event.stopFrame <= position) continue
             val offset = (event.frame - position) / speed
-            if (!event.kind.looping && (loopsOnly || offset < -2400)) continue
+            if (!event.kind.resumeOnSeek && (loopsOnly || offset < -2400)) continue
             start(event, offset)
         }
     }
@@ -88,7 +88,7 @@ internal class ChartMixer(
     private fun start(event: ChartSound, offset: Double) {
         val sample = bank.sample(event.kind) ?: return
         val stop = if (event.stopFrame < 0) Double.POSITIVE_INFINITY else (event.stopFrame - position) / speed
-        voices.start(event, sample, offset, stop)
+        voices.start(event, sample, offset, stop, speed)
     }
 
     fun render(out: ShortArray, frames: Int) {

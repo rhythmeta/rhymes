@@ -3,6 +3,8 @@ package org.rhythmeta.rhymes.preview.chuni.audio
 import android.content.Context
 import android.util.Log
 import java.io.File
+import org.rhythmeta.rhymes.preview.chuni.ChartCue
+import org.rhythmeta.rhymes.preview.ongeki.OngekiCue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -22,16 +24,16 @@ data class SfxSample(
 )
 
 /**
- * Loads the CHUNPACK cue samples into memory for the PCM mixer.
+ * Loads the selected game’s cue samples into memory for the PCM mixer.
  *
  * The APK carries the original FLAC assets; the first chart preview decodes them alongside the
  * music into the persistent [ChartSfxCache]. Subsequent previews read cached stereo PCM16
  * directly. The mixer keeps the original 48 kHz loop points at every music rate.
  */
 class ChartSfxSampleBank private constructor(
-    private val samples: Map<ChartSfxKind, SfxSample>,
+    private val samples: Map<ChartCue, SfxSample>,
 ) {
-    fun sample(kind: ChartSfxKind): SfxSample? = samples[kind]
+    fun sample(kind: ChartCue): SfxSample? = samples[kind]
 
     companion object {
         private const val TAG = "ChartSfxSampleBank"
@@ -43,12 +45,16 @@ class ChartSfxSampleBank private constructor(
          * Cancellation while converting propagates so leaving the preview stops work promptly;
          * other conversion failures degrade to an empty bank (the music still plays).
          */
-        suspend fun load(context: Context): ChartSfxSampleBank =
+        suspend fun load(context: Context, ongeki: Boolean): ChartSfxSampleBank =
             withContext(Dispatchers.IO) {
                 val workerContext = coroutineContext
-                val directory = ChartSfxCache.directory(context)
+                val kinds: List<ChartCue> = if (ongeki) OngekiCue.entries else ChartSfxKind.entries
+                val indices = kinds.map { it.index }.distinct().sorted()
+                val cache = if (ongeki) ChartSfxCache("ongeki-sfx", "ongeki/sfx", indices)
+                    else ChartSfxCache("chart-sfx", "chart/sfx", indices)
+                val directory = cache.directory(context)
                 try {
-                    ChartSfxCache.ensure(
+                    cache.ensure(
                         directory = directory,
                         openAsset = { path -> context.assets.open(path) },
                         isActive = {
@@ -56,7 +62,7 @@ class ChartSfxSampleBank private constructor(
                             true
                         },
                     )
-                    loadFromCacheDirectory(directory)
+                    loadFromCacheDirectory(directory, cache, kinds)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Throwable) {
@@ -66,14 +72,19 @@ class ChartSfxSampleBank private constructor(
             }
 
         /** Loads already converted PCM files from [directory]; missing cues are skipped. */
-        private fun loadFromCacheDirectory(directory: File): ChartSfxSampleBank {
-            val loaded = HashMap<ChartSfxKind, SfxSample>()
+        private fun loadFromCacheDirectory(
+            directory: File, cache: ChartSfxCache, kinds: List<ChartCue>,
+        ): ChartSfxSampleBank {
+            val loaded = HashMap<ChartCue, SfxSample>()
             val byIndex = HashMap<Int, SfxSample>()
-            for (kind in ChartSfxKind.entries) {
+            for (kind in kinds) {
                 try {
                     val sample = byIndex.getOrPut(kind.index) {
-                        val shorts = ChartSfxCache.readPcm(directory, kind.index)
-                        val loop = LOOPS[kind.index]
+                        val shorts = cache.readPcm(directory, kind.index)
+                        val loop = if (kind is OngekiCue) kind.loop else LOOPS[kind.index]
+                        if (kind is OngekiCue && loop != null) {
+                            require(loop.first in 0 until loop.second && loop.second <= shorts.size / ASSET_CHANNELS)
+                        }
                         SfxSample(
                             samples = shorts,
                             channels = ASSET_CHANNELS,

@@ -9,7 +9,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 import org.rhythmeta.rhymes.*
+import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
 import org.rhythmeta.rhymes.preview.audio.TrackDownloadProgress
+import org.rhythmeta.rhymes.preview.ongeki.OngekiSounds
 import org.rhythmeta.rhymes.preview.chuni.audio.ChartStreamingVorbisTrack
 import org.rhythmeta.rhymes.preview.chuni.audio.ChartTrackCache as ChuniCache
 import org.rhythmeta.rhymes.preview.chuni.audio.PcmChartAudioEngine as ChuniEngine
@@ -61,6 +63,15 @@ private suspend fun ChuniEngine.load(context: Context, path: String, repository:
     }, "stream:$path")
 }
 
+// Some OGKR entries have no music source. Keep the same sample clock for their cues.
+private object EffectsOnlyTrack : ChartTrackSource {
+    override val sampleRate = 48_000
+    override fun start() = Unit
+    override suspend fun awaitReady() = true
+    override fun readFrames(startFrame: Long, out: ShortArray, outOffset: Int, frames: Int) = 0
+    override fun close() = Unit
+}
+
 internal class PreviewPlayback(val data: PreviewData, val engine: PreviewEngine) {
     var position by mutableDoubleStateOf(0.0)
         private set
@@ -104,7 +115,7 @@ internal class PreviewPlayback(val data: PreviewData, val engine: PreviewEngine)
 
     fun jump(previous: Boolean) {
         val target = when (data) {
-            is PreviewData.Chuni -> requireNotNull(visuals.analysis).jump(position.toFloat(), previous).toDouble()
+            is PreviewData.Vorbis -> requireNotNull(visuals.analysis).jump(position.toFloat(), previous).toDouble()
             is PreviewData.Mai -> {
                 val measure = kotlin.math.floor(data.timeline.beatFromMs(position) / 4)
                 val start = data.timeline.msFromBeat(measure * 4)
@@ -133,8 +144,8 @@ internal class PreviewPlayback(val data: PreviewData, val engine: PreviewEngine)
 @Composable
 internal fun rememberPreviewEngine(game: Game, track: String?): PreviewEngine {
     val context = LocalContext.current.applicationContext
-    val engine = remember(track) {
-        if (game == Game.MAIMAI) MaiEngine(context) else ChuniEngine(context)
+    val engine = remember(game, track) {
+        if (game == Game.MAIMAI) MaiEngine(context) else ChuniEngine(context, ongeki = game == Game.ONGEKI)
     }
     DisposableEffect(engine) { onDispose { engine.release() } }
     return engine
@@ -172,10 +183,20 @@ internal fun PreviewPlayback.Bind(options: PreviewOptions, repository: ChartPrev
                     pcm.configure(events, data.lead.toDouble(), data.duration.toDouble(), options.m.musicOffsetMs, options.m.sfxOffsetMs)
                     if (source.asset != null && !pcm.isReady) audioError = !pcm.load(context, source, repository)
                 }
-                is PreviewData.Chuni -> {
+                is PreviewData.Vorbis -> {
                     val pcm = engine as ChuniEngine
-                    pcm.configure(source.chart, data.duration.toDouble())
-                    if (!pcm.isReady) audioError = !pcm.load(context, requireNotNull(source.track), repository)
+                    val sounds = withContext(Dispatchers.Default) {
+                        when (source) {
+                            is PreviewData.Ongeki -> OngekiSounds.build(source.field)
+                            is PreviewData.Chuni -> source.chart.sounds
+                        }
+                    }
+                    pcm.configure(sounds, data.duration.toDouble())
+                    if (!pcm.isReady) {
+                        val path = source.track
+                        audioError = if (path == null) !pcm.prepare(EffectsOnlyTrack, "effects-only")
+                            else !pcm.load(context, path, repository)
+                    }
                 }
             }
         } catch (e: CancellationException) { throw e }

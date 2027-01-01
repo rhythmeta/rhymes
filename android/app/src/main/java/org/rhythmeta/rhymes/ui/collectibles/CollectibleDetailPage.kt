@@ -79,9 +79,9 @@ internal fun CollectibleDetailPage(
     }
     val title = entry.isTitle
     val appearance = profile.previewAppearance ?: ChuniPreviewAppearance()
-    val previewItem = entry.kind == "namePlate" || entry.kind == "characters"
+    val previewItem = entry.kind == "ogPlate" || entry.kind == "namePlate" || entry.kind == "characters"
     val field = appString(when (entry.kind) {
-        "namePlate" -> R.string.chuni_preview_plate
+        "namePlate", "ogPlate" -> R.string.chuni_preview_plate
         "characters" -> R.string.chuni_preview_character
         "icon" -> R.string.text_icons
         else -> R.string.text_titles
@@ -243,6 +243,15 @@ private suspend fun applyCollectible(
     context: Context, profileId: String, entry: Collectible, variant: ChuniIllustration?,
     save: suspend ((Library) -> Library) -> Unit,
 ) {
+    if (entry.kind == "ogPlate") {
+        requireNotNull(CollectibleImages.resolve(context, requireNotNull(entry.imageUrl)))
+        save { library ->
+            val owner = library.profiles.first { it.id == profileId }
+            require(owner.game == Game.ONGEKI)
+            library.edit(owner.copy(previewAppearance = ChuniPreviewAppearance(namePlateId = entry.id)))
+        }
+        return
+    }
     if (entry.kind == "characters" || entry.kind == "namePlate") {
         val selected = ChuniPreviewAppearance().withItem(entry, variant)
         val url = if (entry.kind == "characters") selected.characterUrl else selected.namePlateUrl

@@ -10,13 +10,12 @@ import kotlinx.coroutines.async
 import org.rhythmeta.rhymes.preview.audio.ChartTrackSource
 import org.rhythmeta.rhymes.preview.audio.PcmPlaybackEngine
 import org.rhythmeta.rhymes.preview.chuni.ChartSound
-import org.rhythmeta.rhymes.preview.chuni.PreviewChart
 
-internal class PcmChartAudioEngine(context: Context) :
+internal class PcmChartAudioEngine(context: Context, private val ongeki: Boolean = false) :
     PcmPlaybackEngine<ChartSound, ChartMixer>(context, maxSpeed = 3f) {
     private var submittedFrames = 0L
     private var speedBase = 0L
-    private var chart: PreviewChart? = null
+    private var sounds: List<ChartSound>? = null
     @Volatile
     private var sfxVolume = 1f
 
@@ -27,7 +26,7 @@ internal class PcmChartAudioEngine(context: Context) :
     override suspend fun prepareMixer(source: ChartTrackSource, generation: Long): ChartMixer? {
         // Decode the bundled FLAC cues alongside the song download.
         val cues = CoroutineScope(kotlin.coroutines.coroutineContext).async(Dispatchers.IO) {
-            ChartSfxSampleBank.load(appContext)
+            ChartSfxSampleBank.load(appContext, ongeki)
         }
         try {
             if (!awaitTrack(source, generation)) return null
@@ -46,9 +45,8 @@ internal class PcmChartAudioEngine(context: Context) :
 
     override fun useLowLatency(rate: Int) = true
 
-    /** Publishes the chart whose SFX events are baked into the music PCM. */
-    fun configure(chart: PreviewChart, durationMs: Double) {
-        this.chart = chart
+    fun configure(sounds: List<ChartSound>, durationMs: Double) {
+        this.sounds = sounds
         this.chartDurationMs = durationMs
         applyConfigurationToMixer()
     }
@@ -67,7 +65,7 @@ internal class PcmChartAudioEngine(context: Context) :
 
     override fun applyConfigurationToMixer() {
         if (!isReady) return
-        publish(chart?.sounds ?: return)
+        publish(sounds ?: return)
     }
 
     private fun applyVolumes(mixer: ChartMixer) {

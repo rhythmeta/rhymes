@@ -186,6 +186,7 @@
     <string name="text_could_not_load_chart">"譜面を読み込めません"</string>
     <string name="text_try_again_later">"後でもう一度お試しください。"</string>
     <string name="text_audio_failed_to_load_tap_to_retry">"音声を読み込めません。タップで再試行"</string>
+    <string name="text_no_music_track">"楽曲音源がないため、譜面の効果音のみ再生します"</string>
     <string name="text_no_audio">"音声なし"</string>
     <string name="text_play">"再生"</string>
     <string name="text_exit_fullscreen">"全画面を終了"</string>

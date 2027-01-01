@@ -23,6 +23,8 @@ internal class VoicePool {
         var start = 0
         var fraction = 0f
         var untilRelease = 0.0
+        var gain = 1f
+        var gainStep = 0f
         var release = 0
         var curved = false
     }
@@ -43,7 +45,7 @@ internal class VoicePool {
         }
     }
 
-    fun start(event: ChartSound, sample: SfxSample, offset: Double, stop: Double) {
+    fun start(event: ChartSound, sample: SfxSample, offset: Double, stop: Double, speed: Double) {
         val frames = sample.samples.size / sample.channels
         if (frames == 0) return
         val loop = event.kind.looping
@@ -64,6 +66,8 @@ internal class VoicePool {
         v.start = first.toInt()
         v.fraction = (elapsed - elapsed.toLong()).toFloat()
         v.untilRelease = stop - v.start
+        v.gainStep = if (event.fadeInFrames > 0) (speed / event.fadeInFrames).toFloat() else 0f
+        v.gain = if (v.gainStep > 0f) minOf(1f, elapsed.toFloat() * v.gainStep) else 1f
         v.release = event.kind.releaseFrames
         v.curved = event.kind.curved
     }
@@ -81,7 +85,8 @@ internal class VoicePool {
             var remaining = v.untilRelease
             var frame = v.start
             while (frame < frames && pos < end && remaining > -v.release) {
-                val gain = if (remaining > 0) 1f else releaseGain(-remaining.toFloat() / v.release, v.curved)
+                val gain = if (remaining > 0) v.gain else v.gain * releaseGain(-remaining.toFloat() / v.release, v.curved)
+                if (v.gain < 1f && remaining > 0) v.gain = minOf(1f, v.gain + v.gainStep)
                 val index = pos * channels
                 val next = when {
                     pos + 1 < end -> index + channels

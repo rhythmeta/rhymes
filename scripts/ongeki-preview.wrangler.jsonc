@@ -1,0 +1,11 @@
+{
+  "name": "rhymes-ongeki-preview",
+  "compatibility_date": "2026-09-28",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../output/ongeki-preview",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

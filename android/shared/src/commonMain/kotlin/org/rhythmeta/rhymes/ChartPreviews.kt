@@ -20,6 +20,11 @@ import kotlinx.coroutines.withContext
 import org.rhythmeta.rhymes.preview.chuni.*
 import org.rhythmeta.rhymes.preview.mai.*
 
+private const val ONGEKI_PREVIEW_ASSETS = "https://rhymes-ongeki-preview.cqbe.workers.dev"
+
+@kotlinx.serialization.Serializable
+private class OngekiFiles(val audio: String, val sheets: Map<String, String>)
+
 internal const val CHUNI_ASSETS = "https://chusandump.rhythmeta.org"
 
 fun Profile.chuniPreviewTitle(): String =
@@ -30,7 +35,11 @@ sealed class PreviewData(val duration: Float, val track: String?, val lead: Floa
         maxOf(timeline.msFromBeat(chart.measures * 4.0) + 500, chart.endTimeMs + 1500).toFloat(),
         asset?.path, chart.leadInMs.toFloat()
     )
-    class Chuni(val chart: PreviewChart, url: String) : PreviewData(chart.durationMs.toFloat(), url, 0f)
+    sealed class Vorbis(val chart: PreviewChart, url: String?) : PreviewData(chart.durationMs.toFloat(), url, 0f)
+    class Chuni(chart: PreviewChart, url: String) : Vorbis(chart, url)
+    class Ongeki(chart: PreviewChart, url: String?, val ogkr: String, val sheet: CatalogChart) : Vorbis(chart, url) {
+        val field = org.rhythmeta.rhymes.preview.ongeki.OngekiField(this)
+    }
 }
 
 class PreviewChoice internal constructor(val sheet: CatalogChart, internal val read: suspend () -> PreviewData)
@@ -59,7 +68,11 @@ class ChartPreviews internal constructor(private val client: HttpClient) {
     suspend fun options(game: Game, song: CatalogSong, type: String): List<PreviewChoice> =
         withContext(Dispatchers.Default) {
             lock.withLock {
-                val list = if (game == Game.MAIMAI) maiChoices(song, type) else chuniChoices(song, type)
+                val list = when (game) {
+                    Game.MAIMAI -> maiChoices(song, type)
+                    Game.CHUNITHM -> chuniChoices(song, type)
+                    Game.ONGEKI -> ongekiChoices(song, type)
+                }
                 list.ifEmpty { throw ChartUnavailable() }
             }
         }
@@ -96,6 +109,21 @@ class ChartPreviews internal constructor(private val client: HttpClient) {
         }.sortedBy { it.first }.map { it.second }
     }
 
+    private suspend fun ongekiChoices(song: CatalogSong, type: String): List<PreviewChoice> {
+        require(song.id.matches(Regex("og-[0-9a-f]+")))
+        val files = catalogJson.decodeFromString(OngekiFiles.serializer(),
+            text("$ONGEKI_PREVIEW_ASSETS/charts/${song.id}.json"))
+        val audio = files.audio.takeIf { it.matches(Regex("[0-9]+")) }?.let { "ongeki/$it.ogg" }
+        return song.charts.filter { it.type == type }.mapNotNull { sheet ->
+            val source = files.sheets[sheet.difficulty.lowercase()] ?: return@mapNotNull null
+            PreviewChoice(sheet) {
+                val timeline = ogkrTimeline(source, song.title, song.artist, sheet.levelLabel.orEmpty(),
+                    files.audio.toIntOrNull() ?: 0)
+                PreviewData.Ongeki(timeline, audio, source, sheet)
+            }
+        }
+    }
+
     private suspend fun chuniChoices(song: CatalogSong, type: String): List<PreviewChoice> {
         val index = chuni ?: PreviewIndex.parse(text("$CHUNI_ASSETS/music.json")).also { chuni = it }
         return index.options(song, type).map { option ->
@@ -115,6 +143,11 @@ class ChartPreviews internal constructor(private val client: HttpClient) {
 
     suspend fun streamChuni(audioPath: String, cacheDirectory: String, cacheFileName: String,
                             onTotalBytes: (Long) -> Unit, onChunk: (ByteArray, Int, Int) -> Unit) {
+        if (audioPath.startsWith("ongeki/")) {
+            val file = audioPath.substringAfter('/')
+            require(file.matches(Regex("[0-9]+[.]ogg")) && cacheFileName == file)
+            return stream("$ONGEKI_PREVIEW_ASSETS/audio/$file", "$cacheDirectory/$file", null, onTotalBytes, onChunk)
+        }
         require(audioPath.matches(Regex("""audio/\d+\.ogg""")) && cacheFileName == audioPath.substringAfter('/'))
         stream("$CHUNI_ASSETS/$audioPath", "$cacheDirectory/$cacheFileName", null, onTotalBytes, onChunk)
     }

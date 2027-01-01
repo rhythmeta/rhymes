@@ -34,12 +34,16 @@ import ui.feice.mochi.theme.MochiTheme
 
 private fun Double.quarterSpeed(): Double = (coerceIn(3.0, 9.0) * 4).roundToInt() / 4.0
 
-internal class PreviewOptions(context: Context, val mai: Boolean) {
+internal class PreviewOptions(context: Context, game: Game) {
+    val mai = game == Game.MAIMAI
+    val ongeki = game == Game.ONGEKI
+    private val settingsKey = if (ongeki) "ongeki" else "chuni"
     private val prefs = context.getSharedPreferences("preview", 0)
     var m by mutableStateOf(runCatching {
         Json.decodeFromString(ChartPreviewSettings.serializer(), prefs.getString("mai", null) ?: "{}")
     }.getOrDefault(ChartPreviewSettings()).let { it.copy(hiSpeed = it.hiSpeed.quarterSpeed()) })
-    var c by mutableStateOf(PreviewSettings.decode(prefs.getString("chuni", null)))
+    var c by mutableStateOf(prefs.getString(settingsKey, null)?.let { PreviewSettings.decode(it) } ?: PreviewSettings(judgePosition = if (ongeki) 2 else 0))
+    var ongekiSpeed by mutableFloatStateOf(prefs.getFloat("ongekiSpeed", 10f).coerceIn(1f, 20f))
     var muted by mutableStateOf(false)
     val speed get() = if (mai) m.playbackSpeed.toFloat() else c.rate
     val keep get() = if (mai) m.alwaysKeepHiSpeed else c.keepSpeed
@@ -48,7 +52,8 @@ internal class PreviewOptions(context: Context, val mai: Boolean) {
     fun save() {
         val edit = prefs.edit()
         if (mai) edit.putString("mai", Json.encodeToString(ChartPreviewSettings.serializer(), m))
-        else edit.putString("chuni", c.encode())
+        else edit.putString(settingsKey, c.encode())
+        if (ongeki) edit.putFloat("ongekiSpeed", ongekiSpeed)
         edit.apply()
     }
 }
@@ -75,6 +80,8 @@ internal fun PreviewOptions.InlineSettings() {
         SettingsGroup(appString(R.string.text_speed), "gauge") {
             if (mai) SettingsSliderRow(appString(R.string.text_hi_speed), m.hiSpeed.toFloat(), "%.2f".format(m.hiSpeed), 3f..9f, 23) {
                 m = m.copy(hiSpeed = it.toDouble().quarterSpeed())
+            } else if (ongeki) SettingsSliderRow(appString(R.string.text_hi_speed), ongekiSpeed, ongekiSpeed.toString(), 1f..20f, 75) {
+                ongekiSpeed = (it * 4).roundToInt() / 4f
             } else SettingsSliderRow(appString(R.string.text_hi_speed), c.speedRow.toFloat(), ChartMotion.speedLabel(c.speedRow), 0f..61f, 60) {
                 c = c.copy(speedRow = it.roundToInt())
             }
@@ -115,8 +122,8 @@ internal fun PreviewOptions.InlineSettings() {
                 Toggle(appString(R.string.text_judgments), c.showJudge) { c = c.copy(showJudge = it) }
                 Toggle(appString(R.string.text_hit_effects_detail), c.showHitEffects) { c = c.copy(showHitEffects = it) }
                 OptionRow(appString(R.string.text_judgment_position), null, listOf(appString(R.string.text_low),appString(R.string.text_middle),appString(R.string.text_high),appString(R.string.text_top)), c.judgePosition) { c = c.copy(judgePosition = it) }
-                OptionRow(appString(R.string.text_lane_dividers), null, listOf(appString(R.string.text_close),"2","4","8","16"), c.divider) { c = c.copy(divider = it) }
-                SettingsSliderRow(appString(R.string.text_lane_cover_position), c.wall.toFloat(), c.wall.toString(), 1f..17f, 15) { c = c.copy(wall = it.roundToInt()) }
+                if (!ongeki) OptionRow(appString(R.string.text_lane_dividers), null, listOf(appString(R.string.text_close),"2","4","8","16"), c.divider) { c = c.copy(divider = it) }
+                if (!ongeki) SettingsSliderRow(appString(R.string.text_lane_cover_position), c.wall.toFloat(), c.wall.toString(), 1f..17f, 15) { c = c.copy(wall = it.roundToInt()) }
             }
         }
         SettingsGroup(appString(R.string.text_audio), "volume-2") {

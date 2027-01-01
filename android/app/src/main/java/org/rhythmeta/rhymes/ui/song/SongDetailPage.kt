@@ -202,7 +202,7 @@ private fun SongDetailContent(
         title = if (collapsed) row.displayTitle else number?.let { "#$it" }.orEmpty(), navigationIcon = { MochiBackButton(onClick = { if (canAct()) back() }) },
         actions = {
             if (song != null) MochiBarGroup {
-                if (game != Game.ONGEKI) visible.firstOrNull()?.let { chart ->
+                visible.firstOrNull()?.let { chart ->
                     MochiBarGroupItem(onClick = { if (canAct()) preview(song, chart) }) {
                         Symbol("play", detail.accent, label = appString(R.string.text_chart_preview))
                     }

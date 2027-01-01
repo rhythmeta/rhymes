@@ -22,11 +22,16 @@ object ChartTrackCache {
     fun cacheDirectory(context: Context): File =
         File(context.applicationContext.filesDir, LEGACY_DIRECTORY).apply { mkdirs() }
 
+    private fun directory(context: Context, path: String) =
+        if (path.startsWith("ongeki/")) File(context.filesDir, "chart-audio-ongeki").apply { mkdirs() }
+        else cacheDirectory(context)
+
     /** `audio/2999.ogg` -> `2999`; also the LRU group key and flat cache file stem. */
     fun audioId(audioPath: String): String {
-        val name = audioPath.removePrefix(AUDIO_PREFIX)
+        val prefix = if (audioPath.startsWith("ongeki/")) "ongeki/" else AUDIO_PREFIX
+        val name = audioPath.removePrefix(prefix)
         val id = name.removeSuffix(OGG_EXTENSION)
-        require(AUDIO_PREFIX + id + OGG_EXTENSION == audioPath && id.matches(Regex("""\d+"""))) {
+        require(prefix + id + OGG_EXTENSION == audioPath && id.matches(Regex("""\d+"""))) {
             "Unsupported audio path: $audioPath"
         }
         return id
@@ -35,14 +40,14 @@ object ChartTrackCache {
     fun cacheFileName(audioPath: String): String = "${audioId(audioPath)}$OGG_EXTENSION"
 
     fun cachedFile(context: Context, audioPath: String): File? {
-        val file = File(cacheDirectory(context), cacheFileName(audioPath))
+        val file = File(directory(context, audioPath), cacheFileName(audioPath))
         return file.takeIf { it.isFile && it.length() > 0L }
     }
 
     /** Marks a cached song as recently used, cleans leftovers, and enforces the five-song cap. */
     fun touch(context: Context, audioPath: String): File? {
         val file = cachedFile(context, audioPath) ?: return null
-        val directory = cacheDirectory(context)
+        val directory = directory(context, audioPath)
         file.setLastModified(System.currentTimeMillis())
         withDirectoryLock(directory) {
             ChartAudioCacheLru.purgeLegacyFiles(directory)
@@ -53,7 +58,7 @@ object ChartTrackCache {
 
     /** Removes a corrupt/incomplete cached song together with any temporary siblings. */
     fun evict(context: Context, audioPath: String) {
-        val directory = cacheDirectory(context)
+        val directory = directory(context, audioPath)
         val id = audioId(audioPath)
         withDirectoryLock(directory) {
             directory.listFiles()
@@ -74,7 +79,7 @@ object ChartTrackCache {
         onTotalBytes: (Long) -> Unit,
         onChunk: (ByteArray, Int, Int) -> Unit,
     ): File {
-        val directory = cacheDirectory(context)
+        val directory = directory(context, audioPath)
         val fileName = cacheFileName(audioPath)
         val destination = File(directory, fileName)
         client.streamChuni(

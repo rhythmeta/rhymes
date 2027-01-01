@@ -1,5 +1,7 @@
 package org.rhythmeta.rhymes.preview
 
+import org.rhythmeta.rhymes.preview.ongeki.OngekiInput
+import org.rhythmeta.rhymes.preview.ongeki.OngekiField
 import android.graphics.Path
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,6 +76,7 @@ internal enum class DensityStyle(
         DensityColors.touch to "Touch",
         DensityColors.breakNote to "Break",
     ), darkGridAlpha = .25f, consumeDown = false),
+    Ongeki(OngekiInput.entries.map { it.tint to it.label }, darkGridAlpha = .28f, consumeDown = true),
     Chuni(listOf(
         NoteColors.tap to "Tap",
         NoteColors.hold to "Hold",
@@ -89,8 +92,8 @@ internal enum class DensityStyle(
  * Drawing hundreds of tiny rects every frame showed up in the frame time, so the static bars are
  * accumulated into one filled path per note type.
  */
-private class DensityBarPaths {
-    val paths = Array(5) { Path() }
+private class DensityBarPaths(size: Int) {
+    val paths = Array(size) { Path() }
     var width: Float = -1f
         private set
 
@@ -132,6 +135,16 @@ internal class ChartDensityData private constructor(
     val maxCount = (buckets.maxOfOrNull { it.sum() } ?: 0).coerceAtLeast(1)
 
     companion object {
+        fun ongeki(field: OngekiField, duration: Double, mirror: Boolean = false): ChartDensityData {
+            val width = ChuniDensity.BUCKET_MS
+            val buckets = Array((duration / width).toInt() + 1) { IntArray(OngekiInput.entries.size) }
+            for (key in field.keys) {
+                val input = OngekiInput.of(key, mirror) ?: continue
+                if (key.t >= 0 && key.t <= duration) buckets[(key.t / width).toInt()][input.ordinal]++
+            }
+            return ChartDensityData(DensityStyle.Ongeki, duration, width, buckets)
+        }
+
         fun from(data: ChuniDensity) = ChartDensityData(
             DensityStyle.Chuni, data.durationMs, ChuniDensity.BUCKET_MS,
             Array(data.buckets.size) { i ->
@@ -201,7 +214,7 @@ internal fun ChartDensityTimeline(
     val dash = remember(density) {
         PathEffect.dashPathEffect(with(density) { floatArrayOf(2.dp.toPx(), 2.dp.toPx()) })
     }
-    val barPaths = remember(data) { DensityBarPaths() }
+    val barPaths = remember(data) { DensityBarPaths(data.style.legend.size) }
     val barPaint = remember {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.FILL
@@ -256,7 +269,7 @@ internal fun ChartDensityTimeline(
             }
 
             // Stacked bars follow the legend from bottom to top. The geometry is static for a
-            // given width, so it lives in five paths instead of hundreds of per-frame rect draws.
+            // given width, so it lives in one path per type instead of hundreds of per-frame rect draws.
             if (barPaths.width != width) {
                 barPaths.rebuild(
                     data = data,

@@ -186,6 +186,7 @@
     <string name="text_could_not_load_chart">"譜面載入失敗"</string>
     <string name="text_try_again_later">"請稍後重試。"</string>
     <string name="text_audio_failed_to_load_tap_to_retry">"音訊載入失敗，點按重試"</string>
+    <string name="text_no_music_track">"暫無背景音樂，僅播放譜面音效"</string>
     <string name="text_no_audio">"暫無音訊"</string>
     <string name="text_play">"播放"</string>
     <string name="text_exit_fullscreen">"退出全螢幕"</string>
