@@ -17,6 +17,10 @@ struct ScoreTile: View {
             .overlay(alignment: .bottomTrailing) {
                 FilterFlowLayout(spacing: 3, rowSpacing: 1, alignsTrailing: true) {
                     Text(rank).foregroundStyle(scoreRankColor(rank))
+                    if game == .ongeki && entry.stars >= 0 {
+                        PlatinumStars(level: Int(entry.stars))
+                            .foregroundStyle(ScoreDimension.stars.color("\(min(5, entry.stars))★", game: game))
+                    }
                     if let combo = play.combo {
                         Text(combo).foregroundStyle(ScoreDimension.combo.color(combo, game: game))
                     }

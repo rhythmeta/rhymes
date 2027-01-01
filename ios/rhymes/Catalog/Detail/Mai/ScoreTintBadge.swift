@@ -9,7 +9,13 @@ struct ScoreTintBadge: View {
 
     var body: some View {
         Text(verbatim: text)
-            .font(font)
+            .scoreBadgeStyle(tint: tint, font: font, textColor: textColor, textHeight: textHeight)
+    }
+}
+
+extension View {
+    func scoreBadgeStyle(tint: Color, font: Font, textColor: Color? = nil, textHeight: CGFloat? = nil) -> some View {
+        self.font(font)
             .foregroundStyle(textColor ?? tint)
             .frame(height: textHeight)
             .padding(.horizontal, 5)

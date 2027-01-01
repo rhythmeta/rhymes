@@ -7,6 +7,7 @@ struct FilterChoices: View {
     var displayValue: (String) -> String = { $0 }
     var tint: ((String) -> ChartInk)? = nil
     var singleSelection = false
+    var rainbowFiveKey: String?
 
     var body: some View {
         FilterFlowLayout(spacing: 10) {
@@ -21,7 +22,13 @@ struct FilterChoices: View {
                     else if selected { selection.remove(option) }
                     else { selection.insert(option) }
                 } label: {
-                    Text(L10n.gameLabel(displayValue(option)))
+                    Group {
+                        if option == rainbowFiveKey {
+                            PlatinumStars(level: 6)
+                        } else {
+                            Text(L10n.gameLabel(displayValue(option)))
+                        }
+                    }
                         .font(.system(size: 13, weight: .semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))

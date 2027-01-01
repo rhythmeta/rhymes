@@ -448,6 +448,7 @@
     <string name="text_player_rating_based_on_b_n_p">"Rating based on B%1$s + N%2$s + P%3$s"</string>
     <string name="best_platinum_score">Platinum Score</string>
     <string name="best_platinum_stars">Platinum stars</string>
+    <string name="best110_empty_hint">Record scores before exporting Best 110</string>
     <string name="best110_theoretical">"Theoretical B110"</string>
     <string name="text_move_earlier">"Move earlier"</string>
     <string name="text_move_later">"Move later"</string>

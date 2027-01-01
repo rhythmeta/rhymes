@@ -448,6 +448,7 @@
     <string name="text_player_rating_based_on_b_n_p">"B%1$s + N%2$s + P%3$s に基づくRating"</string>
     <string name="best_platinum_score">プラチナスコア</string>
     <string name="best_platinum_stars">プラチナスター</string>
+    <string name="best110_empty_hint">Best 110 の出力前にスコアを記録してください</string>
     <string name="best110_theoretical">"理論 B110"</string>
     <string name="text_move_earlier">"前に移動"</string>
     <string name="text_move_later">"後ろに移動"</string>

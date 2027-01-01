@@ -1025,3 +1025,4 @@
 "ongeki_score_rating" = "スコア → Rating";
 "show_unplayable" = "プレイできない楽曲を表示";
 "text_this_feature_is_not_yet_available_in" = "この機能はまだ rhymes で利用できません。";
+"记录成绩后再导出 Best 110" = "Best 110 の出力前にスコアを記録してください";

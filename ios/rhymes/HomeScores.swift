@@ -70,7 +70,7 @@ struct HomeScores: View {
         Group {
             if let catalog = store.state(game).catalog, let library = store.library {
                 let request = Request(source: Source(player: player, library: library, catalog: catalog,
-                                                     aliases: store.cloud.aliases(game).index),
+                                                     aliases: game == .ongeki ? nil : store.cloud.aliases(game).index),
                                       criteria: Criteria(filters: filters, favorites: store.favorites(game),
                                                          order: order, ascending: ascending), text: text)
                 // Keep the navigation bar and search field attached to one stable page.
@@ -122,6 +122,7 @@ struct HomeScores: View {
                     Text("Rating").tag(0)
                     Text(game == .maimai ? L10n.text("达成率") : L10n.text("分数")).tag(1)
                     Text("定数").tag(2)
+                    if game == .ongeki { Text("白金分").tag(3) }
                 }
                 Divider()
                 Button(ascending ? L10n.text("升序") : L10n.text("降序"), systemImage: ascending ? "arrow.up" : "arrow.down") {
@@ -158,7 +159,7 @@ struct HomeScores: View {
                         ForEach(entries, id: \.key) { entry in
                             SongDetailLink(player: player, song: entry.song, catalog: catalog, preferredType: entry.chart.type) {
                                 BestRow(play: entry.play, song: entry.song, title: entry.song.displayTitle(game: game),
-                                        maxDxScore: entry.maxDx, game: game, catalog: catalog)
+                                        maxDxScore: entry.maxDx, game: game, catalog: catalog, queryStars: Int(entry.stars))
                             }
                         }
                     }

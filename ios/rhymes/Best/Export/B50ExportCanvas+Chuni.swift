@@ -31,6 +31,14 @@ nonisolated extension B50ExportCanvas {
 
     mutating func drawChuniFilters() {
         let options = document.options
+        if document.ongeki {
+            guard document.headerBottom > 228 else { return }
+            line(from: CGPoint(x: 44, y: 228), to: CGPoint(x: 1416, y: 228), color: alpha(palette.accent, 0.17))
+            let title = options.theoretical ? L10n.text("理论 B110") : L10n.text("筛选成绩")
+            text(title, x: 58, baseline: document.ongekiFilters.isEmpty ? 264 : 251, size: 12, color: palette.primary, weight: 650)
+            text(document.ongekiFilters, x: 58, baseline: 276, size: 11, color: palette.primary, weight: 500, maxWidth: 1358)
+            return
+        }
         guard !options.difficulties.isEmpty else { return }
         line(from: CGPoint(x: 44, y: 228), to: CGPoint(x: 1416, y: 228), color: alpha(palette.accent, 0.17))
         text(L10n.text("筛选成绩"), x: 58, baseline: 251, size: 12, color: palette.primary, weight: 650)
@@ -60,6 +68,7 @@ nonisolated extension B50ExportCanvas {
         "CATASTROPHY": ("a97cc4", "b48ccb"), "ABSOLUTE": ("7f9bc9", "87a3cf"),
         "BRAVE": ("7fa87f", "87af87"), "HARD": ("bd9455", "c39a63"),
         "CLEAR": ("86b2c0", "8cb6c3"), "FAILED": ("c98a86", "c9938f"),
+        "AB+": ("c2682f", "ca763c"), "AB": ("b89b3c", "c0a44e"),
         "AJC": ("c2682f", "ca763c"), "AJ": ("b89b3c", "c0a44e"), "FC": ("6fa578", "7cab84")
     ]
 
@@ -71,7 +80,7 @@ nonisolated extension B50ExportCanvas {
                        background: alpha(B50ExportPalette.color(tone.1), 0.094)) + 4
         }
         guard let chain = entry.play.sync,
-              let hex = ["彩 FC": "aa78cc", "铂 FC": "93a3b6", "金 FC": "b09155"][chain] else { return }
+              let hex = ["FB": "659fbb", "彩 FC": "aa78cc", "铂 FC": "93a3b6", "金 FC": "b09155"][chain] else { return }
         let color = B50ExportPalette.color(hex)
         let rect = CGRect(x: x + 0.5, y: baseline - 9.5, width: measure(L10n.gameLabel(chain), size: 8, weight: 700) + 9, height: 13)
         context.setLineWidth(0.8)

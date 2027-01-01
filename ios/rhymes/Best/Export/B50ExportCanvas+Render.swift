@@ -27,12 +27,12 @@ nonisolated extension B50ExportCanvas {
                 avatar = image(path: file.path(percentEncoded: false))
             }
         }
-        if !document.mai, avatar == nil {
+        if !document.mai, !document.ongeki, avatar == nil {
             avatar = image(path: Bundle.main.path(forResource: "chuni_poster_art", ofType: "png"))
         }
         try Task.checkCancellation()
         return try PosterRenderer.encode(width: width, height: height, scale: scale, quality: 90) { context in
-            var canvas = Self(context: context, document: document, avatar: avatar, palette: .init(dark: document.dark))
+            var canvas = Self(context: context, document: document, avatar: avatar ?? document.fallbackAvatar, palette: .init(dark: document.dark))
             canvas.draw()
         }
     }

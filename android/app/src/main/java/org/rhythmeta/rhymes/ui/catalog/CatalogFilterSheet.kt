@@ -20,6 +20,7 @@ import org.rhythmeta.rhymes.core.localization.gameLabel
 import org.rhythmeta.rhymes.ui.best.SettingsSliderRow
 import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.profile.OptionRow
+import org.rhythmeta.rhymes.ui.song.RainbowFive
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.list.*
 import ui.feice.mochi.theme.MochiDefaults
@@ -144,6 +145,7 @@ internal fun FilterSwitch(icon: String, title: String, checked: Boolean, change:
 internal fun FilterChoices(
     options: List<String>, selected: Set<String>, accents: Map<String, Color> = emptyMap(),
     gradients: Map<String, Brush> = emptyMap(),
+    rainbowFiveKey: String? = null,
     label: (String) -> String = { it.ifBlank { appString(R.string.text_uncategorized) } }, change: (Set<String>) -> Unit,
 ) {
     val defaults = MochiChipDefaults.colors()
@@ -152,9 +154,19 @@ internal fun FilterChoices(
             val active = key in selected
             val accent = accents[key]
             val gradient = gradients[key]
+            val toggle = { change(if (active) selected - key else selected + key) }
+            if (key == rainbowFiveKey && accent != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    MochiChip(label = "5★", selected = active, onClick = toggle, showCheck = false,
+                        colors = defaults.copy(container = accent.copy(alpha = 0.14f), selectedContainer = accent,
+                            content = Color.Transparent, selectedContent = Color.Transparent))
+                    RainbowFive(if (active) Color.White else defaults.content)
+                }
+                return@forEach
+            }
             MochiChip(
                 label = gameLabel(label(key)), selected = active,
-                onClick = { change(if (active) selected - key else selected + key) },
+                onClick = toggle,
                 modifier = if (active && gradient != null) Modifier
                     .background(gradient, CircleShape)
                     .border(1.dp, Color.White.copy(alpha = 0.72f), CircleShape)

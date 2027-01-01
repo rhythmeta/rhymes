@@ -23,14 +23,15 @@ nonisolated extension B50ExportCanvas {
         let textLeft = left + 102
         text(entry.title, x: textLeft, baseline: top + 24, size: 12, color: palette.primary,
              weight: 650, maxWidth: B50ExportLayout.cardWidth - 112)
-        text(document.mai ? number(entry.achievement, decimals: 4) + "%" : grouped(Int(entry.score)), x: textLeft, baseline: top + 49,
-             size: 20, color: palette.primary, weight: 750, tracking: -0.65)
+        let score = entry.isPlatinum ? "\(entry.platinumScore) / \(entry.platinumMaximum)" : grouped(Int(entry.score))
+        text(document.mai ? number(entry.achievement, decimals: 4) + "%" : score, x: textLeft, baseline: top + 49,
+             size: entry.isPlatinum ? 17 : 20, color: palette.primary, weight: 750, tracking: -0.65)
         let levelWidth = constantBadge(entry, x: textLeft, baseline: top + 70, color: difficulty)
         let centerY = top + 67
         let arrowBounds = inkBounds("→", size: 13, weight: 800)
         text("→", x: textLeft + levelWidth + 7, baseline: document.mai ? top + 70 : centerY + arrowBounds.midY,
              size: 13, color: palette.primary, weight: 800)
-        let rating = document.mai ? String(Int(entry.rating)) : number(entry.rating, decimals: 2)
+        let rating = document.mai ? String(Int(entry.rating)) : number(entry.rating, decimals: document.ongeki ? 3 : 2)
         let ratingBounds = inkBounds(rating, size: 14, weight: 750)
         // Align the visible digits, including their ascenders, to the badge's visual center.
         text(rating, x: textLeft + levelWidth + (document.mai ? 24 : 26), baseline: centerY + ratingBounds.midY,
@@ -39,6 +40,12 @@ nonisolated extension B50ExportCanvas {
 
     private mutating func drawSongCardBadges(_ entry: BestPosterEntry, left: CGFloat, top: CGFloat) {
         var badgeLeft = left + 102
+        if entry.isPlatinum {
+            let tint = B50ExportPalette.color("3296a5")
+            _ = badge(number(entry.platinumPercent, decimals: 2) + "%", x: badgeLeft, baseline: top + 90,
+                      foreground: tint, background: alpha(tint, 0.10))
+            return
+        }
         if !document.mai { drawChuniBadges(entry, left: badgeLeft, baseline: top + 90); return }
         if let fc = entry.play.combo?.trimmingCharacters(in: .whitespacesAndNewlines), !fc.isEmpty {
             let display = ThemeUtils.normalizeFC(fc)
@@ -101,9 +108,18 @@ nonisolated extension B50ExportCanvas {
         }
         roundedRect(CGRect(x: left, y: top + side - 20, width: side, height: 20),
                     color: !document.mai && palette.dark ? alpha(B50ExportPalette.color("121214"), 0.86) : alpha(B50ExportPalette.color("222222"), 0.83))
-        text(entry.rank, x: left + side / 2, baseline: top + side - 6,
-             size: 12, color: B50ExportPalette.color((document.mai ? entry.achievement >= 100 : entry.rank == "SSS+") ? "f3ddb0" : "f3e8cf"),
-             weight: 800, alignment: .center, tracking: 0.7)
+        if entry.isPlatinum && entry.platinumLevel == 6 {
+            let x = left + side / 2
+            let gold = B50ExportPalette.color("f3ddb0")
+            text("5", x: x - 1, baseline: top + side - 6, size: 12, color: gold, weight: 800, alignment: .right)
+            text("★", x: x, baseline: top + side - 6, size: 12, color: gold, weight: 800,
+                 gradient: ["ff598f", "ffda61", "60fad2", "b595ff"].map(B50ExportPalette.color))
+        } else {
+            let gold = document.mai ? entry.achievement >= 100 : entry.isPlatinum ? entry.platinumLevel == 5 : entry.rank == "SSS+"
+            text(entry.ribbon, x: left + side / 2, baseline: top + side - 6,
+                 size: 12, color: B50ExportPalette.color(gold ? "f3ddb0" : "f3e8cf"),
+                 weight: 800, alignment: .center, tracking: 0.7)
+        }
         context.restoreGState()
         guard document.mai else { return }
         let overlay = alpha(B50ExportPalette.color("222222"), 0.9)

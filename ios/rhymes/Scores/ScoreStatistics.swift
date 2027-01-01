@@ -6,7 +6,7 @@ struct ScoreStatistics: View {
     let results: IosScoreResults
     @Binding var tab: Int
 
-    private let palette = ["AE6700", "BE456F", "8B59CC", "397AC6", "008A87", "529742", "78818E"]
+    private let palette = ["AE6700", "BE456F", "8B59CC", "397AC6", "008A87", "529742", "AF764B", "78818E"]
 
     var body: some View {
         let tabs = ScoreDimension.tabs(game)
@@ -26,7 +26,11 @@ struct ScoreStatistics: View {
                 ForEach(buckets.indices, id: \.self) { i in
                     VStack(spacing: 4) {
                         Circle().fill(color(i, buckets.count)).frame(width: 7, height: 7)
-                        Text(L10n.gameLabel(buckets[i].label)).font(.caption).foregroundStyle(.secondary)
+                        if game == .ongeki && buckets[i].label == "🌈5★" {
+                            PlatinumStars(level: 6).font(.caption)
+                        } else {
+                            Text(L10n.gameLabel(buckets[i].label)).font(.caption).foregroundStyle(.secondary)
+                        }
                         Text("\(buckets[i].count)").font(.body.bold().monospacedDigit())
                     }
                     .lineLimit(1).minimumScaleFactor(0.5)

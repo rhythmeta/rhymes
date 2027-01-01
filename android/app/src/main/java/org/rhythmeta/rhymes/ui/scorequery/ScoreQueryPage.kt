@@ -47,6 +47,7 @@ import org.rhythmeta.rhymes.ui.components.Symbol
 import org.rhythmeta.rhymes.ui.components.ThreeActionGroup
 import org.rhythmeta.rhymes.ui.navigation.pageActionGuard
 import org.rhythmeta.rhymes.ui.profile.automaticVersion
+import org.rhythmeta.rhymes.ui.song.RainbowFive
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.dxStarTint
 import org.rhythmeta.rhymes.ui.song.rankTint
@@ -65,6 +66,7 @@ internal fun ScoreQueryPage(
 ) {
     val game = profile.game
     val mai = game == Game.MAIMAI
+    val ongeki = game == Game.ONGEKI
     val app = LocalContext.current.applicationContext as RhymesApplication
     val name = "score_query_${game.name}"
     val store = remember(name) { app.getSharedPreferences(name, Context.MODE_PRIVATE) }
@@ -81,13 +83,15 @@ internal fun ScoreQueryPage(
     val sheet = rememberMochiSheetState()
     val canAct = pageActionGuard(sheet) { sorting || grid != displayedGrid }
     val dimensions = remember(game) {
-        listOf(ScoreDimension.Rank, if (mai) ScoreDimension.Stars else ScoreDimension.Clear,
+        listOf(ScoreDimension.Rank, if (mai || ongeki) ScoreDimension.Stars else ScoreDimension.Clear,
             ScoreDimension.Combo, ScoreDimension.Sync)
     }
-    val labels = if (mai) listOf(appString(R.string.best50_export_filter_rank), appString(R.string.text_stars), appString(R.string.text_combo), appString(R.string.text_sync)) else listOf(appString(R.string.best50_export_filter_rank), "CLEAR", "Full Combo", "Full Chain")
-    val sorts = listOf("Rating", if (mai) appString(R.string.text_achievement) else appString(R.string.text_score), appString(R.string.best50_export_filter_level))
+    val labels = if (ongeki) listOf("Rank", appString(R.string.best_platinum_stars), "COMBO", "FB")
+        else if (mai) listOf(appString(R.string.best50_export_filter_rank), appString(R.string.text_stars), appString(R.string.text_combo), appString(R.string.text_sync)) else listOf(appString(R.string.best50_export_filter_rank), "CLEAR", "Full Combo", "Full Chain")
+    val sorts = listOf("Rating", if (mai) appString(R.string.text_achievement) else appString(R.string.text_score), appString(R.string.best50_export_filter_level)) +
+        if (ongeki) listOf(appString(R.string.best_platinum_score)) else emptyList()
     val session by app.cloud.api.session.collectAsState()
-    val aliases = app.communityAliases.searchable(game, session?.user?.id)
+    val aliases = if (ongeki) emptyMap() else app.communityAliases.searchable(game, session?.user?.id)
     val index = key(profile, catalog, history, aliases) {
         val loaded by produceState<ScoreQuery?>(null) {
             if (catalog != null) value = withContext(Dispatchers.Default) {
@@ -192,7 +196,7 @@ internal fun ScoreQueryPage(
         } else items(entries, key = { it.key }) { entry ->
             val row = remember(entry) { entry.song.asRow(profile, catalog, actualChart = entry.chart) }
             val from = "score:${entry.key}"
-            ScoreListCard(entry.play, row, entry.maxDx, game, from) {
+            ScoreListCard(entry.play, row, entry.maxDx, game, from, queryStars = entry.stars) {
                 if (canAct()) showSong(row.source, from, entry.play.chartType)
             }
         }
@@ -207,17 +211,22 @@ internal fun ScoreQueryPage(
                 dimensions.forEachIndexed { i, dimension ->
                     val title = if (mai) listOf(appString(R.string.best50_export_filter_rank), appString(R.string.best50_export_filter_dx_stars), "FC", "FS")[i] else labels[i]
                     MochiListSection(header = title) {
-                        val options = dimension.options(game).filterNot { it == "无" || it == "SYNC" }
+                        val options = dimension.options(game).filterNot { (!ongeki && it == "无") || it == "SYNC" }
                         val accents = mutableMapOf<String, Color>()
                         options.forEachIndexed { index, option ->
                             accents[option] = when (dimension) {
                                 ScoreDimension.Rank -> rankTint(option)
-                                ScoreDimension.Stars -> dxStarTint(6 - index)
-                                else -> if (option.startsWith("AP") || option.startsWith("FDX")) rankTint("S")
-                                    else bucketColor(index, options.size + 1)
+                                ScoreDimension.Stars -> if (option == "—") Color.Gray else dxStarTint(if (ongeki) minOf(5, 6 - index) else 6 - index)
+                                ScoreDimension.Combo -> if (ongeki) rankTint(when (option) {
+                                    "FC" -> "A"; "无" -> ""; else -> "S"
+                                }) else if (option.startsWith("AP")) rankTint("S") else bucketColor(index, options.size + 1)
+                                ScoreDimension.Sync -> if (ongeki) rankTint(if (option == "FB") "AA" else "")
+                                    else if (option.startsWith("FDX")) rankTint("S") else bucketColor(index, options.size + 1)
+                                ScoreDimension.Clear -> bucketColor(index, options.size + 1)
                             }
                         }
-                        FilterChoices(options, filters.selected[dimension].orEmpty(), accents) {
+                        FilterChoices(options, filters.selected[dimension].orEmpty(), accents,
+                            rainbowFiveKey = if (ongeki && dimension == ScoreDimension.Stars) "🌈5★" else null) {
                             update(filters.select(dimension, it))
                         }
                     }
@@ -227,7 +236,7 @@ internal fun ScoreQueryPage(
 }
 
 private val palette = listOf(Color(0xFFAE6700), Color(0xFFBE456F), Color(0xFF8B59CC),
-    Color(0xFF397AC6), Color(0xFF008A87), Color(0xFF529742), Color(0xFF78818E))
+    Color(0xFF397AC6), Color(0xFF008A87), Color(0xFF529742), Color(0xFFAF764B), Color(0xFF78818E))
 
 private fun bucketColor(index: Int, count: Int) = if (index == count - 1) palette.last() else palette[index]
 
@@ -254,7 +263,8 @@ private fun ScoreSummary(
                     Column(Modifier.weight(if (label.length > 6) 1.65f else 1f),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.size(7.dp).background(bucketColor(i, buckets.size), MochiRoundedRectangle(4.dp)))
-                        Text(gameLabel(label), style = styles.footnote, color = muted, maxLines = 1, minFontScale = .55f)
+                        if (game == Game.ONGEKI && label == "🌈5★") RainbowFive(dxStarTint(5))
+                        else Text(gameLabel(label), style = styles.footnote, color = muted, maxLines = 1, minFontScale = .55f)
                         Text(count.toString(), style = styles.body.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1, minFontScale = .65f)
                     }
@@ -286,6 +296,10 @@ private fun ScoreCover(
             FlowRow(Modifier.align(Alignment.BottomEnd).background(surface.copy(alpha = .96f), shape)
                 .padding(horizontal = 5.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rank, style = style, color = rankTint(rank))
+                if (game == Game.ONGEKI && entry.stars >= 0) {
+                    if (entry.stars == 6) RainbowFive(dxStarTint(5))
+                    else Text("${entry.stars}★", style = style, color = dxStarTint(entry.stars))
+                }
                 play.combo?.let { Text(it, style = style, color = rankTint(if (it.startsWith("FC")) "A" else "S")) }
                 play.sync?.let { Text(gameLabel(it), style = style, color = syncTint(it)) }
                 if (game == Game.MAIMAI) play.playCount?.let { Text("PC: $it", style = style, color = Color(0xFF168998)) }

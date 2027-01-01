@@ -31,7 +31,7 @@ class IosScoreResults internal constructor(
     private val game: Game, private val query: ScoreQuery, val entries: List<QueryScore>,
 ) {
     private val distributions = ScoreDimension.entries.filterNot {
-        it == if (game == Game.MAIMAI) ScoreDimension.Clear else ScoreDimension.Stars
+        it == if (game == Game.CHUNITHM) ScoreDimension.Stars else ScoreDimension.Clear
     }.associateWith { dimension ->
         dimension.distribution(game, entries).map { IosScoreBucket(it.key, it.value) }
     }

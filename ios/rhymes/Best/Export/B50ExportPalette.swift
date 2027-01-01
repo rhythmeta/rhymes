@@ -50,6 +50,7 @@ nonisolated struct B50ExportPalette {
     static func difficulty(_ name: String) -> CGColor {
         let name = name.lowercased()
         let hex: String
+        if name == "lunatic" { return color("cf5185") }
         if name.contains("remaster") || name.contains("re:master") {
             hex = "b09acb"
         } else if name.contains("master") {

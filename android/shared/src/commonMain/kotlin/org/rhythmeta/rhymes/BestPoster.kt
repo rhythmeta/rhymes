@@ -41,6 +41,10 @@ class BestPosterEntry internal constructor(
     val difficulty = posterDifficulty(play.difficulty)
     val constant = play.constant
     val platinumMaximum = (chart?.notes?.total ?: 0) * 2
+    val platinumScore = (play.result as? ResultValue.Ongeki)?.platinum ?: 0
+    val platinumLevel = OngekiRating.platinumLevel(platinumScore, platinumMaximum)
+    val platinumPercent = if (platinumMaximum > 0) platinumScore * 100.0 / platinumMaximum else 0.0
+    val ribbon = if (isPlatinum) "${platinumLevel.coerceAtMost(5)}★" else play.result.rank.name
     private val platinumMillis = if (isPlatinum) OngekiRating.platinumMillis(play, platinumMaximum) else 0
     val rating = if (isPlatinum) platinumMillis / 1000.0 else play.rating
     // P50 contributes roughly 5% of player Rating. Scale only the badge colour.
@@ -55,6 +59,7 @@ class BestPoster(
     val recent: List<BestPosterEntry>, val old: List<BestPosterEntry>, val rating: Double,
     val platinum: List<BestPosterEntry> = emptyList(),
 ) {
+    val platinumAveragePercent get() = if (platinum.isEmpty()) 0.0 else platinum.sumOf { it.platinumPercent } / platinum.size
     val contributions by lazy {
         listOf(old, recent, platinum).map { entries -> entries.sumOf { it.rating } / 50.0 }
     }
@@ -73,3 +78,19 @@ fun Best.poster(profile: Profile, catalog: InstalledCatalog?): BestPoster {
     }
     return BestPoster(group(recent), group(old), rating, group(platinum, true))
 }
+
+
+// Resolve an open-ended filter only for display. The saved selection follows catalog updates.
+fun BestSettings.ongekiPosterFilters(ceiling: Double): String = buildList {
+    if (filters.difficulties.isNotEmpty()) {
+        add(BestSettings.difficultyOptions(Game.ONGEKI).filter { it in filters.difficulties }
+            .joinToString(" / ") { posterDifficulty(it).uppercase() })
+        if (filters.minLevel > 1 || filters.maxLevel < ceiling)
+            add("${filters.minLevel} – ${minOf(filters.maxLevel, ceiling)}")
+    }
+    if (ranks.isNotEmpty()) add(OngekiRating.ranks.map { it.name }.filter { it in ranks }.joinToString(" / "))
+    if (stars.isNotEmpty()) add(stars.sortedDescending().joinToString(" / ") { "$it★" })
+    if (combo.isNotEmpty()) add(combo.sorted().joinToString(" / "))
+    if (sync.isNotEmpty()) add(sync.sorted().joinToString(" / "))
+    if (filters.categories.isNotEmpty()) add(filters.categories.sorted().joinToString(" / "))
+}.joinToString("    ·    ")

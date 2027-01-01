@@ -1,6 +1,7 @@
 import Foundation
 import Shared
 import CoreGraphics
+import UIKit
 
 nonisolated struct B50ExportLabels {
     let player: String
@@ -27,6 +28,11 @@ nonisolated struct PosterBucket {
 // The Kotlin entries are immutable. Resolve cover paths before handing the snapshot to Core Graphics.
 nonisolated struct B50ExportDocument: @unchecked Sendable {
     let mai: Bool
+    let ongeki: Bool
+    let platinum: [BestPosterEntry]
+    let contributions: [Double]
+    let platinumAverage: Double
+    let ongekiFilters: String
     let recent: [BestPosterEntry]
     let old: [BestPosterEntry]
     let paths: [ObjectIdentifier: String]
@@ -37,19 +43,21 @@ nonisolated struct B50ExportDocument: @unchecked Sendable {
     let ranks: [PosterBucket]
     let secondary: [PosterBucket]
     let filterSummary: B50ExportFilterLayout?
+    let fallbackAvatar: CGImage?
     let avatarURL: URL?
     let dark: Bool
 
-    var entries: [BestPosterEntry] { recent + old }
-    var ratingLabel: String { mai ? String(Int(rating)) : String(format: "%.2f", rating) }
+    var entries: [BestPosterEntry] { recent + old + platinum }
+    var ratingLabel: String { mai ? String(Int(rating)) : String(format: ongeki ? "%.3f" : "%.2f", rating) }
     var center: CGFloat { (165 + (mai && filterSummary == nil ? 220 : 228)) / 2 }
     var headerBottom: CGFloat {
-        mai ? (filterSummary?.backgroundBottom ?? 220) : (options.difficulties.isEmpty ? 228 : 292)
+        if ongeki { return options.theoretical || !ongekiFilters.isEmpty ? 292 : 228 }
+        return mai ? (filterSummary?.backgroundBottom ?? 220) : (options.difficulties.isEmpty ? 228 : 292)
     }
     var sectionTop: CGFloat { headerBottom + (mai && entries.isEmpty && filterSummary == nil ? 0 : 24) }
     var height: CGFloat {
         sectionTop + B50ExportLayout.sectionHeight(recent.count) + B50ExportLayout.sectionHeight(old.count)
-            + (entries.isEmpty ? 240 : 0) + B50ExportLayout.footerHeight
+            + B50ExportLayout.sectionHeight(platinum.count) + (entries.isEmpty ? 240 : 0) + B50ExportLayout.footerHeight
     }
 
     func badge(_ isNew: Bool) -> String {
@@ -57,29 +65,39 @@ nonisolated struct B50ExportDocument: @unchecked Sendable {
         return isNew ? "N\(options.recent)" : "B\(options.old)"
     }
 
-    func ratingText(_ isNew: Bool) -> String {
+    func ratingText(_ isNew: Bool, platinum: Bool = false) -> String {
+        if ongeki { return String(format: "%.3f", contributions[platinum ? 2 : isNew ? 1 : 0]) }
         let rows = isNew ? recent : old
         if mai { return String(rows.reduce(0) { $0 + Int($1.rating) }) }
         let slots = Int32(isNew ? options.recent : options.old)
         return String(format: "%.2f", ChuniPosterStats.shared.sectionAverage(entries: rows, slotCount: slots))
     }
 
-    @MainActor init(player: Profile, table: BestPoster, options: BestOptions, version: String, dark: Bool) {
+    @MainActor init(player: Profile, table: BestPoster, options: BestOptions, ceiling: Double?, version: String, dark: Bool) {
         let mai = player.game == .maimai
         self.mai = mai
+        let ongeki = player.game == .ongeki
+        self.ongeki = ongeki
+        platinum = table.platinum
+        contributions = table.contributions.map(\.doubleValue)
+        platinumAverage = table.platinumAveragePercent
+        ongekiFilters = ongeki ? options.settings.ongekiPosterFilters(ceiling: ceiling ?? 0) : ""
         self.options = options
         self.dark = dark
         rating = table.rating
         recent = table.recent
         old = table.old
         let all = recent + old
-        paths = Dictionary(all.compactMap { entry in entry.jacketPath.map { (ObjectIdentifier(entry), $0) } },
+        paths = Dictionary((all + platinum).compactMap { entry in entry.jacketPath.map { (ObjectIdentifier(entry), $0) } },
                            uniquingKeysWith: { first, _ in first })
         let name = player.name.trimmingCharacters(in: .whitespacesAndNewlines)
         labels = B50ExportLabels(player: name.isEmpty && mai ? L10n.text("玩家") : name,
             version: [version, player.server.label].filter { !$0.isEmpty }.joined(separator: " · "),
             noScores: mai ? L10n.text("暂无成绩") : L10n.text("暂无可用的成绩"),
-            emptyDescription: mai ? L10n.text("调整收录数量或记录成绩，生成你的 Best。") : L10n.text("导入成绩或手动记录后再导出 Best 50"))
+            emptyDescription: ongeki ? L10n.text("记录成绩后再导出 Best 110") : mai ? L10n.text("调整收录数量或记录成绩，生成你的 Best。") : L10n.text("导入成绩或手动记录后再导出 Best 50"))
+        fallbackAvatar = ongeki ? UIImage(named: player.game.markAsset)?.withTintColor(
+            UIColor(red: 207 / 255, green: 81 / 255, blue: 133 / 255, alpha: 1)
+        ).cgImage : nil
         if let file = player.avatarFile, IosCloud.companion.isLocalAvatar(name: file) {
             avatarURL = AppStore.directory.appending(path: file)
         } else if mai, let file = player.avatarFile, let id = MaiPresetAvatar.shared.fromFile(name: file)?.int32Value {

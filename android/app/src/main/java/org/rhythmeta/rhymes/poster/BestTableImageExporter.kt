@@ -39,16 +39,11 @@ import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
 import org.rhythmeta.rhymes.core.localization.gameLabel
 
-/** CHUNITHM uses its own font metrics, badge colours and section averages. */
+/** Shared score-based poster for CHUNITHM and ONGEKI. */
 internal object BestTableImageExporter {
     suspend fun renderToCache(
         context: Context,
-        bestEntries: List<BestPosterEntry>,
-        newEntries: List<BestPosterEntry>,
-        rating: Double,
-        bestCount: Int,
-        newCount: Int,
-        filters: CatalogFilters,
+        game: Game, poster: BestPoster, settings: BestSettings, ceiling: Double?,
         version: String,
         serverLabel: String,
         userName: String?,
@@ -57,31 +52,23 @@ internal object BestTableImageExporter {
         date: LocalDate,
     ): File = withContext(Dispatchers.IO) {
         val renderer = Renderer(
-            bestEntries = bestEntries,
-            newEntries = newEntries,
-            rating = rating,
-            bestCount = bestCount,
-            newCount = newCount,
-            filters = filters,
+            poster = poster, settings = settings, ongeki = game == Game.ONGEKI,
+            filterText = ceiling?.let { settings.ongekiPosterFilters(it) }.orEmpty(),
             version = version,
             serverLabel = serverLabel,
             userName = userName.orEmpty(),
             avatarPath = avatarPath,
             date = date,
             darkTheme = darkTheme,
-            appIcon = context.getDrawable(R.drawable.chuni_poster_avatar),
+            appIcon = context.getDrawable(if (game == Game.ONGEKI) R.drawable.profile_ongekid else R.drawable.chuni_poster_avatar),
             assets = context.assets,
         )
         encodePoster(context, renderer.render())
     }
 
     private class Renderer(
-        private val bestEntries: List<BestPosterEntry>,
-        private val newEntries: List<BestPosterEntry>,
-        private val rating: Double,
-        private val bestCount: Int,
-        private val newCount: Int,
-        private val filters: CatalogFilters,
+        private val poster: BestPoster, private val settings: BestSettings,
+        private val ongeki: Boolean, private val filterText: String,
         private val version: String,
         private val serverLabel: String,
         private val userName: String,
@@ -91,13 +78,19 @@ internal object BestTableImageExporter {
         private val appIcon: Drawable?,
         assets: AssetManager,
     ) : PosterPainter(assets, darkTheme) {
-        private val entries = newEntries + bestEntries
-        private val newSection = PosterSection(appString(R.string.best50_export_new_title), "N$newCount", "NEW RATING", newEntries, newCount, NEW_ACCENT)
-        private val oldSection = PosterSection(appString(R.string.best50_export_old_title), "B$bestCount", "OLD RATING", bestEntries, bestCount, OLD_ACCENT)
-        private val sections = listOf(newSection, oldSection).filter { it.entries.isNotEmpty() }
-        private val hasFilter = filters.difficulties.isNotEmpty()
-        // Even without a filter the header ends at the filter hairline, keeping the same 12 px
-        // below the distribution legend that the 165 rule leaves above it.
+        private val entries = poster.recent + poster.old
+        private val filters = settings.filters
+        private val rating = poster.rating
+        private val newSection = PosterSection(appString(R.string.best50_export_new_title), "N${settings.recent}", "NEW RATING", poster.recent, settings.recent, NEW_ACCENT)
+        private val oldSection = PosterSection(appString(R.string.best50_export_old_title), "B${settings.old}", "OLD RATING", poster.old, settings.old, OLD_ACCENT)
+        private val groups = buildList {
+            add(newSection)
+            add(oldSection)
+            if (ongeki) add(PosterSection(appString(R.string.best_platinum_score), "P50", "PLATINUM RATING",
+                poster.platinum, 50, 0xFF38A9BA.toInt()))
+        }
+        private val sections = groups.filter { it.entries.isNotEmpty() }
+        private val hasFilter = if (ongeki) filterText.isNotEmpty() || settings.theoretical else filters.difficulties.isNotEmpty()
         private val headerBlockBottom = if (hasFilter) HEADER_HEIGHT else FILTER_TOP
         private val sectionsTop = headerBlockBottom + SECTION_GAP
         private val height = posterHeight()
@@ -144,7 +137,7 @@ internal object BestTableImageExporter {
             // Oversized slot count, ghosted into the top-right corner.
             drawText(
                 canvas,
-                entries.size.toString(),
+                (entries.size + poster.platinum.size).toString(),
                 LOGICAL_WIDTH - 73f,
                 198f,
                 218f,
@@ -192,6 +185,7 @@ internal object BestTableImageExporter {
                     avatar.recycle()
                 } else {
                     appIcon?.let { icon ->
+                        if (ongeki) icon.setTint(0xFFCF5185.toInt())
                         icon.setBounds(
                             plate.left.roundToInt(),
                             plate.top.roundToInt(),
@@ -227,7 +221,7 @@ internal object BestTableImageExporter {
         }
 
         private fun drawRatingValue(canvas: Canvas) {
-            val text = fixed(rating, 2)
+            val text = fixed(rating, if (ongeki) 3 else 2)
             val size = 94f
             val weight = 800
             val tracking = -5f
@@ -235,7 +229,7 @@ internal object BestTableImageExporter {
             val width = measure(text, size, weight, tracking)
             val left = LOGICAL_WIDTH - 42f - width
             applyText(size, Color.WHITE, weight)
-            val gradient = RatingBadgeColors.chunithmPoster(rating, darkTheme)
+            val gradient = if (ongeki) RatingBadgeColors.ongeki(rating, darkTheme) else RatingBadgeColors.chunithmPoster(rating, darkTheme)
             paint.shader = LinearGradient(
                 left,
                 baseline - size * 0.9f,
@@ -250,6 +244,16 @@ internal object BestTableImageExporter {
         }
 
         private fun drawSummaryPills(canvas: Canvas) {
+            if (ongeki) {
+                val baseline = ROW_CENTRE + inkMid("N10 3.524", 18f, 700)
+                groups.forEachIndexed { index, group ->
+                    val x = 49f + index * 166f
+                    fillCircle(canvas, x, ROW_CENTRE, 3.5f, group.accent)
+                    drawText(canvas, group.badge, x + 12f, baseline, 18f, group.accent, weight = 700)
+                    drawText(canvas, sectionRating(group), x + 61f, baseline, 18f, palette.primary, weight = 700)
+                }
+                return
+            }
             // The pill row and both distribution bars share the band between the header rule
             // (165) and the filter hairline (228), so everything is centred on 196.5.
             val baseline = ROW_CENTRE + inkMid("N20 16.56", 20f, 700)
@@ -337,6 +341,12 @@ internal object BestTableImageExporter {
 
         private fun drawFilterSummary(canvas: Canvas) {
             strokeLine(canvas, PADDING, FILTER_TOP, RIGHT_EDGE, FILTER_TOP, withAlpha(palette.accent, 0.17f))
+            if (ongeki) {
+                val title = if (settings.theoretical) R.string.best110_theoretical else R.string.best50_export_filter_title
+                drawText(canvas, appString(title), 58f, if (filterText.isEmpty()) 264f else 251f, 12f, palette.primary, weight = 650)
+                drawText(canvas, filterText, 58f, 276f, 11f, palette.primary, weight = 500, maxWidth = RIGHT_EDGE - 58f)
+                return
+            }
             drawText(canvas, appString(R.string.best50_export_filter_title), 58f, 251f, 12f, palette.primary, weight = 650)
 
             // Row 2: the user's selected difficulty filters, low → high, each in its own colour
@@ -363,6 +373,10 @@ internal object BestTableImageExporter {
         }
 
         // --- Sections ------------------------------------------------------------------------
+
+        private fun sectionRating(section: PosterSection) = if (ongeki)
+            fixed(poster.contributions[when (section) { newSection -> 1; oldSection -> 0; else -> 2 }], 3)
+        else fixed(ChuniPosterStats.sectionAverage(section.entries, section.slotCount), 2)
 
         private fun drawSection(canvas: Canvas, section: PosterSection, top: Float) {
             val baseline = top + 35f
@@ -396,11 +410,12 @@ internal object BestTableImageExporter {
                 // Two metrics + the section Rating share a uniform 136 px grid.
                 drawText(canvas, fixed(metrics.averageConstant, 2), 1144f, baseline, 15f, palette.secondary, weight = 600, align = Paint.Align.RIGHT)
                 drawText(canvas, "AVG. CONSTANT", 1144f, captionBaseline, 7.5f, palette.secondary, weight = 500, align = Paint.Align.RIGHT, tracking = 0.8f)
-                drawText(canvas, formatGrouped(metrics.averageScore), 1280f, baseline, 15f, palette.secondary, weight = 600, align = Paint.Align.RIGHT)
-                drawText(canvas, "AVG. SCORE", 1280f, captionBaseline, 7.5f, palette.secondary, weight = 500, align = Paint.Align.RIGHT, tracking = 0.8f)
+                val ps = section.entries.first().isPlatinum
+                drawText(canvas, if (ps) fixed(poster.platinumAveragePercent, 2) + "%" else formatGrouped(metrics.averageScore), 1280f, baseline, 15f, palette.secondary, weight = 600, align = Paint.Align.RIGHT)
+                drawText(canvas, if (ps) "AVG. PLATINUM" else "AVG. SCORE", 1280f, captionBaseline, 7.5f, palette.secondary, weight = 500, align = Paint.Align.RIGHT, tracking = 0.8f)
             }
 
-            drawText(canvas, fixed(ChuniPosterStats.sectionAverage(section.entries, section.slotCount), 2), RIGHT_EDGE, baseline, 27f, palette.primary, weight = 700, align = Paint.Align.RIGHT, tracking = -0.5f)
+            drawText(canvas, sectionRating(section), RIGHT_EDGE, baseline, 27f, palette.primary, weight = 700, align = Paint.Align.RIGHT, tracking = -0.5f)
             drawText(canvas, section.caption, RIGHT_EDGE - 1f, captionBaseline, 8f, palette.secondary, weight = 500, align = Paint.Align.RIGHT, tracking = 1.4f)
 
             section.entries.forEachIndexed { index, entry ->
@@ -425,13 +440,14 @@ internal object BestTableImageExporter {
 
             val textLeft = left + 102f
             drawText(canvas, entry.title, textLeft, top + 24f, 12f, palette.primary, weight = 650, maxWidth = CARD_WIDTH - 112f)
-            drawText(canvas, formatGrouped(entry.score), textLeft, top + 49f, 20f, palette.primary, weight = 750, tracking = -0.65f)
+            val score = if (entry.isPlatinum) "${entry.platinumScore} / ${entry.platinumMaximum}" else formatGrouped(entry.score)
+            drawText(canvas, score, textLeft, top + 49f, if (entry.isPlatinum) 17f else 20f, palette.primary, weight = 750, tracking = -0.65f)
 
             // 定数 → chart Rating, the same grammar as maimaid's "14.2 → 319".
             val constantWidth = drawConstantBadge(canvas, entry, difficulty, accent, textLeft, top + 70f)
             val centreY = top + 67f
             drawText(canvas, "→", textLeft + constantWidth + 7f, centreY + inkMid("→", 13f, 800), 13f, palette.primary, weight = 800)
-            val ratingText = fixed(entry.rating, 2)
+            val ratingText = fixed(entry.rating, if (ongeki) 3 else 2)
             drawText(canvas, ratingText, textLeft + constantWidth + 26f, centreY + inkMid(ratingText, 14f, 750), 14f, palette.primary, weight = 750)
 
             drawCardBadges(canvas, entry, textLeft, top + 90f)
@@ -456,8 +472,20 @@ internal object BestTableImageExporter {
                 // stale stored rank can never reach the poster.
                 paint.color = palette.jacketOverlay
                 drawRect(left, top + JACKET_SIZE - 20f, left + JACKET_SIZE, top + JACKET_SIZE, paint)
-                val rank = entry.rank
-                val rankColor = if (rank == "SSS+") palette.rankOnJacket else palette.rankOnJacketSoft
+                val rank = entry.ribbon
+                if (entry.isPlatinum && entry.platinumLevel == 6) {
+                    val x = left + JACKET_SIZE / 2f
+                    val y = top + JACKET_SIZE - 6f
+                    drawText(this, "5", x - 1f, y, 12f, palette.rankOnJacket, weight = 800, align = Paint.Align.RIGHT)
+                    applyText(12f, Color.WHITE, 800)
+                    paint.shader = LinearGradient(x, y - 10f, x + 9f, y,
+                        intArrayOf(0xFFFF598F.toInt(), 0xFFFFDA61.toInt(), 0xFF60FAD2.toInt(), 0xFFB595FF.toInt()),
+                        null, Shader.TileMode.CLAMP)
+                    drawText("★", x, y, paint)
+                    paint.shader = null
+                    return@withClip
+                }
+                val rankColor = if (rank == "SSS+" || rank == "5★") palette.rankOnJacket else palette.rankOnJacketSoft
                 drawText(this, rank, left + JACKET_SIZE / 2f, top + JACKET_SIZE - 6f, 12f, rankColor, weight = 800, align = Paint.Align.CENTER, tracking = 0.7f)
             }
         }
@@ -478,6 +506,11 @@ internal object BestTableImageExporter {
 
         private fun drawCardBadges(canvas: Canvas, entry: BestPosterEntry, left: Float, baseline: Float) {
             var cursor = left
+            if (entry.isPlatinum) {
+                val label = fixed(entry.platinumPercent, 2) + "%"
+                drawBadge(canvas, label, left, baseline, 0xFF3296A5.toInt(), 0x1938A9BA)
+                return
+            }
             // Badge order: CLEAR lamp → FULL COMBO → FULL CHAIN.
             entry.play.clear?.let { lamp ->
                 val (foreground, background) = lampTone(lamp) ?: return@let
@@ -513,7 +546,7 @@ internal object BestTableImageExporter {
             drawText(canvas, appString(R.string.text_no_scores_available), LOGICAL_WIDTH / 2f, sectionsTop + 90f, 25f, palette.secondary, weight = 600, align = Paint.Align.CENTER)
             drawText(
                 canvas,
-                appString(R.string.text_import_or_enter_scores_before_exporting_best),
+                appString(if (ongeki) R.string.best110_empty_hint else R.string.text_import_or_enter_scores_before_exporting_best),
                 LOGICAL_WIDTH / 2f,
                 sectionsTop + 128f,
                 14f,
@@ -611,13 +644,14 @@ internal object BestTableImageExporter {
 
         /** AJC orange → AJ gold → FC green, the strength order CHUNITHM players read. */
         private fun comboTone(type: String): Pair<Int, Int>? = when (type) {
-            "AJC" -> 0xFFC2682F.toInt() to 0xFFCA763C.toInt()
-            "AJ" -> 0xFFB89B3C.toInt() to 0xFFC0A44E.toInt()
+            "AB+", "AJC" -> 0xFFC2682F.toInt() to 0xFFCA763C.toInt()
+            "AB", "AJ" -> 0xFFB89B3C.toInt() to 0xFFC0A44E.toInt()
             "FC" -> 0xFF6FA578.toInt() to 0xFF7CAB84.toInt()
             else -> null
         }
 
         private fun chainTone(type: String): Pair<Int, Int>? = when (type) {
+            "FB" -> 0xFF659FBB.toInt() to 0xFF659FBB.toInt()
             "彩 FC" -> 0xFFAA78CC.toInt() to 0xFFB98AD7.toInt()
             "铂 FC" -> 0xFF93A3B6.toInt() to 0xFFA3B2C4.toInt()
             "金 FC" -> 0xFFB09155.toInt() to 0xFFBDA569.toInt()
@@ -662,6 +696,7 @@ internal object BestTableImageExporter {
         "advanced" to 0xFFE2A142.toInt(),
         "expert" to 0xFFE27782.toInt(),
         "master" to 0xFF9D7BCC.toInt(),
+        "lunatic" to 0xFFCF5185.toInt(),
         "ultima" to 0xFFBD4B62.toInt(),
     )
 }

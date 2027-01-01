@@ -9,27 +9,24 @@ struct BestRow: View {
     let game: Game
     let catalog: InstalledCatalog?
     var entry: BestPosterEntry? = nil
+    var queryStars: Int? = nil
 
     var body: some View {
-        if let result = play.result as? ResultValueOngeki, let entry {
-            let ps = entry.isPlatinum
+        if let result = play.result as? ResultValueOngeki {
+            let ps = entry?.isPlatinum == true
             let points = result.platinum?.int32Value ?? 0
-            let maximum = entry.platinumMaximum
+            let maximum = entry?.platinumMaximum ?? 0
             ScoreEntryRow(game: game, catalog: catalog, song: song, title: title, level: play.difficulty,
-                          current: ps ? nil : result, missingScore: "\(points) / \(maximum)") {
-                if ps || play.combo != nil || play.sync != nil {
-                    HStack(spacing: 5) {
-                        if ps {
-                            PlatinumStars(level: Int(OngekiRating.shared.platinumLevel(score: points, maximum: maximum)))
-                            Text(String(format: "%.2f%%", 100 * Double(points) / Double(max(1, maximum))))
-                        } else {
-                            if let combo = play.combo { Text(combo) }
-                            if let bell = play.sync { Text(bell) }
-                        }
-                    }.font(.caption2.bold()).foregroundStyle(.secondary)
+                          current: ps ? nil : result, missingScore: "\(points) / \(maximum)",
+                          platinumLevel: ps ? Int(OngekiRating.shared.platinumLevel(score: points, maximum: maximum)) : nil) {
+                if ps {
+                    Text(String(format: "%.2f%%", 100 * Double(points) / Double(max(1, maximum))))
+                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                } else if play.combo != nil || play.sync != nil || (queryStars ?? -1) >= 0 {
+                    OngekiScoreBadges(combo: play.combo, bell: play.sync, stars: queryStars ?? -1, font: .caption2.bold())
                 }
             } value: {
-                RatingValue(game: game, value: entry.rating, size: 18, single: true, colorRating: entry.colorRating)
+                RatingValue(game: game, value: entry?.rating ?? play.rating, size: 18, single: true, colorRating: entry?.colorRating)
                 Text(L10n.format("定数 @1", String(format: "%.1f", play.constant))).font(.caption2).foregroundStyle(.secondary)
             }
         } else {

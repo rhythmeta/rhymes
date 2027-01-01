@@ -55,11 +55,11 @@ nonisolated extension B50ExportCanvas {
              weight: 700, maxWidth: 430)
         text(document.labels.version, x: 126, baseline: 108, size: 11, color: palette.secondary,
              weight: 500, maxWidth: 540)
-        let chuni = document.mai ? nil : RatingBadgeColors.shared.chunithmPoster(rating: document.rating, darkTheme: palette.dark)
-        let colors = chuni?.colors.map { B50ExportPalette.color(rgb: $0.uint32Value) }
+        let gradient = document.mai ? nil : document.ongeki ? RatingBadgeColors.shared.ongeki(rating: document.rating, darkTheme: palette.dark) : RatingBadgeColors.shared.chunithmPoster(rating: document.rating, darkTheme: palette.dark)
+        let colors = gradient?.colors.map { B50ExportPalette.color(rgb: $0.uint32Value) }
             ?? palette.ratingColors(Int(document.rating))
         text(document.ratingLabel, x: width - 42, baseline: 145, size: 94, color: palette.primary,
-             weight: 800, alignment: .right, tracking: -5, gradient: colors, vertical: chuni?.vertical ?? false)
+             weight: 800, alignment: .right, tracking: -5, gradient: colors, vertical: gradient?.vertical ?? false)
         line(from: CGPoint(x: 44, y: 165), to: CGPoint(x: width - 44, y: 165), color: alpha(palette.accent, 0.17))
     }
 
@@ -84,6 +84,19 @@ nonisolated extension B50ExportCanvas {
     private mutating func drawHeaderSummary() {
         let newRating = document.ratingText(true)
         let oldRating = document.ratingText(false)
+        if document.ongeki {
+            let center = document.center
+            let baseline = center + inkBounds("N10 3.524", size: 18, weight: 700).midY
+            let colors = [B50ExportPalette.newAccent, B50ExportPalette.oldAccent, B50ExportPalette.color("38a9ba")]
+            let values = [newRating, oldRating, document.ratingText(false, platinum: true)]
+            for (index, label) in ["N10", "B50", "P50"].enumerated() {
+                let x = 49 + CGFloat(index) * 166
+                circle(x: x, y: center, radius: 3.5, color: colors[index])
+                text(label, x: x + 12, baseline: baseline, size: 18, color: colors[index], weight: 700)
+                text(values[index], x: x + 61, baseline: baseline, size: 18, color: palette.primary, weight: 700)
+            }
+            return
+        }
         let summary = document.mai ? "\(document.badge(true)) \(newRating) \(document.badge(false)) \(oldRating)" : "N20 16.56"
         let center = document.center
         let baseline = center + inkBounds(summary, size: 20, weight: 700).midY

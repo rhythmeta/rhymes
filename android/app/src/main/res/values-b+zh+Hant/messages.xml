@@ -448,6 +448,7 @@
     <string name="text_player_rating_based_on_b_n_p">"基於 B%1$s + N%2$s + P%3$s 計算的 Rating"</string>
     <string name="best_platinum_score">白金分</string>
     <string name="best_platinum_stars">白金星</string>
+    <string name="best110_empty_hint">記錄成績後再匯出 Best 110</string>
     <string name="best110_theoretical">"理論 B110"</string>
     <string name="text_move_earlier">"向前移動"</string>
     <string name="text_move_later">"向後移動"</string>

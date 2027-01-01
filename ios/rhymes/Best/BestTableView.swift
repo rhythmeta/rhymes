@@ -77,18 +77,16 @@ struct BestTableView: View {
                     .labelStyle(.iconOnly).tint(options == BestOptions(game: game) ? Color.primary : .orange)
                     .disabled(exportAction != nil)
             }
-            if game != .ongeki {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if exportAction != nil {
-                        ProgressView().controlSize(.small).accessibilityLabel("正在导出图片")
-                    } else {
-                        Menu(L10n.text("导出图片"), systemImage: "square.and.arrow.up") {
-                            Button("保存到相册", systemImage: "arrow.down.to.line") { exportAction = .save }
-                            Button("分享", systemImage: "square.and.arrow.up") { exportAction = .share }
-                        }
-                        .tint(.primary)
-                        .disabled(result == nil || loadedRequest != request)
+            ToolbarItem(placement: .topBarTrailing) {
+                if exportAction != nil {
+                    ProgressView().controlSize(.small).accessibilityLabel("正在导出图片")
+                } else {
+                    Menu(L10n.text("导出图片"), systemImage: "square.and.arrow.up") {
+                        Button("保存到相册", systemImage: "arrow.down.to.line") { exportAction = .save }
+                        Button("分享", systemImage: "square.and.arrow.up") { exportAction = .share }
                     }
+                    .tint(.primary)
+                    .disabled(result == nil || loadedRequest != request)
                 }
             }
         }
@@ -105,6 +103,7 @@ struct BestTableView: View {
             guard let result, loadedRequest == request else { return }
             let version = request.options.version ?? player.gameVersion ?? data.versions.current(game, player.server)
             let document = B50ExportDocument(player: player, table: result, options: request.options,
+                ceiling: game == .ongeki ? data.catalog?.highestConstant : nil,
                 version: data.versions.badge(game: game, version: version), dark: scheme == .dark)
             await export(document, action: exportAction)
         }

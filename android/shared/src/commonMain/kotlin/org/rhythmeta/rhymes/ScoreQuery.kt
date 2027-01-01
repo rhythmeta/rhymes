@@ -3,24 +3,31 @@ package org.rhythmeta.rhymes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-enum class ScoreOrder { Rating, Score, Constant }
+enum class ScoreOrder { Rating, Score, Constant, Platinum }
 
 enum class ScoreDimension {
     Rank, Stars, Clear, Combo, Sync;
 
     fun options(game: Game): List<String> = when (this) {
-        Rank -> chartRanks.map { it.name }
-        Stars -> (6 downTo 0).map { "$it★" }
+        Rank -> (if (game == Game.ONGEKI) OngekiRating.ranks else chartRanks).map { it.name }
+        Stars -> if (game == Game.ONGEKI) listOf("🌈5★", "5★", "4★", "3★", "2★", "1★", "0★", "—")
+            else (6 downTo 0).map { "$it★" }
         Clear -> listOf("CATASTROPHY", "ABSOLUTE", "BRAVE", "HARD", "CLEAR", "FAILED", "无")
         Combo -> if (game == Game.MAIMAI) listOf("AP+", "AP", "FC+", "FC", "无")
+            else if (game == Game.ONGEKI) listOf("AB+", "AB", "FC", "无")
             else listOf("AJC", "AJ", "FC", "无")
         Sync -> if (game == Game.MAIMAI) listOf("FDX+", "FDX", "FS+", "FS", "SYNC", "无")
+            else if (game == Game.ONGEKI) listOf("FB", "无")
             else listOf("彩 FC", "铂 FC", "金 FC", "无")
     }
 
     fun value(entry: QueryScore): String = when (this) {
         Rank -> entry.play.result.rank.name
-        Stars -> "${entry.stars}★"
+        Stars -> when {
+            entry.stars < 0 -> "—"
+            entry.platinum != null && entry.stars == 6 -> "🌈5★"
+            else -> "${entry.stars}★"
+        }
         Clear -> entry.play.clear
         Combo -> entry.play.combo
         Sync -> entry.play.sync
@@ -54,7 +61,13 @@ data class ScoreFilters(val catalog: CatalogFilters, val selected: Map<ScoreDime
 
 class QueryScore(val song: CatalogSong, val chart: CatalogChart, val play: Play, val key: String) {
     val maxDx = (chart.notes?.total ?: 0) * 3
-    val stars = dxStars(play.dxScore ?: 0, maxDx)
+    val platinum = (play.result as? ResultValue.Ongeki)?.platinum
+    val platinumMaximum = (chart.notes?.total ?: 0) * 2
+    val stars = when {
+        play.result !is ResultValue.Ongeki -> dxStars(play.dxScore ?: 0, maxDx)
+        platinum == null || platinumMaximum <= 0 || platinum > platinumMaximum -> -1
+        else -> OngekiRating.platinumLevel(platinum, platinumMaximum)
+    }
     val rating = play.rating
 }
 
@@ -82,7 +95,7 @@ class ScoreQuery(
             val older = legacy[Triple("id:${song.id}", level, type)].orEmpty()
             if (rows.isEmpty() && older.isEmpty()) continue
             val best = (rows + older).chartSummary() ?: continue
-            if (best.result.pointsValue <= 0) continue
+            if (best.result.pointsValue <= 0 && best.result !is ResultValue.Ongeki) continue
             val mai = best.result as? ResultValue.Mai
             val combo = best.combo ?: "AP".takeIf { mai?.circleAp == true }
             val play = best.copy(
@@ -99,8 +112,11 @@ class ScoreQuery(
             ScoreOrder.Rating -> compareBy<QueryScore> { it.rating }
             ScoreOrder.Score -> compareBy<QueryScore> { it.play.result.pointsValue }
             ScoreOrder.Constant -> compareBy<QueryScore> { it.play.constant }
+            ScoreOrder.Platinum -> compareBy<QueryScore> { it.platinum }
         }
-        val directed = if (ascending) primary else primary.reversed()
+        val ordered = if (ascending) primary else primary.reversed()
+        val directed = if (order == ScoreOrder.Platinum)
+            compareBy<QueryScore> { it.platinum == null }.then(ordered) else ordered
         return entries.filter { entry ->
             filters.catalog.matches(entry.song, favorites, entry.chart) &&
                 filters.selected.all { (dimension, values) -> dimension.value(entry) in values }

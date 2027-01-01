@@ -20,6 +20,10 @@ nonisolated struct B50ExportCanvas {
         }
         if !document.old.isEmpty {
             drawSection(document.old, title: L10n.text("旧曲"), isNew: false, top: top)
+            top += B50ExportLayout.sectionHeight(document.old.count)
+        }
+        if !document.platinum.isEmpty {
+            drawSection(document.platinum, title: L10n.text("白金分"), isNew: false, top: top)
         }
         if document.entries.isEmpty {
             text(document.labels.noScores, x: 730, baseline: top + 90, size: 25, color: palette.secondary,

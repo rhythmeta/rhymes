@@ -9,6 +9,7 @@ struct ScoreEntryRow<Badges: View, Value: View>: View {
     let level: String
     let current: (any ResultValue)?
     let missingScore: String
+    var platinumLevel: Int? = nil
     @ViewBuilder let badges: () -> Badges
     @ViewBuilder let value: () -> Value
     @Environment(\.colorScheme) private var scheme
@@ -33,7 +34,11 @@ struct ScoreEntryRow<Badges: View, Value: View>: View {
                 HStack(spacing: 6) {
                     Text(current?.scoreText ?? missingScore)
                         .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                    if let current { ScoreRankBadge(rank: ChartDetailsKt.rank(current).name) }
+                    if let current {
+                        ScoreRankBadge(rank: ChartDetailsKt.rank(current).name)
+                    } else if let platinumLevel {
+                        PlatinumStarBadge(level: platinumLevel)
+                    }
                 }.lineLimit(1).minimumScaleFactor(0.75)
                 badges()
             }.frame(maxWidth: .infinity, alignment: .leading)

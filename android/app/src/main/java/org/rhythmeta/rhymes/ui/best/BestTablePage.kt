@@ -116,7 +116,7 @@ internal fun BestTablePage(
                 MochiBarGroupItem({ if (canAct()) sheet.show() }) {
                     MorphSymbol(if (custom) "filter" else "sliders-horizontal", label = appString(R.string.text_best_settings))
                 }
-                if (!ongeki) BestExportMenu(profile, catalog, poster, settings, exportMenuOpen,
+                BestExportMenu(profile, catalog, poster, settings, exportMenuOpen,
                     { if (!it || canAct()) exportMenuOpen = it }) { toast.show(it) }
             }
         },
@@ -298,7 +298,7 @@ private fun StatRow(mai: Boolean, label: String, entries: List<BestEntry>?, tint
 }
 
 @Composable
-internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, from: String, entry: BestPosterEntry? = null, open: () -> Unit) {
+internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, from: String, entry: BestPosterEntry? = null, queryStars: Int? = null, open: () -> Unit) {
     val colors = MochiTheme.colorScheme
     val type = MochiTheme.textStyles
     val surface = MochiDefaults.groupedContainer()
@@ -330,19 +330,22 @@ internal fun ScoreListCard(play: Play, row: SongRow, maxDx: Int, game: Game, fro
                         else ScoreBadge("$level★", dxStarTint(level))
                     }
                 }
-                val stars = dxStars(play.dxScore ?: 0, maxDx)
+                val stars = queryStars ?: dxStars(play.dxScore ?: 0, maxDx)
                 val mai = game == Game.MAIMAI
                 val combo = play.combo ?: "AP".takeIf { (play.result as? ResultValue.Mai)?.circleAp == true }
                 if (ps != null) {
                     Text("%.2f%%".format(Locale.ROOT, points * 100.0 / ps.platinumMaximum),
                         style = type.footnote, color = colors.onSurfaceVariant)
-                } else if (mai || combo != null || play.sync != null || play.clear != null) {
+                } else if (mai || (queryStars != null && stars >= 0) || combo != null || play.sync != null || play.clear != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (mai) when (play.chartType.lowercase()) {
                             "dx" -> ScoreBadge("DX", if (colors.isDark) Color(0xFFFFB74D) else Color(0xFFE87500))
                             "标准", "std", "standard" -> ScoreBadge("STD", if (colors.isDark) Color(0xFF64B5F6) else Color(0xFF1976D2))
                         }
-                        if (stars > 0) ScoreBadge("$stars ★", dxStarTint(stars))
+                        if (game == Game.ONGEKI && queryStars != null) {
+                            if (stars == 6) RainbowFive(dxStarTint(5), badge = true)
+                            else if (stars >= 0) ScoreBadge("$stars★", dxStarTint(stars))
+                        } else if (stars > 0) ScoreBadge("$stars ★", dxStarTint(stars))
                         if (!mai) play.clear?.let { ScoreBadge(it, colors.primary) }
                         combo?.let { ScoreBadge(it, if (it.startsWith("FC")) rankTint("A") else rankTint("S")) }
                         play.sync?.let { ScoreBadge(it, syncTint(it)) }
