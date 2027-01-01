@@ -442,7 +442,7 @@ private fun ChartDetails(
                 chart.notes?.let { NoteStatistics(it, game, colors) }
                 if (constant != null) RatingTable(game, constant, best, colors)
                 chart.notes?.let { Tolerance(it, game, colors) }
-                ScoreHistory(scores, game, colors, secondaryMax, delete)
+                ScoreHistory(scores, game, colors, secondaryMax, constant, delete)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (game == Game.ONGEKI || constant != null || level in listOf("WE", "宴"))
                         ChartAction(appString(R.string.text_record_score), "square-pen") { record(constant ?: 0.0, best) }

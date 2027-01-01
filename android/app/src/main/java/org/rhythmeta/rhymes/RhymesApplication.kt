@@ -31,6 +31,17 @@ class RhymesApplication : Application() {
     internal val ratingWidgets by lazy { RatingWidgets(this) }
     internal val cloud by lazy { CloudAccount(this) }
     internal val communityAliases by lazy { CommunityAliases(this) }
+    private val appearance by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
+    private val historyView by lazy {
+        mutableIntStateOf(appearance.getInt("scoreHistory.view", 0).takeIf { it in 0..2 } ?: 0)
+    }
+    internal var scoreHistoryView: Int
+        get() = historyView.intValue
+        set(value) {
+            historyView.intValue = value
+            appearance.edit().putInt("scoreHistory.view", value).apply()
+        }
+
     internal var preferenceRevision by mutableIntStateOf(0)
         private set
     private var songs: Map<Game, SongPreferences>? = null

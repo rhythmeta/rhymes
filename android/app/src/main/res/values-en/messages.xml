@@ -202,6 +202,7 @@
     <string name="best50_export_no_scores">"No record"</string>
     <string name="text_from_perfect">"%1$s from perfect"</string>
     <string name="text_delete_score_snapshot">"Delete this score snapshot?"</string>
+    <string name="text_history_chart">"Chart"</string>
     <string name="text_score_snapshot">"Snapshot"</string>
     <string name="text_unknown_time">"Unknown time"</string>
     <string name="text_play_history">"Play history"</string>

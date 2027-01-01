@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -176,28 +177,37 @@ private val time = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 internal fun ScoreHistory(
-    scores: List<Play>, game: Game, colors: DetailColors, secondaryMax: Int, delete: (Play) -> Unit,
+    scores: List<Play>, game: Game, colors: DetailColors, secondaryMax: Int, constant: Double?, delete: (Play) -> Unit,
 ) {
     val records = remember(scores) { scores.chartHistory() }
     if (records.isEmpty()) return
     val mai = game == Game.MAIMAI
-    var byScore by rememberSaveable { mutableStateOf(false) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
+    val app = LocalContext.current.applicationContext as RhymesApplication
+    val view = app.scoreHistoryView
+    var page by rememberSaveable(view) { mutableIntStateOf(0) }
     val size = if (mai) 5 else 10
     val last = records.lastIndex / size
     val current = page.coerceIn(0, last)
-    val display = remember(records, byScore) {
-        if (byScore) records.sortedByDescending { it.play.result.pointsValue } else records
+    val display = remember(records, view) {
+        if (view == 1) records.sortedByDescending { it.play.result.pointsValue } else records
     }
     val theme = MochiTheme.colorScheme
     val styles = MochiTheme.textStyles
     ChartSection(appString(R.string.text_play_history), colors, records.size.toString(), header = { expand ->
-        ChartOptions(listOf(appString(R.string.text_time), if (mai) appString(R.string.text_achievement) else appString(R.string.text_score)), if (byScore) 1 else 0, colors) {
-            byScore = it == 1
+        ChartOptions(listOf(appString(R.string.text_time), if (mai) appString(R.string.text_achievement) else appString(R.string.text_score),
+            appString(R.string.text_history_chart)), view, colors) {
+            app.scoreHistoryView = it
             page = 0
             expand()
         }
     }) {
+        if (view == 2) {
+            val points = remember(records, constant) {
+                ScoreTrend.points(records.map { it.play }, constant ?: 0.0)
+            }
+            ScoreTrendView(points, game, colors, secondaryMax)
+            return@ChartSection
+        }
         display.drop(current * size).take(size).forEachIndexed { index, entry ->
             val play = entry.play
             val highlight = when {
