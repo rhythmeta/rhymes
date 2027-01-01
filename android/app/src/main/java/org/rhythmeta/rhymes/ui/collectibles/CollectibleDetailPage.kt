@@ -167,8 +167,8 @@ internal fun CollectibleDetailPage(
         if (title || entry.kind == "icon" || previewItem) item { selectionButton() }
         entry.card?.let { card ->
             item { CollectibleInfo(appString(R.string.og_power), card.powerText, null, ::copy) }
-            item { CollectibleInfo(appString(R.string.og_skill), card.skill.summary, null, ::copy) }
-            item { CollectibleInfo(appString(R.string.og_enhanced), card.enhanced.summary, null, ::copy) }
+            item { CollectibleInfo(appString(R.string.og_skill), card.skill.summary, translation?.card?.skill?.summary, ::copy) }
+            item { CollectibleInfo(appString(R.string.og_enhanced), card.enhanced.summary, translation?.card?.enhanced?.summary, ::copy) }
         }
         if (entry.voices.isNotEmpty()) item {
             SystemVoices(entry.voices, entry.voiceLabels, toast,

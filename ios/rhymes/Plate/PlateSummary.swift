@@ -2,7 +2,6 @@ import Shared
 import SwiftUI
 
 struct PlateSummary: View {
-    @Environment(AppStore.self) private var store
     let player: Profile
     let catalog: InstalledCatalog
     let group: PlateGroup
@@ -44,7 +43,7 @@ struct PlateSummary: View {
                     previewStrip(height: 37, alignment: .top)
                     previewStrip(height: 29, alignment: .bottom)
                 }.accessibilityHidden(true)
-            } else if let plate = player.game == .chunithm ? store.chuniCollection.index?.trophy(name: title(group.name)) : (group.specialPlate ?? progress.plate) {
+            } else if let plate = player.game == .chunithm ? catalog.trophy(name: title(group.name)) : (group.specialPlate ?? progress.plate) {
                 NavigationLink {
                     CollectibleDetail(player: player, catalog: catalog, item: plate)
                 } label: {

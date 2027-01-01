@@ -125,12 +125,12 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     var index by rememberSaveable(song.id, initial.type) { mutableIntStateOf(-1) }
     val selected = choices.getOrNull(index)?.sheet ?: initial
     val context = LocalContext.current.applicationContext
-    val hudTitle = key(profile.id, profile.title, profile.trophyId) {
+    val catalog = LocalCatalogs.current[game]
+    val hudTitle = key(catalog, profile.id, profile.title, profile.trophyId) {
         produceState<HudTitle?>(null) {
             if (game != Game.CHUNITHM || profile.title.isBlank()) return@produceState
-            val store = (context as RhymesApplication).updates.chuniCollectibles
             try {
-                val item = store.previewTrophy(profile) ?: return@produceState
+                val item = catalog?.previewTrophy(profile) ?: return@produceState
                 value = withContext(Dispatchers.Default) {
                     val image = item.trophyImageBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                     val picture = image?.takeIf { it.width == 608 && it.height >= 72 }
@@ -160,7 +160,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     var data by remember(song, index, retry) { mutableStateOf<PreviewData?>(null) }
     var track by remember(song) { mutableStateOf<String?>(null) }
     var error by remember(song, index, retry) { mutableStateOf<Exception?>(null) }
-    val model = LocalCatalogs.current[game]?.covers?.get(song.imageName)?.model?.collectAsState()?.value
+    val model = catalog?.covers?.get(song.imageName)?.model?.collectAsState()?.value
     val jacket = model?.takeIf { it.startsWith("/") }
     var art by remember(song) { mutableStateOf<ChartArt?>(null) }
     var artError by remember(song, retry) { mutableStateOf(false) }

@@ -6,8 +6,7 @@
     <string name="chuni_system_voices">システムボイス</string>
     <string name="chuni_ui_frames">フレーム</string>
     <string name="chuni_versions">バージョン達成</string>
-    <string name="chuni_load_error">コレクションを読み込めませんでした</string>
-    <string name="chuni_cached">更新できないため保存済みのデータを表示しています</string>
+    <string name="chuni_download">先に CHUNITHM の楽曲データをダウンロードまたは更新してください</string>
     <string name="chuni_related_characters">関連キャラクター</string>
     <string name="chuni_illustrator">イラストレーター</string>
     <string name="chuni_texture">アクセサリーテクスチャ</string>

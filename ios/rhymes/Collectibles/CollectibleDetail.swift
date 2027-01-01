@@ -67,8 +67,7 @@ struct CollectibleDetail: View {
         .onChange(of: phase) { if phase != .active { audio.play(nil) } }
         .onDisappear { audio.play(nil) }
         .task {
-            let index = player.game == .chunithm ? store.chuniCollection.index : nil
-            related = IosCollectibles.shared.related(catalog: catalog, index: index, item: item)
+            related = IosCollectibles.shared.related(catalog: catalog, item: item)
             songs = (try? await IosCollectibles.shared.songs(catalog: catalog, server: player.server, item: item)) ?? []
             if !songs.isEmpty {
                 guard let library = store.library else { plays = [:]; return }
@@ -80,7 +79,8 @@ struct CollectibleDetail: View {
 
     // The rotating card and its shadow need to extend beyond the row bounds.
     private func cardPage(_ card: OngekiCard) -> some View {
-        ScrollView {
+        let translated = item.translations[L10n.language]?.card
+        return ScrollView {
             VStack(spacing: 20) {
                 if item.imageUrl != nil {
                     PrintedCard(item: item, card: card, printed: printMode != 0, foil: printMode == 2, toast: toast)
@@ -90,8 +90,8 @@ struct CollectibleDetail: View {
                     .padding(16)
                     .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
                 cardInfo(L10n.text("最大攻击力"), card.powerText)
-                cardInfo(L10n.text("技能"), card.skill.summary)
-                cardInfo(L10n.text("超解花技能"), card.enhanced.summary)
+                cardInfo(L10n.text("技能"), card.skill.summary, translated?.skill?.summary)
+                cardInfo(L10n.text("超解花技能"), card.enhanced.summary, translated?.enhanced?.summary)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
@@ -99,21 +99,23 @@ struct CollectibleDetail: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    private func cardInfo(_ label: String, _ value: String) -> some View {
+    private func cardInfo(_ label: String, _ value: String, _ translated: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).padding(.leading, 16)
-            Button { copy(value) } label: {
-                Text(verbatim: value).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                    .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
-            }.buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 8) {
+                Button { copy(value) } label: { Text(verbatim: value) }
+                if let translated, !translated.isEmpty, translated != value {
+                    Button { copy(translated) } label: { Text(verbatim: translated).foregroundStyle(.secondary) }
+                }
+            }
+            .buttonStyle(.plain).multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
         }
     }
 
     private var header: some View {
-        let translation = player.game == .chunithm
-            ? store.chuniCollection.index?.translation(key: item.key, language: L10n.language) ?? item.translations[L10n.language]
-            : item.translations[L10n.language]
+        let translation = item.translations[L10n.language]
         return VStack(spacing: 12) {
             if isTitle {
                 Button { copy(item.name) } label: { TitleRibbon(game: player.game, item: item) }
@@ -139,9 +141,7 @@ struct CollectibleDetail: View {
     }
 
     private var itemList: some View {
-        let translation = player.game == .chunithm
-            ? store.chuniCollection.index?.translation(key: item.key, language: L10n.language) ?? item.translations[L10n.language]
-            : item.translations[L10n.language]
+        let translation = item.translations[L10n.language]
         return List {
             Section { header }
             if item.kind == "partner" {

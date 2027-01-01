@@ -6,8 +6,7 @@
     <string name="chuni_system_voices">System voices</string>
     <string name="chuni_ui_frames">UI frames</string>
     <string name="chuni_versions">Version goals</string>
-    <string name="chuni_load_error">Could not load collectibles</string>
-    <string name="chuni_cached">Update failed. Showing cached collectibles.</string>
+    <string name="chuni_download">Download or update the CHUNITHM catalog first</string>
     <string name="chuni_related_characters">Related characters</string>
     <string name="chuni_illustrator">Illustrator</string>
     <string name="chuni_texture">Accessory texture</string>

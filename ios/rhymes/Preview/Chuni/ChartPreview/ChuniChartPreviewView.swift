@@ -41,10 +41,8 @@ struct ChuniChartPreviewView: View {
         .statusBarHidden(fullscreen)
         .persistentSystemOverlays(fullscreen ? .hidden : .automatic)
         .task { model.load() }
-        .task {
-            let profile = model.source.profile
-            playerArt.trophy = try? await IosCollectibles.shared.previewTrophy(
-                store: store.updates.chuniCollectibles, profile: profile)
+        .task(id: store.state(.chunithm).catalog.map(ObjectIdentifier.init)) {
+            playerArt.trophy = store.state(.chunithm).catalog?.previewTrophy(profile: model.source.profile)
         }
         .task {
             playerArt.plate = await ChuniPlayerArt.image(model.source.profile.previewAppearance?.namePlateUrl)

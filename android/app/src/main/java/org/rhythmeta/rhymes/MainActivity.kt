@@ -398,12 +398,6 @@ internal fun Rhymes(
     val catalogs = LocalCatalogs.current
     val catalog = catalogs[profile?.game]
     val tracks = catalog?.songs?.get(profile?.server).orEmpty()
-    val chuniItems = remember { org.rhythmeta.rhymes.ui.collectibles.ChuniCollectionState(app.updates.chuniCollectibles) }
-    val browsing = profile?.game == Game.CHUNITHM &&
-        (Page.COLLECTIBLES.name in nav.backStack || Page.PLATE.name in nav.backStack)
-    LaunchedEffect(browsing, chuniItems.attempt) {
-        if (browsing) chuniItems.load()
-    }
     val resolved = remember(library.plays, profile, catalog) {
         if (profile == null) library.copy(plays = emptyList()) else library.resolvedFor(profile, catalog)
     }
@@ -661,10 +655,9 @@ internal fun Rhymes(
             Page.COLLECTIBLES, Page.COLLECTIBLE, Page.UNLISTED -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else {
-                    val chuni = chuniItems.takeIf { profile.game == Game.CHUNITHM }
-                    val items = chuni?.items ?: catalog?.collectibles.orEmpty()
+                    val items = catalog?.collectibles.orEmpty()
                     if (page == Page.COLLECTIBLES) {
-                        CollectiblesPage(items, profile.game, chuni, ::back, { open(Page.STATIC_DATA) }, ::showItem)
+                        CollectiblesPage(items, profile.game, ::back, { open(Page.STATIC_DATA) }, ::showItem)
                     } else if (page == Page.UNLISTED) {
                         val args = remember(route) { route.split(':', limit = 3) }
                         val ref = remember(route) { CollectibleSong(args[1].toIntOrNull(), Uri.decode(args[2])) }
@@ -730,8 +723,7 @@ internal fun Rhymes(
             Page.PLATE -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else key(profile.id) {
-                    val trophies = if (profile.game == Game.CHUNITHM) chuniItems.items else emptyList()
-                    PlatePage(profile, catalog, history, trophies, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
+                    PlatePage(profile, catalog, history, ::back, { open(Page.STATIC_DATA) }) { source, from, chart ->
                         open(Page.SONG, from, source, chart)
                     }
                 }

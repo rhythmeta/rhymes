@@ -47,7 +47,6 @@ extension VersionIndex {
     @ObservationIgnored private var writing = false
     @ObservationIgnored private var waiting = [CheckedContinuation<Void, Never>]()
     let bridge = IosLibrary()
-    let chuniCollection = ChuniCollection()
     let updates: CatalogUpdates
     private let data: [Game: GameData]
     private(set) var archive: IosArchive? {

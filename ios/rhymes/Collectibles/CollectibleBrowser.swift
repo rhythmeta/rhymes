@@ -51,7 +51,6 @@ struct CollectibleBrowser: View {
         }
         return chuni ? Self.chuniTiers : Self.tiers
     }
-    @State private var loaded = false
     @State private var results: [Collectible]?
     private static let categories = [("title", L10n.text("称号")), ("icon", L10n.text("头像")), ("plate", L10n.text("姓名框")),
                                      ("frame", L10n.text("背景")), ("chara", L10n.text("旅行伙伴")), ("partner", L10n.text("搭档"))]
@@ -64,28 +63,16 @@ struct CollectibleBrowser: View {
     var body: some View {
         let data = store.state(player.game)
         Group {
-            if chuni {
-                if let index = store.chuniCollection.index {
-                    browser(data.catalog, index: index)
-                } else {
-                    ProgressView(L10n.text("正在读取收藏品"))
-                }
-            } else if let catalog = data.catalog, IosCollectibles.shared.hasItems(catalog: catalog) {
+            if let catalog = data.catalog, IosCollectibles.shared.hasItems(catalog: catalog) {
                 browser(catalog).id(ObjectIdentifier(catalog))
             } else if data.status?.busy == true {
                 ProgressView(L10n.text("正在读取曲库"))
             } else {
                 ContentUnavailableView {
-                    Label(player.game == .ongeki ? L10n.text("请先下载或更新 ONGEKI 曲库") : L10n.text("请先下载或更新 maimai 曲库"), systemImage: "square.stack")
+                    Label(chuni ? L10n.text("请先下载或更新 CHUNITHM 曲库") : player.game == .ongeki ? L10n.text("请先下载或更新 ONGEKI 曲库") : L10n.text("请先下载或更新 maimai 曲库"), systemImage: "square.stack")
                 } actions: {
                     NavigationLink(L10n.text("静态数据")) { StaticDataPage() }.buttonStyle(.borderedProminent)
                 }
-            }
-        }
-        .task {
-            if chuni && !loaded {
-                await store.chuniCollection.load(store.updates.chuniCollectibles)
-                loaded = !Task.isCancelled
             }
         }
         .navigationTitle("收藏品查询")
@@ -112,12 +99,7 @@ struct CollectibleBrowser: View {
         .onChange(of: kind) { rarity = "" }
     }
 
-    private struct SearchRequest: Equatable {
-        let query: CollectibleQuery
-        let index: ObjectIdentifier?
-    }
-
-    private func browser(_ catalog: InstalledCatalog?, index: IosChuniIndex? = nil) -> some View {
+    private func browser(_ catalog: InstalledCatalog) -> some View {
         let query = CollectibleQuery(kind: kind, text: text, rarity: rarity.isEmpty ? nil : rarity,
                                      byName: byName, ascending: ascending)
         let category = categories.first { $0.0 == kind }?.1 ?? ""
@@ -125,11 +107,6 @@ struct CollectibleBrowser: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: PageTabLayout.spacing) {
-                    if chuni && store.chuniCollection.failed {
-                        Button("收藏品更新失败，点击重试") {
-                            Task { await store.chuniCollection.load(store.updates.chuniCollectibles) }
-                        }.font(.subheadline)
-                    }
                     if kind == "trophy" || kind == "title" || kind == "card" {
                         Picker(chuni ? L10n.text("称号分类") : L10n.text("稀有度"), selection: $rarity) {
                             ForEach(rarityOptions, id: \.0) { tier in
@@ -175,9 +152,9 @@ struct CollectibleBrowser: View {
             .scrollDismissesKeyboard(.immediately)
             .background(Color(.systemGroupedBackground))
             .onChange(of: query) { proxy.scrollTo("top", anchor: .top) }
-            .task(id: SearchRequest(query: query, index: index.map(ObjectIdentifier.init))) {
+            .task(id: query) {
                 if results?.first?.kind != kind { results = nil }
-                guard let matches = try? await IosCollectibles.shared.search(catalog: catalog, index: index, query: query),
+                guard let matches = try? await IosCollectibles.shared.search(catalog: catalog, query: query),
                       !Task.isCancelled else { return }
                 results = matches
             }

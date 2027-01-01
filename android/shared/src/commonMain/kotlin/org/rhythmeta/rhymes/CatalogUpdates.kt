@@ -60,7 +60,6 @@ class CatalogUpdates(directory: String) {
     val previews = ChartPreviews(client)
     val partners = PartnerStore(client, directory.toPath() / "maimai" / "partner-media")
     val collectibleVoices = CollectibleVoiceStore(client, directory.toPath())
-    val chuniCollectibles = ChuniCollectibleStore(client, directory.toPath() / "chunithm" / "collectibles")
 
     fun status(game: Game) = stores.getValue(game).status
     fun covers(game: Game) = stores.getValue(game).covers.progress
@@ -209,6 +208,8 @@ private class GameStore(
         val bytes = source.readByteString(size)
         if (game != Game.MAIMAI) require(bytes.sha256().hex() == manifest.sha256)
         val payload = catalogJson.decodeFromString(BundlePayload.serializer(), bytes.utf8())
-        payload.apply(game, manifest)
+        val catalog = payload.apply(game, manifest)
+        if (game == Game.MAIMAI) catalog.collectibles.forEach { it.correctMaiNames() }
+        catalog
     }
 }

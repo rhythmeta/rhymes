@@ -61,13 +61,24 @@ class OngekiCard(
 class Collectible(
     val kind: String, val id: Int, val name: String = "", val rare: String? = null,
     val image: String? = null, val condition: String? = null, val genre: String? = null,
-    val description: String? = null, val translations: Map<String, CollectibleTranslation> = emptyMap(),
+    val description: String? = null,
+    @SerialName("translations") private val suppliedTranslations: Map<String, CollectibleTranslation> = emptyMap(),
     val songs: List<CollectibleSong> = emptyList(), val chuni: ChuniExtras? = null,
     @SerialName("card") private val cardData: OngekiCard? = null, val imageHash: String? = null,
     val voices: List<ChuniVoice> = emptyList(),
 ) {
     @kotlinx.serialization.Transient
     val card = cardData?.withLegacyPower(rare)
+
+    @kotlinx.serialization.Transient
+    var translations = suppliedTranslations
+        private set
+
+    // Called during catalog decoding, before the catalog is made visible to either UI.
+    internal fun applyLocalTranslations(values: Map<String, CollectibleTranslation>) {
+        translations = values
+    }
+
     val voiceLabels get() = voices.associate { voice ->
         val cue = voice.cue
         cue to when {
@@ -165,9 +176,18 @@ class Collectible(
 }
 
 @Serializable
-class CollectibleTranslation(
+class OngekiSkillTranslation(val name: String? = null, val info: String? = null) {
+    val summary get() = listOfNotNull(name, info).filter { it.isNotBlank() && it != "-" }.joinToString("\n")
+}
+
+@Serializable
+class OngekiCardTranslation(val skill: OngekiSkillTranslation? = null, val enhanced: OngekiSkillTranslation? = null)
+
+@Serializable
+data class CollectibleTranslation(
     val name: String? = null, val condition: String? = null,
     val description: String? = null, val genre: String? = null, val illustrator: String? = null,
+    val card: OngekiCardTranslation? = null,
 )
 
 @Serializable
@@ -195,7 +215,8 @@ data class CollectibleQuery(
                 matches(item.description) || matches(item.genre) || matches(item.chuni?.illustrator) ||
                 item.chuni?.variants?.any { matches(it.charaName) } == true ||
                 item.chuni?.characters?.any(::matches) == true || item.translations.values.any {
-                    matches(it.name) || matches(it.condition) || matches(it.description) || matches(it.genre) || matches(it.illustrator)
+                    matches(it.name) || matches(it.condition) || matches(it.description) || matches(it.genre) || matches(it.illustrator) ||
+                        matches(it.card?.skill?.summary) || matches(it.card?.enhanced?.summary)
                 }
         }
         val order = if (byName) {

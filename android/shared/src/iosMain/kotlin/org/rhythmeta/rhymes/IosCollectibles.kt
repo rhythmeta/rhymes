@@ -5,43 +5,20 @@ import kotlinx.coroutines.withContext
 
 class IosRelatedSong(val ref: CollectibleSong, val song: CatalogSong?, val preferredType: String?)
 
-class IosChuniIndex internal constructor(records: List<Collectible>) {
-    private val penguin = Collectible("characters", PREVIEW_PENGUIN_ID, "何意味？")
-    internal val items = records.filterNot { it.kind == penguin.kind && it.id == penguin.id } + penguin
-    private val byKey = items.associateBy { it.key }
-    fun translation(key: String, language: String) = byKey[key]?.translations?.get(language)
-    private val titles = records.filter { it.kind == "trophy" && it.image != null }.associateBy { it.name.lowercase() }
-    fun trophy(name: String) = titles[name.lowercase()]
-}
-
 object IosCollectibles {
-    fun builtins() = IosChuniIndex(emptyList())
-
-    @Throws(Exception::class)
-    suspend fun load(store: ChuniCollectibleStore, receive: (IosChuniIndex) -> Unit) {
-        withContext(Dispatchers.Main) {
-            store.records().collect { records ->
-                receive(withContext(Dispatchers.Default) { IosChuniIndex(records) })
-            }
-        }
-    }
-
     @Throws(Exception::class)
     suspend fun localVoice(store: CollectibleVoiceStore, voice: ChuniVoice) = store.localVoice(voice)
 
-    @Throws(Exception::class)
-    suspend fun previewTrophy(store: ChuniCollectibleStore, profile: Profile) = store.previewTrophy(profile)
-
-    fun related(catalog: InstalledCatalog?, index: IosChuniIndex?, item: Collectible) =
-        item.relatedItems(index?.items ?: catalog?.collectibles.orEmpty())
+    fun related(catalog: InstalledCatalog?, item: Collectible) =
+        item.relatedItems(catalog?.collectibles.orEmpty())
 
     fun hasItems(catalog: InstalledCatalog) = catalog.collectibles.isNotEmpty()
 
-    suspend fun search(catalog: InstalledCatalog?, index: IosChuniIndex?, query: CollectibleQuery) =
-        withContext(Dispatchers.Default) { query.filter(index?.items ?: catalog?.collectibles.orEmpty()) }
+    suspend fun search(catalog: InstalledCatalog?, query: CollectibleQuery) =
+        withContext(Dispatchers.Default) { query.filter(catalog?.collectibles.orEmpty()) }
 
-    suspend fun linked(catalog: InstalledCatalog?, index: IosChuniIndex?, ref: CollectibleSong) =
-        withContext(Dispatchers.Default) { ref.linkedItems(index?.items ?: catalog?.collectibles.orEmpty(), catalog?.ongekiSongs != null) }
+    suspend fun linked(catalog: InstalledCatalog?, ref: CollectibleSong) =
+        withContext(Dispatchers.Default) { ref.linkedItems(catalog?.collectibles.orEmpty(), catalog?.ongekiSongs != null) }
 
     suspend fun songs(catalog: InstalledCatalog?, server: Server, item: Collectible) =
         withContext(Dispatchers.Default) {

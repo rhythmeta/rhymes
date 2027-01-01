@@ -6,8 +6,7 @@
     <string name="chuni_system_voices">系统语音</string>
     <string name="chuni_ui_frames">界面边框</string>
     <string name="chuni_versions">版本达成</string>
-    <string name="chuni_load_error">收藏品数据加载失败</string>
-    <string name="chuni_cached">更新失败，正在显示本地收藏品数据</string>
+    <string name="chuni_download">请先下载或更新 CHUNITHM 曲库</string>
     <string name="chuni_related_characters">关联角色</string>
     <string name="chuni_illustrator">画师</string>
     <string name="chuni_texture">配饰贴图</string>

@@ -585,7 +585,6 @@
 "支持" = "Support";
 "收录歌曲" = "Songs";
 "收藏品分类" = "Collectible category";
-"收藏品更新失败，点击重试" = "Update failed. Tap to retry.";
 "收藏品查询" = "Collectible search";
 "收藏品详情" = "Collectible details";
 "收藏夹" = "Collections";
@@ -758,7 +757,6 @@
 "正在识别照片…" = "Scanning photo…";
 "正在请求授权" = "Requesting access";
 "正在读取存档" = "Reading save file";
-"正在读取收藏品" = "Loading collectibles";
 "正在读取曲库" = "Loading songs";
 "正在读取本地曲库" = "Reading local library";
 "正在读取牌子进度" = "Loading plate progress";
@@ -1044,6 +1042,7 @@
 "ongeki_plate_rule" = "Earn AB and FB on every difficulty, together or in separate plays. LUNATIC and Bonus Tracks are excluded.";
 "按名称或 ID 查找卡片、称号、姓名框等" = "Search cards, titles and nameplates by name or ID";
 "请先下载或更新 ONGEKI 曲库" = "Download or update the ONGEKI catalog first";
+"请先下载或更新 CHUNITHM 曲库" = "Download or update the CHUNITHM catalog first";
 "卡片" = "Cards";
 "服装" = "Costumes";
 "配饰" = "Accessories";

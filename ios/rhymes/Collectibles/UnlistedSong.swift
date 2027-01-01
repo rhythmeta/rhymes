@@ -72,6 +72,6 @@ struct UnlistedSong: View {
         }
         .navigationTitle("歌曲详情")
         .navigationBarTitleDisplayMode(.large)
-        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, index: player.game == .chunithm ? store.chuniCollection.index : nil, ref: ref)) ?? [] }
+        .task { linked = (try? await IosCollectibles.shared.linked(catalog: catalog, ref: ref)) ?? [] }
     }
 }

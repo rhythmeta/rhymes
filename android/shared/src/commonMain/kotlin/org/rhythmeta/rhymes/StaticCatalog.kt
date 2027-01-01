@@ -269,7 +269,10 @@ internal class RawCatalog(
         val items = when (game) {
             Game.MAIMAI -> resources?.collectibles?.items.orEmpty()
             Game.ONGEKI -> collectibles
-            Game.CHUNITHM -> emptyList()
+            Game.CHUNITHM -> if (collectibles.isEmpty()) emptyList() else {
+                val penguin = Collectible("characters", PREVIEW_PENGUIN_ID, "何意味？")
+                collectibles.filterNot { it.kind == penguin.kind && it.id == penguin.id } + penguin
+            }
         }
         val plates = items.mapNotNull { item ->
             if (item.kind == "plate") item.imageUrl?.let { item.name to it } else null
@@ -319,6 +322,20 @@ class InstalledCatalog(
     val danArchive: List<ArchivedDanChart> = emptyList(),
     val collectibles: List<Collectible> = emptyList(),
 ) {
+    private val trophyArt by lazy {
+        collectibles.filter { it.kind == "trophy" && it.image != null }.associateBy { it.name.lowercase() }
+    }
+
+    fun trophy(name: String) = trophyArt[name.lowercase()]
+
+    fun previewTrophy(profile: Profile): Collectible? {
+        if (profile.game != Game.CHUNITHM || profile.title.isBlank()) return null
+        // Legacy profiles without an ID can only identify an unambiguous title.
+        return collectibles.singleOrNull {
+            it.kind == "trophy" && it.name == profile.title && (profile.trophyId == null || it.id == profile.trophyId)
+        }
+    }
+
     internal val ongekiSongs = if (manifest.product == Game.ONGEKI.backupName)
         OngekiSongLookup(songs[Server.JP].orEmpty()) else null
 

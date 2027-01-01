@@ -54,7 +54,7 @@ internal val Collectible.displayName get() = if (isTitle || name.isNotBlank()) n
 
 @Composable
 internal fun CollectiblesPage(
-    records: List<Collectible>, game: Game, chuni: ChuniCollectionState?, back: () -> Unit, staticData: () -> Unit, show: (Collectible, String) -> Unit,
+    records: List<Collectible>, game: Game, back: () -> Unit, staticData: () -> Unit, show: (Collectible, String) -> Unit,
 ) {
     val context = LocalContext.current
     val categories = when (game) {
@@ -66,7 +66,7 @@ internal fun CollectiblesPage(
             "navVoice" to R.string.chuni_system_voices, "profileVoice" to R.string.og_voice,
         ).map { it.first to appString(it.second) }
     }
-    val titleKind = if (chuni != null) "trophy" else "title"
+    val titleKind = if (game == Game.CHUNITHM) "trophy" else "title"
     val store = remember(game) {
         context.getSharedPreferences("${game.name.lowercase()}_collectibles", Context.MODE_PRIVATE)
     }
@@ -131,18 +131,13 @@ internal fun CollectiblesPage(
                     placeholder = appString(R.string.text_name_description_unlock_condition_or_id), cancelText = appString(R.string.text_cancel))
             },
         ) {
-            if (chuni != null && chuni.failed) item("retry") {
-                MochiEmptyState(appString(if (records.size <= 1) R.string.chuni_load_error else R.string.chuni_cached),
-                    Modifier.fillMaxWidth(), action = {
-                        MochiButton(onClick = chuni::retry) { Text(appString(R.string.text_retry)) }
-                    })
-            }
-            if (records.isEmpty() && chuni != null) {
-                if (!chuni.failed) item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-                return@RhymesLazyPage
-            }
             if (records.isEmpty()) {
-                item { MochiEmptyState(appString(if (game == Game.ONGEKI) R.string.og_download else R.string.text_download_or_update_the_maimai_library_first), Modifier.fillMaxWidth().padding(top = 36.dp),
+                val message = when (game) {
+                    Game.ONGEKI -> R.string.og_download
+                    Game.CHUNITHM -> R.string.chuni_download
+                    Game.MAIMAI -> R.string.text_download_or_update_the_maimai_library_first
+                }
+                item { MochiEmptyState(appString(message), Modifier.fillMaxWidth().padding(top = 36.dp),
                     action = { MochiButton(onClick = staticData) { Text(appString(R.string.text_game_data)) } }) }
                 return@RhymesLazyPage
             }

@@ -65,7 +65,7 @@ private val difficultyLabels get() = mapOf("" to appString(R.string.text_all_dif
 
 @Composable
 internal fun PlatePage(
-    profile: Profile, catalog: InstalledCatalog?, history: List<Play>, collectibles: List<Collectible>, back: () -> Unit,
+    profile: Profile, catalog: InstalledCatalog?, history: List<Play>, back: () -> Unit,
     staticData: () -> Unit, showSong: (String, String, String) -> Unit,
 ) {
     val mai = profile.game == Game.MAIMAI
@@ -82,10 +82,6 @@ internal fun PlatePage(
     }
     val groups by produceState<List<PlateGroup>?>(null, catalog, history, profile) {
         value = withContext(Dispatchers.Default) { catalog?.plateGroups(profile, history).orEmpty() }
-    }
-    val trophies = remember(collectibles) {
-        collectibles.asSequence().filter { it.kind == "trophy" && it.image != null }
-            .associateBy { it.name.uppercase() }
     }
     val available = groups.orEmpty()
     val group = available.find { it.name == selection.version && (mai || selection.goal in it.goals) }
@@ -147,7 +143,7 @@ internal fun PlatePage(
                 val suffix = if (goal == PlateGoal.KIWAMI) "極" else goal.label
                 val image = if (mai) catalog.plateImages[group.prefix + suffix] else null
                 // The catalog badge abbreviates PLUS and the first release, unlike the trophy name.
-                val trophy = if (profile.game != Game.CHUNITHM) null else trophies[goal.trophyName(group.name).uppercase()]
+                val trophy = if (profile.game != Game.CHUNITHM) null else catalog.trophy(goal.trophyName(group.name))
                 val title = when (profile.game) {
                     Game.MAIMAI -> group.prefix + gameLabel(goal.label)
                     Game.CHUNITHM -> goal.trophyName(group.displayName)
