@@ -28,7 +28,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 internal data class HomeTool(val id: String, val icon: String, val title: String, val subtitle: String)
 
-internal fun homeTools(mai: Boolean) = buildList {
+internal fun homeTools(mai: Boolean, ongeki: Boolean = false) = buildList {
     add(HomeTool("scores", "search", appString(R.string.text_scores), appString(R.string.text_browse_all_scores)))
     add(HomeTool("random", "dices", appString(R.string.text_random_song), appString(R.string.text_pick_a_song_with_a_slot_machine)))
     add(HomeTool("recommend", "trending-up", appString(R.string.text_rating_targets), if (mai) appString(R.string.text_constant_analysis) else appString(R.string.text_see_targets_and_potential_gains)))
@@ -41,7 +41,7 @@ internal fun homeTools(mai: Boolean) = buildList {
     add(HomeTool("aliases", "users", appString(R.string.text_community_aliases), appString(R.string.text_review_public_aliases_and_vote_up_down)))
     add(HomeTool("collections", "folder-heart", appString(R.string.text_collections), appString(R.string.text_organize_charts_into_custom_collections)))
     if (!mai) add(dan)
-    add(HomeTool("collectibles", "library", appString(R.string.text_collectible_search), appString(if (mai) R.string.text_find_titles_icons_nameplates_and_more_by else R.string.chuni_collectible_hint)))
+    add(HomeTool("collectibles", "library", appString(R.string.text_collectible_search), appString(if (ongeki) R.string.og_hint else if (mai) R.string.text_find_titles_icons_nameplates_and_more_by else R.string.chuni_collectible_hint)))
 }
 
 private fun decodeOrder(raw: String?): List<String> =
@@ -76,7 +76,7 @@ internal fun HomePage(
     val scrollState = rememberScrollState()
     val gridRowHeight = homeToolHeight()
     val defaults = remember(game) {
-        homeTools(mai).filter { game != Game.ONGEKI || it.id in setOf("scores", "random", "recommend", "constants", "plate", "aliases", "collections") }
+        homeTools(mai, game == Game.ONGEKI).filter { game != Game.ONGEKI || it.id in setOf("scores", "random", "recommend", "constants", "plate", "aliases", "collections", "collectibles") }
     }
     val store = remember(game) {
         context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)

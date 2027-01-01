@@ -1,0 +1,15 @@
+<resources>
+    <string name="og_hint">名前や ID でカード・称号・ネームプレートを検索</string>
+    <string name="og_download">先に ONGEKI の楽曲データをダウンロードまたは更新してください</string>
+    <string name="og_cards">カード</string>
+    <string name="og_costumes">コスチューム</string>
+    <string name="og_attachments">アタッチメント</string>
+    <string name="og_voice">プロフィールボイス</string>
+    <string name="og_platinum">プラチナ</string>
+    <string name="og_power">MAX攻撃力</string>
+    <string name="og_skill">スキル</string>
+    <string name="og_enhanced">超解花スキル</string>
+    <string name="og_original">元画像</string>
+    <string name="og_standard">通常印刷</string>
+    <string name="og_foil">ホロ印刷</string>
+</resources>

@@ -4,6 +4,7 @@ import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
@@ -14,11 +15,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import org.rhythmeta.rhymes.ui.song.imageMenuItems
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import coil.request.ImageRequest
 import kotlinx.coroutines.*
+import kotlinx.collections.immutable.persistentListOf
 import org.rhythmeta.rhymes.*
 import org.rhythmeta.rhymes.R
 import org.rhythmeta.rhymes.core.localization.appString
@@ -47,15 +51,11 @@ internal fun CollectibleDetailPage(
     val translation = entry.translations[collectibleLanguage()]
     val description = remember(entry) { entry.descriptionText() }
     val associated = remember(entry, records) { entry.relatedItems(records).groupBy { it.kind } }
-    val refs = remember(entry) { entry.relatedSongs() }
-    val songs by produceState<List<Pair<CollectibleSong, Pair<CatalogSong, String?>?>>>(emptyList(), refs, catalog, profile.server) {
-        if (refs.isNotEmpty()) value = withContext(Dispatchers.Default) {
-            val lookup = CollectibleSongLookup(catalog?.songs?.get(profile.server).orEmpty())
-            refs.map { it to lookup.resolve(it) }
-        }
+    val songs by produceState<List<Pair<CollectibleSong, Pair<CatalogSong, String?>?>>>(emptyList(), entry, catalog, profile.server) {
+        value = withContext(Dispatchers.Default) { catalog.collectibleSongs(entry, profile.server) }
     }
-    val scores = remember(history, refs, profile.id) {
-        if (refs.isEmpty()) emptyMap() else history.filter { !it.historyOnly && it.profileId == profile.id }.groupBy { it.chart }
+    val scores = remember(history, songs, profile.id) {
+        if (songs.isEmpty()) emptyMap() else history.filter { !it.historyOnly && it.profileId == profile.id }.groupBy { it.chart }
             .mapValues { (_, plays) -> plays.maxBy { it.result.pointsValue }.result }
     }
     fun copy(value: String) {
@@ -63,6 +63,20 @@ internal fun CollectibleDetailPage(
         toast.show(appString(R.string.text_copied))
     }
     var busy by remember { mutableStateOf(false) }
+    val cardPreferences = if (entry.card != null) remember(context) {
+        context.getSharedPreferences("ongeki_collectibles", Context.MODE_PRIVATE)
+    } else null
+    var printMode by remember(cardPreferences) {
+        mutableIntStateOf(cardPreferences?.getInt("printMode", 1) ?: 1)
+    }
+    // A related card can change the preference while this detail is still on the stack.
+    if (cardPreferences != null) DisposableEffect(cardPreferences) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
+            if (key == "printMode") printMode = store.getInt(key, 1)
+        }
+        cardPreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { cardPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val title = entry.isTitle
     val appearance = profile.previewAppearance ?: ChuniPreviewAppearance()
     val previewItem = entry.kind == "namePlate" || entry.kind == "characters"
@@ -100,32 +114,66 @@ internal fun CollectibleDetailPage(
         }
     }
     val list = rememberLazyListState()
-    val activeArtwork = activeArtworkSource(artworkSource, list, rememberMochiNavSettled())
+    val settled = rememberMochiNavSettled()
+    // Keep the complete card recorded while idle so a back gesture has a layer on frame one.
+    val activeArtwork = activeArtworkSource(artworkSource, list, settled.takeIf { entry.card == null })
     RhymesLazyPage(appString(R.string.text_collectible_details), listState = list,
         navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 12.dp) {
+        if (entry.card != null && entry.imageUrl != null) item("card-art") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                val layer = rememberGraphicsLayer()
+                val export = remember(entry.imageUrl, layer) { CardExport(layer) }
+                val printed = printMode != 0
+                val actions = if (printed) {
+                    imageMenuItems(entry.displayName, { export.png(context, entry.id) }) { toast.show(it) }
+                } else jacketMenuItems(entry.imageUrl, entry.displayName) { toast.show(it) }
+                MochiContextMenu(
+                    items = actions,
+                    shape = RoundedCornerShape(16.dp), cornerRadius = 16.dp,
+                ) {
+                    PrintedCard(entry, activeArtwork, printed, foil = printMode == 2, export = export)
+                }
+            }
+        }
         item {
             MochiListSection {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val nameModifier = Modifier.clickable { copy(entry.displayName) }
-                    if (title) CollectibleTitle(entry, nameModifier)
+                    if (title) CollectibleTitle(entry, profile.game, nameModifier)
                     else {
-                        MochiContextMenu(
+                        if (!entry.textOnly && (entry.card == null || entry.imageUrl == null)) MochiContextMenu(
                             items = jacketMenuItems(entry.imageUrl, entry.displayName) { toast.show(it) },
                             enabled = entry.imageUrl != null, shape = RoundedCornerShape(12.dp), cornerRadius = 12.dp,
                         ) { CollectibleArtwork(entry, activeArtwork, large = true) }
+                        if (entry.card != null && entry.imageUrl != null) {
+                            MochiSegmentedControl(printMode, { mode ->
+                                cardPreferences?.edit()?.putInt("printMode", mode)?.apply()
+                            }, persistentListOf(
+                                appString(R.string.og_original), appString(R.string.og_standard), appString(R.string.og_foil)
+                            ), Modifier.fillMaxWidth())
+                        }
                         Text(entry.displayName, modifier = nameModifier, style = MochiTheme.textStyles.navTitle)
                         translation?.name?.takeIf { it.isNotBlank() && it != entry.name }?.let { name ->
                             Text(name, modifier = Modifier.clickable { copy(name) }, color = colors.onSurfaceVariant,
                                 style = MochiTheme.textStyles.subhead)
                         }
                     }
-                    Text("ID ${entry.id}", modifier = Modifier.clickable { copy(entry.id.toString()) },
+                    Text(entry.idLabel, modifier = Modifier.clickable { copy(entry.id.toString()) },
                         color = colors.onSurfaceVariant, style = MochiTheme.textStyles.subhead)
                 }
             }
         }
         if (title || entry.kind == "icon" || previewItem) item { selectionButton() }
+        entry.card?.let { card ->
+            item { CollectibleInfo(appString(R.string.og_power), card.powerText, null, ::copy) }
+            item { CollectibleInfo(appString(R.string.og_skill), card.skill.summary, null, ::copy) }
+            item { CollectibleInfo(appString(R.string.og_enhanced), card.enhanced.summary, null, ::copy) }
+        }
+        if (entry.voices.isNotEmpty()) item {
+            SystemVoices(entry.voices, entry.voiceLabels, toast,
+                appString(if (entry.kind == "profileVoice") R.string.og_voice else R.string.chuni_system_voices))
+        }
         entry.chuni?.let { extra ->
             extra.illustrator?.takeIf { it.isNotBlank() }?.let { name ->
                 item { CollectibleInfo(appString(R.string.chuni_illustrator), name, translation?.illustrator, ::copy) }
@@ -172,7 +220,7 @@ internal fun CollectibleDetailPage(
             }
         }
         entry.chuni?.takeIf { it.voices.isNotEmpty() }?.let { extra ->
-            item { SystemVoices(extra, toast) }
+            item { SystemVoices(extra.voices, extra.labels, toast) }
         }
         if (songs.isNotEmpty()) item { MochiListSectionHeader(appString(R.string.text_related_songs)) }
         itemsIndexed(songs) { index, (ref, match) ->
@@ -250,11 +298,11 @@ private fun CollectibleInfo(label: String, original: String, translation: String
 
 @Composable
 internal fun UnlistedSongPage(
-    ref: CollectibleSong, records: List<Collectible>, back: () -> Unit, show: (Collectible, String) -> Unit,
+    ref: CollectibleSong, records: List<Collectible>, game: Game, back: () -> Unit, show: (Collectible, String) -> Unit,
 ) {
     val language = collectibleLanguage()
     val linked by produceState<List<Collectible>>(emptyList(), ref, records) {
-        value = withContext(Dispatchers.Default) { ref.linkedItems(records) }
+        value = withContext(Dispatchers.Default) { ref.linkedItems(records, game == Game.ONGEKI) }
     }
     RhymesLazyPage(appString(R.string.text_song_details), navigationIcon = { MochiBackButton(onClick = back) }, contentSpacing = 10.dp) {
         item {
@@ -269,7 +317,7 @@ internal fun UnlistedSongPage(
             MochiSurface(Modifier.fillMaxWidth().mochiNavSource(from, 16.dp, surface),
                 shape = RoundedCornerShape(16.dp), color = surface, onClick = { show(item, from) }) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (item.isTitle) CollectibleTitle(item) else Text(item.displayName)
+                    if (item.isTitle) CollectibleTitle(item, game) else Text(item.displayName)
                     Text("ID ${item.id}", style = MochiTheme.textStyles.footnote)
                     item.condition?.takeIf { item.kind != "trophy" && it.isNotBlank() }?.let { condition ->
                         Text(condition)

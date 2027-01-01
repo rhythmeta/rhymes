@@ -40,6 +40,7 @@ private fun metallic(shadow: Long, rim: Long, top: Long, bottom: Long) = RibbonC
 
 private val normal = metallic(0xFF5C5D66, 0xFFB8B8B8, 0xFFF9F9F9, 0xFFDADADA)
 private val bronze = metallic(0xFF81350F, 0xFFDD723E, 0xFFFB9A6A, 0xFFDD723E)
+private val platinum = metallic(0xFF526389, 0xFF8ECBE8, 0xFFF3FFFF, 0xFFACEEE8)
 private val silver = metallic(0xFF2336AC, 0xFFB7D2F7, 0xFFE0E3F8, 0xFF94B5E2)
 private val gold = metallic(0xFFBB3E07, 0xFFFFE468, 0xFFFFDF4B, 0xFFFABF05)
 
@@ -78,6 +79,7 @@ internal fun TitleRibbon(label: String, rarity: String?, modifier: Modifier = Mo
                 val colors = when (rarity) {
                     "Bronze" -> bronze
                     "Silver" -> silver
+                    "Platinum" -> platinum
                     "Gold" -> gold
                     "Rainbow" -> rainbow(size)
                     else -> normal

@@ -484,6 +484,17 @@ internal fun Rhymes(
         fun back() {
             if (nav.current == route) nav.pop()
         }
+        fun showItem(item: Collectible, from: String?) {
+            if (nav.current == route) {
+                keyboard?.hide()
+                if (nav.backStack.dropLast(1).lastOrNull()?.startsWith("COLLECTIBLE:${item.key}:") == true) {
+                    nav.pop()
+                    return
+                }
+                val artwork = from?.takeIf { it.startsWith("collectible:") && item.imageUrl != null }
+                nav.push("COLLECTIBLE:${item.key}:${Uri.encode(artwork.orEmpty())}", from = from)
+            }
+        }
         @Composable
         fun WithImportProfile(target: ImportTarget, title: Int, content: @Composable (Profile, List<Profile>) -> Unit) {
             val eligible = remember(library.profiles, target) { library.profiles.filter(target::accepts) }
@@ -650,25 +661,14 @@ internal fun Rhymes(
             Page.COLLECTIBLES, Page.COLLECTIBLE, Page.UNLISTED -> {
                 if (profile == null) LaunchedEffect(route) { back() }
                 else {
-                    fun showItem(item: Collectible, from: String?) {
-                        if (nav.current == route) {
-                            keyboard?.hide()
-                            if (nav.backStack.dropLast(1).lastOrNull()?.startsWith("COLLECTIBLE:${item.key}:") == true) {
-                                nav.pop()
-                                return
-                            }
-                            val artwork = from?.takeIf { it.startsWith("collectible:") && item.imageUrl != null }
-                            nav.push("COLLECTIBLE:${item.key}:${Uri.encode(artwork.orEmpty())}", from = from)
-                        }
-                    }
                     val chuni = chuniItems.takeIf { profile.game == Game.CHUNITHM }
                     val items = chuni?.items ?: catalog?.collectibles.orEmpty()
                     if (page == Page.COLLECTIBLES) {
-                        CollectiblesPage(items, chuni, ::back, { open(Page.STATIC_DATA) }, ::showItem)
+                        CollectiblesPage(items, profile.game, chuni, ::back, { open(Page.STATIC_DATA) }, ::showItem)
                     } else if (page == Page.UNLISTED) {
                         val args = remember(route) { route.split(':', limit = 3) }
                         val ref = remember(route) { CollectibleSong(args[1].toIntOrNull(), Uri.decode(args[2])) }
-                        UnlistedSongPage(ref, items, ::back, ::showItem)
+                        UnlistedSongPage(ref, items, profile.game, ::back, ::showItem)
                     } else {
                         val args = remember(route) { route.split(':', limit = 3) }
                         val item = remember(route, items) { items.find { it.key == args[1] } }

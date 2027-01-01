@@ -27,6 +27,7 @@ import org.rhythmeta.rhymes.core.localization.appString
 /** Collectible art is permanent app data, independent of Coil eviction and catalog updates. */
 internal object CollectibleImages {
     private val resource = Regex("""https://maimaid-assets\.rhythmeta\.org/collections/([a-z]+)/([0-9]+\.(?:png|webp))""")
+    private val ongekiResource = Regex("""https://ongekid-assets\.rhythmeta\.org/collections/([a-zA-Z]+)/([0-9]+-[0-9a-f]{64}\.webp)""")
     private val chuniResource = Regex("""https://chusandump\.rhythmeta\.org/([a-zA-Z]+)/([a-zA-Z0-9_-]+\.(?:png|webp))""")
     private val locks = Array(64) { Mutex() }
 
@@ -45,10 +46,11 @@ internal object CollectibleImages {
             }
         }
         val mai = resource.matchEntire(url)
-        val match = mai ?: chuniResource.matchEntire(url) ?: return null
+        val ongeki = ongekiResource.matchEntire(url)
+        val match = mai ?: ongeki ?: chuniResource.matchEntire(url) ?: return null
         val (kind, filename) = match.destructured
-        val game = if (mai != null) "maimai" else "chunithm"
-        if (kind !in (if (mai != null) collectibleKinds else chuniCollectibleKinds)) return null
+        val game = if (mai != null) "maimai" else if (ongeki != null) "ongeki" else "chunithm"
+        if (kind !in (if (mai != null) collectibleKinds else if (ongeki != null) ongekiArtworkKinds else chuniCollectibleKinds)) return null
         return withContext(Dispatchers.IO) {
             val root = context.noBackupFilesDir.resolve("collectible_images/$game/$kind")
             val file = root.resolve(filename)
@@ -103,7 +105,7 @@ internal object CollectibleImages {
 private val recentArtwork = LruCache<String, File>(128)
 
 @Composable
-internal fun CollectibleImage(url: String, label: String, modifier: Modifier, onError: () -> Unit) {
+internal fun CollectibleImage(url: String, label: String, modifier: Modifier, onLoaded: () -> Unit = {}, onError: () -> Unit) {
     val context = LocalContext.current.applicationContext
     key(url) {
         val latestError by rememberUpdatedState(onError)
@@ -121,10 +123,11 @@ internal fun CollectibleImage(url: String, label: String, modifier: Modifier, on
             Spacer(modifier)
         } else {
             val request = remember(context, file) {
-                val size = if (file.parentFile?.name == "frame") 1080 else 768
+                val size = if (file.parentFile?.name in listOf("frame", "card", "ogPlate")) 1080 else 768
                 ImageRequest.Builder(context).data(file).size(size).build()
             }
             AsyncImage(request, label, modifier, contentScale = ContentScale.Fit,
+                onSuccess = { onLoaded() },
                 onError = {
                     recentArtwork.remove(url)
                     latestError()

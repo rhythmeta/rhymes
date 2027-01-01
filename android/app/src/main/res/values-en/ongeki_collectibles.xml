@@ -1,0 +1,15 @@
+<resources>
+    <string name="og_hint">Search cards, titles and nameplates by name or ID</string>
+    <string name="og_download">Download or update the ONGEKI catalog first</string>
+    <string name="og_cards">Cards</string>
+    <string name="og_costumes">Costumes</string>
+    <string name="og_attachments">Accessories</string>
+    <string name="og_voice">Profile voices</string>
+    <string name="og_platinum">Platinum</string>
+    <string name="og_power">Max attack</string>
+    <string name="og_skill">Skill</string>
+    <string name="og_enhanced">Enhanced skill</string>
+    <string name="og_original">Original</string>
+    <string name="og_standard">Standard</string>
+    <string name="og_foil">Holographic</string>
+</resources>

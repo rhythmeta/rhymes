@@ -186,11 +186,14 @@ private fun VoiceBubble(line: PartnerAsset, language: String, modifier: Modifier
 }
 
 @Composable
-internal fun SystemVoices(extra: ChuniExtras, toast: MochiToastState) {
-    val store = (LocalContext.current.applicationContext as RhymesApplication).updates.chuniCollectibles
-    var current by remember(extra) { mutableStateOf<ChuniVoice?>(null) }
-    var loading by remember(extra) { mutableStateOf(false) }
-    var page by remember(extra) { mutableIntStateOf(0) }
+internal fun SystemVoices(
+    voices: List<ChuniVoice>, labels: Map<String, String>, toast: MochiToastState,
+    title: String = appString(R.string.chuni_system_voices),
+) {
+    val store = (LocalContext.current.applicationContext as RhymesApplication).updates.collectibleVoices
+    var current by remember(voices) { mutableStateOf<ChuniVoice?>(null) }
+    var loading by remember(voices) { mutableStateOf(false) }
+    var page by remember(voices) { mutableIntStateOf(0) }
     val clip = current
     if (clip != null) VoicePlayer(clip, { store.localVoice(clip) }, { loading = false }) { error ->
         if (current == clip) {
@@ -198,12 +201,12 @@ internal fun SystemVoices(extra: ChuniExtras, toast: MochiToastState) {
             if (error) toast.show(appString(R.string.text_could_not_play_voice_try_again))
         }
     }
-    val last = extra.voices.lastIndex / VOICES_PER_PAGE
-    MochiListSection(header = appString(R.string.chuni_system_voices)) {
+    val last = voices.lastIndex / VOICES_PER_PAGE
+    MochiListSection(header = title) {
         VoicePagination(page, last) { page = it }
-        extra.voices.drop(page * VOICES_PER_PAGE).take(VOICES_PER_PAGE).forEach { voice ->
+        voices.drop(page * VOICES_PER_PAGE).take(VOICES_PER_PAGE).forEach { voice ->
             val active = voice == current
-            MochiListRow(extra.labels[voice.cue] ?: voice.cue, onClick = {
+            MochiListRow(labels[voice.cue] ?: voice.cue, onClick = {
                 loading = !active
                 current = if (active) null else voice
             }, trailing = {

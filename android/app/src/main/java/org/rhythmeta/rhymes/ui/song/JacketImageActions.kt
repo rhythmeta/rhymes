@@ -28,28 +28,34 @@ import ui.feice.mochi.basic.MochiItem
 @Composable
 internal fun jacketMenuItems(model: String?, title: String, showMessage: (String) -> Unit): List<MochiItem> {
     val context = LocalContext.current
+    return imageMenuItems(title, { jacketFile(context, model, title) }, showMessage)
+}
+
+@Composable
+internal fun imageMenuItems(title: String, source: suspend () -> File?, showMessage: (String) -> Unit): List<MochiItem> {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return listOf(
         MochiItem(label = appString(R.string.text_copy), icon = { Symbol("copy", it) }, onClick = {
             scope.launch {
-                showMessage(if (copyJacket(context, model, title)) appString(R.string.text_copied) else appString(R.string.text_copy_failed))
+                showMessage(if (copyJacket(context, source(), title)) appString(R.string.text_copied) else appString(R.string.text_copy_failed))
             }
         }),
         MochiItem(label = appString(R.string.text_save), icon = { Symbol("download", it) }, onClick = {
             scope.launch {
-                showMessage(if (saveJacket(context, model, title)) appString(R.string.text_saved_to_downloads) else appString(R.string.text_could_not_save))
+                showMessage(if (saveJacket(context, source())) appString(R.string.text_saved_to_downloads) else appString(R.string.text_could_not_save))
             }
         }),
         MochiItem(label = appString(R.string.text_share), icon = { Symbol("share", it) }, onClick = {
             scope.launch {
-                if (!shareJacket(context, model, title)) showMessage(appString(R.string.text_could_not_share))
+                if (!shareJacket(context, source(), title)) showMessage(appString(R.string.text_could_not_share))
             }
         }),
     )
 }
 
-private suspend fun copyJacket(context: Context, model: String?, title: String): Boolean {
-    val uri = jacketUri(context, model, title) ?: return false
+private suspend fun copyJacket(context: Context, file: File?, title: String): Boolean {
+    val uri = jacketUri(context, file) ?: return false
     return runCatching {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         withContext(Dispatchers.Main.immediate) {
@@ -59,13 +65,13 @@ private suspend fun copyJacket(context: Context, model: String?, title: String):
     }.getOrDefault(false)
 }
 
-private suspend fun saveJacket(context: Context, model: String?, title: String): Boolean {
-    val source = jacketFile(context, model, title) ?: return false
+private suspend fun saveJacket(context: Context, file: File?): Boolean {
+    val source = file ?: return false
     return withContext(Dispatchers.IO) { saveJacketToDownloads(context, source) }
 }
 
-private suspend fun shareJacket(context: Context, model: String?, title: String): Boolean {
-    val uri = jacketUri(context, model, title) ?: return false
+private suspend fun shareJacket(context: Context, file: File?, title: String): Boolean {
+    val uri = jacketUri(context, file) ?: return false
     return runCatching {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = context.contentResolver.getType(uri) ?: "image/*"
@@ -80,8 +86,8 @@ private suspend fun shareJacket(context: Context, model: String?, title: String)
     }.getOrDefault(false)
 }
 
-private suspend fun jacketUri(context: Context, model: String?, title: String): Uri? {
-    val file = jacketFile(context, model, title) ?: return null
+private fun jacketUri(context: Context, file: File?): Uri? {
+    if (file == null) return null
     return runCatching {
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }.getOrNull()

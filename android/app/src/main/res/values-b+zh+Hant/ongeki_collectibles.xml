@@ -1,0 +1,15 @@
+<resources>
+    <string name="og_hint">按名稱或 ID 查找卡片、稱號、姓名框等</string>
+    <string name="og_download">請先下載或更新 ONGEKI 曲庫</string>
+    <string name="og_cards">卡片</string>
+    <string name="og_costumes">服裝</string>
+    <string name="og_attachments">配飾</string>
+    <string name="og_voice">個人資料語音</string>
+    <string name="og_platinum">白金</string>
+    <string name="og_power">最大攻擊力</string>
+    <string name="og_skill">技能</string>
+    <string name="og_enhanced">超解花技能</string>
+    <string name="og_original">原圖</string>
+    <string name="og_standard">普通印刷</string>
+    <string name="og_foil">雷射印刷</string>
+</resources>
