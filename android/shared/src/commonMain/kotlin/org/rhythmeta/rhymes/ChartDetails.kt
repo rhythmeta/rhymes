@@ -41,8 +41,17 @@ fun NoteCounts.breakdown(game: Game) = buildList {
     }
     if (game == Game.ONGEKI) {
         // OGKR T_TOTAL counts judged notes only. Bells are counted separately.
-        total?.takeIf { it >= 0 }?.let { add(NoteShare("TOTAL", it, 1)) }
-        bell?.takeIf { it >= 0 }?.let { add(NoteShare("BELL", it, 1)) }
+        if (tap != null && hold != null && side != null && sideHold != null && flick != null &&
+            tap + hold + side + sideHold + flick == total) {
+            add(NoteShare("TAP", tap, 1))
+            add(NoteShare("HOLD", hold, 1))
+            add(NoteShare("SIDE", side, 1))
+            add(NoteShare("SIDE HOLD", sideHold, 1))
+            add(NoteShare("FLICK", flick, 1))
+        } else {
+            total?.takeIf { it >= 0 }?.let { add(NoteShare("TOTAL", it, 1)) }
+        }
+        bell?.takeIf { it >= 0 }?.let { add(NoteShare("BELL", it, 0)) }
         return@buildList
     }
     note("TAP", tap, 1)

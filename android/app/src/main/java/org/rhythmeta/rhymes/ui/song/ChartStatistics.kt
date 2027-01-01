@@ -129,21 +129,20 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
     val mai = game == Game.MAIMAI
     val ongeki = game == Game.ONGEKI
     val weight = entries.sumOf { it.weighted }
-    fun tint(name: String) = when (name) {
+    fun tint(name: String) = if (ongeki) Color(ChartPalette.ongekiNoteColors.getValue(name)) else when (name) {
         "TAP" -> if (mai) Color(0xFFFF69B4) else Color(0xFFFF3030)
         "HOLD" -> if (mai) Color(0xFFFFD700) else Color(0xFFFF8800)
         "SLIDE" -> if (mai) Color(0xFF0080FF) else Color(0xFF2563EB)
         "TOUCH" -> Color(0xFF01FBFD)
         "BREAK" -> Color(0xFFFF8C00)
         "AIR" -> Color(0xFF31D62B)
-        "BELL" -> Color(0xFFFFBE22)
-        "TOTAL" -> Color(0xFF9180ED)
         else -> Color(0xFF00C8E8)
     }
     val summary = if (ongeki) notes.total?.let { "%,d".format(it) } ?: "—"
         else (notes.total?.takeIf { it > 0 } ?: entries.sumOf { it.count }).toString()
     ChartSection(appString(R.string.text_notes), colors, summary, header = {
-        Row(Modifier.weight(1f).height(8.dp).clip(CircleShape)) {
+        Row(Modifier.weight(1f).height(8.dp).clip(CircleShape),
+            horizontalArrangement = Arrangement.spacedBy(if (ongeki) 2.dp else 0.dp)) {
             entries.forEach {
                 if (it.weighted > 0) Spacer(Modifier.weight(it.weighted.toFloat()).fillMaxHeight().background(tint(it.name)))
             }
@@ -151,20 +150,25 @@ internal fun NoteStatistics(notes: NoteCounts, game: Game, colors: DetailColors)
     }) {
         val percent = remember { NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 } }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            val width = ((maxWidth - 10.dp * (entries.size - 1)) / entries.size).coerceAtLeast(0.dp)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                entries.forEach { entry ->
-                    val style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.Bold)
-                    Column(Modifier.widthIn(min = width), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Spacer(Modifier.size(6.dp).background(tint(entry.name), CircleShape))
-                            Text(entry.name, style = style, color = MochiTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("%,d".format(entry.count), style = style)
-                        if (!ongeki) {
-                            Text(percent.format(entry.weighted.toDouble() / weight), style = MochiTheme.textStyles.footnote,
-                                color = MochiTheme.colorScheme.onSurfaceVariant)
+            val columns = if (ongeki) minOf(3, entries.size) else entries.size
+            val width = ((maxWidth - 10.dp * (columns - 1)) / columns).coerceAtLeast(0.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                entries.chunked(columns).forEach { row ->
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { entry ->
+                            val style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.Bold)
+                            Column(Modifier.widthIn(min = width), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Spacer(Modifier.size(if (ongeki) 10.dp else 6.dp).background(tint(entry.name), CircleShape))
+                                    Text(entry.name, style = style, color = MochiTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("%,d".format(entry.count), style = style)
+                                if (!ongeki) {
+                                    Text(percent.format(entry.weighted.toDouble() / weight), style = MochiTheme.textStyles.footnote,
+                                        color = MochiTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }

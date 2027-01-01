@@ -109,6 +109,7 @@ class NoteCounts(
     val tap: Int? = null, val hold: Int? = null, val slide: Int? = null,
     val touch: Int? = null, @SerialName("break") val breakCount: Int? = null,
     val air: Int? = null, val flick: Int? = null, val total: Int? = null, val bell: Int? = null,
+    val side: Int? = null, @SerialName("shold") val sideHold: Int? = null,
 )
 
 @Serializable

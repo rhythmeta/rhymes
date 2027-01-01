@@ -16,6 +16,7 @@ struct ChartInk: View {
             Gradient.Stop(color: rgb($1.int64Value), location: CGFloat($0.doubleValue))
         }
     )
+    static let ongekiNotes = ChartPalette.shared.ongekiNoteColors.mapValues { rgb($0.int64Value) }
     private static let filters = ChartPalette.shared.filterColors.mapValues { rgb($0.int64Value) }
 
     static func filter(_ option: String) -> ChartInk {

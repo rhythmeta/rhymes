@@ -14,6 +14,14 @@ object ChartPalette {
     private val red = chuni[levels.indexOf("ULT")]
     val ultimaColors = listOf(black, black, red, red, black, black, red)
 
+    // One representative color per note type for both the bar and its legend.
+    val ongekiNoteColors = mapOf(
+        "TAP" to 0xFFED191F, "HOLD" to 0xFF008AFF,
+        "SIDE" to 0xFF6514FB, "SIDE HOLD" to 0xFFE000E7,
+        "FLICK" to 0xFFFF7916, "BELL" to 0xFFFFD600,
+        "TOTAL" to 0xFF9180ED,
+    )
+
     val filterColors = mapOf(
         "basic" to 0xFF238449, "advanced" to 0xFFAF6400,
         "expert" to 0xFFCB3552, "master" to 0xFF813FC1,
