@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 struct SongDetailRatingTableSection: View {
@@ -135,9 +136,7 @@ struct SongDetailRatingTableSection: View {
 
                             Spacer()
 
-                            Text("\(row.rating)")
-                                .font(.system(size: 12, weight: .bold, design: .monospaced))
-                                .foregroundStyle(.primary)
+                            RatingValue(game: .maimai, value: Double(row.rating), size: 12, single: true)
                                 .frame(width: 50, alignment: .trailing)
 
                             if row.delta > 0 {

@@ -92,13 +92,8 @@ struct ChartRatingSection: View {
                             ChuniTintBadge(text: row.rank, tint: AnyShapeStyle(scoreRankColor(row.rank)), font: .caption2.bold())
                                 .frame(width: 36, alignment: .leading)
                             Text(Int(row.score).formatted()).font(.system(size: 11, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading)
-                            if ongeki {
-                                RatingValue(game: game, value: row.rating, size: 12, single: true)
-                                    .frame(width: 50, alignment: .trailing)
-                            } else {
-                                Text(row.rating, format: .number.precision(.fractionLength(digits)))
-                                    .font(.system(size: 12, weight: .bold, design: .monospaced)).frame(width: 50, alignment: .trailing)
-                            }
+                            RatingValue(game: game, value: row.rating, size: 12, single: true)
+                                .frame(width: 50, alignment: .trailing)
                             Text(row.delta > 0 ? "↑\(row.delta.formatted(.number.precision(.fractionLength(digits))))" : "")
                                 .font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
                                 .frame(width: 44, alignment: .trailing)

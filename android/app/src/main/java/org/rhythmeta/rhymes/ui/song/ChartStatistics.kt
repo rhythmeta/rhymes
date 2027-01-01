@@ -272,7 +272,8 @@ internal fun RatingTable(game: Game, constant: Double, best: Play?, colors: Deta
                 Box(Modifier.width(48.dp)) { ScoreBadge(rank.name, rankTint(rank.name)) }
                 Text(if (mai) "%.4f%%".format(Locale.ROOT, rank.achievement) else "%,d".format(Locale.ROOT, rank.score),
                     style = style, modifier = Modifier.weight(1f))
-                Text(game.format(ratings[i]), style = if (ongeki) bold.copy(brush = ratingBrush(game, ratings[i])) else bold)
+                val colorRating = if (mai) ratings[i] * 50 else ratings[i]
+                Text(game.format(ratings[i]), style = bold.copy(brush = ratingBrush(game, colorRating)))
                 Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) {
                     if (delta > 0 && (!ongeki || i < ranks.lastIndex)) Text("↑${game.format(delta)}", style = style, color = muted)
                 }
