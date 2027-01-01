@@ -27,7 +27,7 @@ object IosCollectibles {
     }
 
     @Throws(Exception::class)
-    suspend fun localVoice(store: ChuniCollectibleStore, voice: ChuniVoice) = store.localVoice(voice)
+    suspend fun localVoice(store: CollectibleVoiceStore, voice: ChuniVoice) = store.localVoice(voice)
 
     @Throws(Exception::class)
     suspend fun previewTrophy(store: ChuniCollectibleStore, profile: Profile) = store.previewTrophy(profile)
@@ -41,15 +41,11 @@ object IosCollectibles {
         withContext(Dispatchers.Default) { query.filter(index?.items ?: catalog?.collectibles.orEmpty()) }
 
     suspend fun linked(catalog: InstalledCatalog?, index: IosChuniIndex?, ref: CollectibleSong) =
-        withContext(Dispatchers.Default) { ref.linkedItems(index?.items ?: catalog?.collectibles.orEmpty()) }
+        withContext(Dispatchers.Default) { ref.linkedItems(index?.items ?: catalog?.collectibles.orEmpty(), catalog?.ongekiSongs != null) }
 
     suspend fun songs(catalog: InstalledCatalog?, server: Server, item: Collectible) =
         withContext(Dispatchers.Default) {
-            val refs = item.relatedSongs()
-            if (refs.isEmpty()) return@withContext emptyList()
-            val lookup = CollectibleSongLookup(catalog?.songs?.get(server).orEmpty())
-            refs.map { ref ->
-                val match = lookup.resolve(ref)
+            catalog.collectibleSongs(item, server).map { (ref, match) ->
                 IosRelatedSong(ref, match?.first, match?.second)
             }
         }
@@ -65,7 +61,7 @@ object IosCollectibles {
             "trophy" -> profile.copy(title = item.name, trophyId = item.id)
             else -> profile.copy(previewAppearance = (profile.previewAppearance ?: ChuniPreviewAppearance()).withItem(item, variant))
         }
-        require(profile.game == Game.MAIMAI)
+        require(profile.game == Game.MAIMAI || profile.game == Game.ONGEKI && item.kind == "title")
         return when (item.kind) {
             "title" -> profile.copy(title = item.name)
             "icon" -> profile.copy(avatarFile = requireNotNull(file))

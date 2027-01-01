@@ -59,6 +59,7 @@ class CatalogUpdates(directory: String) {
 
     val previews = ChartPreviews(client)
     val partners = PartnerStore(client, directory.toPath() / "maimai" / "partner-media")
+    val collectibleVoices = CollectibleVoiceStore(client, directory.toPath())
     val chuniCollectibles = ChuniCollectibleStore(client, directory.toPath() / "chunithm" / "collectibles")
 
     fun status(game: Game) = stores.getValue(game).status
@@ -82,7 +83,7 @@ private class GameStore(
 ) {
     private val origin = when (game) {
         Game.MAIMAI -> MAI_ASSETS
-        Game.ONGEKI -> "https://ongekid-assets.rhythmeta.org"
+        Game.ONGEKI -> ONGEKI_ASSETS
         Game.CHUNITHM -> "https://chunithmd-assets.rhythmeta.org"
     }
     private val fs = FileSystem.SYSTEM

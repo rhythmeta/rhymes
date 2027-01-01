@@ -198,6 +198,7 @@ internal class RawCategory(val category: String)
 
 @Serializable
 internal class RawCatalog(
+    val collectibles: List<Collectible> = emptyList(),
     val danVersions: List<String> = emptyList(), val danArchive: List<ArchivedDanChart> = emptyList(),
     val versions: List<Release>, val songs: List<RawSong>, val categories: List<RawCategory> = emptyList(),
 ) {
@@ -264,14 +265,18 @@ internal class RawCatalog(
                 .mapNotNull { it.version }
             Game.CHUNITHM, Game.ONGEKI -> versions.map { it.version }
         }
-        val collectibles = if (game == Game.MAIMAI) resources?.collectibles?.items.orEmpty() else emptyList()
-        val plates = collectibles.mapNotNull { item ->
+        val items = when (game) {
+            Game.MAIMAI -> resources?.collectibles?.items.orEmpty()
+            Game.ONGEKI -> collectibles
+            Game.CHUNITHM -> emptyList()
+        }
+        val plates = items.mapNotNull { item ->
             if (item.kind == "plate") item.imageUrl?.let { item.name to it } else null
         }.toMap()
         return InstalledCatalog(manifest, index, byServer, songs.size, songs.sumOf { it.sheets.size },
             covers(game, manifest.assets), filterCategories, filterVersions,
             if (game == Game.MAIMAI) maiAliases(byServer.getValue(Server.JP), resources?.aliases) else aliases, plates,
-            if (game == Game.MAIMAI) resources?.danInfo?.maimaiDan(index) else dan, danVersions, danArchive, collectibles)
+            if (game == Game.MAIMAI) resources?.danInfo?.maimaiDan(index) else dan, danVersions, danArchive, items)
     }
 }
 
@@ -313,6 +318,9 @@ class InstalledCatalog(
     val danArchive: List<ArchivedDanChart> = emptyList(),
     val collectibles: List<Collectible> = emptyList(),
 ) {
+    internal val ongekiSongs = if (manifest.product == Game.ONGEKI.backupName)
+        OngekiSongLookup(songs[Server.JP].orEmpty()) else null
+
     val highestConstant: Double by lazy {
         songs.values.asSequence().flatten().flatMap { it.charts.asSequence() }
             .mapNotNull { it.constant }.filter { it.isFinite() && it > 0.0 }.maxOrNull() ?: 0.0

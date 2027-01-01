@@ -126,7 +126,6 @@ private class Entry(
 class ChuniCollectibleStore internal constructor(private val client: HttpClient, private val dir: Path) {
     private val fs = FileSystem.SYSTEM
     private val lock = Mutex()
-    private val voiceLock = Mutex()
     private var trophies: List<Collectible>? = null
 
     // Legacy profiles only carry text. Never guess between identical titles with different frames.
@@ -260,14 +259,33 @@ class ChuniCollectibleStore internal constructor(private val client: HttpClient,
         }
     }.flowOn(Dispatchers.IO)
 
+}
+
+class CollectibleVoiceStore internal constructor(private val client: HttpClient, private val root: Path) {
+    private val fs = FileSystem.SYSTEM
+    private val voiceLock = Mutex()
+    private val ongekiVoice = Regex("""voices/[0-9a-f]{64}\.ogg""")
+
     suspend fun localVoice(voice: ChuniVoice): String = withContext(Dispatchers.IO) {
-        require(voiceFile.matches(voice.path))
+        val ongeki = ongekiVoice.matches(voice.path)
+        require(ongeki || voiceFile.matches(voice.path))
+        val dir = root / (if (ongeki) "ongeki" else "chunithm") / "collectibles"
+        val base = if (ongeki) ONGEKI_ASSETS else CHUNI_ASSETS
         val file = dir / voice.path.replace('/', '-')
         voiceLock.withLock {
             if (!fs.exists(file)) {
-                val data = fetch(voice.path)
+                val response = client.get("$base/${voice.path}")
+                check(response.status.value == 200)
+                val data = response.bodyAsBytes()
                 require(data.size > 4 && data.decodeToString(0, 4) == "OggS")
-                save(file, data)
+                fs.createDirectories(dir)
+                val temp = dir / (file.name + ".part")
+                try {
+                    fs.write(temp) { write(data) }
+                    fs.atomicMove(temp, file)
+                } finally {
+                    fs.delete(temp, mustExist = false)
+                }
             }
         }
         file.toString()

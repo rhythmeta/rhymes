@@ -1,6 +1,7 @@
 package org.rhythmeta.rhymes
 
 import io.ktor.http.Url
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object MaiPresetAvatar {
@@ -28,13 +29,59 @@ object MaiPresetAvatar {
     }
 }
 
+internal const val ONGEKI_ASSETS = "https://ongekid-assets.rhythmeta.org"
+val ongekiArtworkKinds = setOf("card", "ogPlate", "attachment", "navVoice")
+private val artworkDigest = Regex("[a-f0-9]{64}")
+
+@Serializable
+class OngekiSkill(val name: String, val category: String, val info: String) {
+    val summary get() = listOf(name, info).filter { it.isNotBlank() && it != "-" }.joinToString("\n")
+}
+
+@Serializable
+class OngekiCard(
+    val number: String, val attribute: String, val power: List<Int>,
+    val skill: OngekiSkill, val enhanced: OngekiSkill, val enhancedPower: Int? = null,
+) {
+    // The first ONGEKI bundle only contained stars 1–5.
+    internal fun withLegacyPower(rare: String?): OngekiCard {
+        if (enhancedPower != null || power.size != 5) return this
+        val stars = if (rare == "N") power + (1..6).map { power.last() + it * 15 } else power
+        val maximum = stars.last() + if (rare == "SSR") 5 else 0
+        return OngekiCard(number, attribute, stars, skill, enhanced, maximum)
+    }
+
+    val maxStars get() = power.size
+    val maxPowerText get() = (enhancedPower ?: power.lastOrNull())?.toString() ?: "–"
+    val powerText get() = (power.mapIndexed { i, value -> "${i + 1}★ $value" } + "超解花 $maxPowerText")
+        .chunked(3).joinToString("\n") { it.joinToString("  ·  ") }
+}
+
 @Serializable
 class Collectible(
     val kind: String, val id: Int, val name: String = "", val rare: String? = null,
     val image: String? = null, val condition: String? = null, val genre: String? = null,
     val description: String? = null, val translations: Map<String, CollectibleTranslation> = emptyMap(),
     val songs: List<CollectibleSong> = emptyList(), val chuni: ChuniExtras? = null,
+    @SerialName("card") private val cardData: OngekiCard? = null, val imageHash: String? = null,
+    val voices: List<ChuniVoice> = emptyList(),
 ) {
+    @kotlinx.serialization.Transient
+    val card = cardData?.withLegacyPower(rare)
+    val voiceLabels get() = voices.associate { voice ->
+        val cue = voice.cue
+        cue to when {
+            cue.startsWith("vo_entry_login") -> "ログイン " + (cue.removePrefix("vo_entry_login").trimStart('_').ifEmpty { "01" })
+            cue.startsWith("vo_totalresult_logout_") -> "ログアウト " + cue.substringAfterLast('_')
+            cue.startsWith("vo_setting_flavor_") -> "フレーバーボイス " + cue.takeLast(2)
+            cue == "vo_battle_allcriticalbreak" -> "ALL BREAK+"
+            cue == "vo_battle_allbreak" -> "ALL BREAK"
+            cue == "vo_battle_fullcombo" -> "FULL COMBO"
+            else -> cue
+        }
+    }
+    val idLabel get() = card?.attribute?.takeIf { it.isNotBlank() }?.let { "ID $id · $it" } ?: "ID $id"
+    val textOnly get() = kind == "costume" || kind == "profileVoice"
     val isTitle get() = kind == "title" || kind == "trophy"
     val filterTier get() = if (kind != "trophy") rare else when {
         condition?.contains("ALL JUSTICE") == true && rare in setOf("1", "2", "4", "6", "8") -> "aj"
@@ -45,6 +92,10 @@ class Collectible(
     }
     val key get() = "$kind/$id"
     val imageUrl: String? get() {
+        if (kind in ongekiArtworkKinds) {
+            if (image != "$key.webp" || imageHash == null || !artworkDigest.matches(imageHash)) return null
+            return "$ONGEKI_ASSETS/collections/$key-$imageHash.webp"
+        }
         if (kind == "characters" && id == PREVIEW_PENGUIN_ID) return PREVIEW_PENGUIN_IMAGE
         if (kind in chuniCollectibleKinds) return chuniImageUrl(kind, image)
         val extension = if (kind == "icon") "png" else "webp"
@@ -58,9 +109,10 @@ class Collectible(
             .mapNotNull { (source, localized) -> localized?.takeIf { it.isNotBlank() } ?: source }
             .distinct().joinToString("\n")
 
-    fun relatedSongs(): List<CollectibleSong> {
+    fun relatedSongs(ongeki: Boolean = false): List<CollectibleSong> {
         if (kind == "trophy" || songs.isNotEmpty()) return songs
         val source = condition ?: return emptyList()
+        if (ongeki) return if (kind == "title") ongekiTitleSongs(source) else emptyList()
         var start = 0
         return chartMarker.findAll(source).mapNotNull { marker ->
             val title = source.substring(start, marker.range.first).trim()
@@ -134,10 +186,12 @@ data class CollectibleQuery(
         val exact = term.toIntOrNull()
         fun matches(value: String?) = value != null && term in SearchTextNormalizer.normalize(value)
         val filtered = items.filter { item ->
-            if (item.kind != kind || item.isTitle && rarity != null && item.filterTier != rarity) return@filter false
+            if (item.kind != kind || (item.isTitle || item.kind == "card") && rarity != null && item.filterTier != rarity) return@filter false
             if (term.isEmpty()) return@filter text.isEmpty() || item.name.isNotEmpty() && item.name.isBlank()
             item.id == exact || term in item.id.toString() || matches(item.name) ||
                 item.name.isBlank() && blankNames.any(::matches) || matches(item.condition) ||
+                item.card?.let { matches(it.number) || matches(it.attribute) || matches(it.skill.summary) ||
+                    matches(it.enhanced.summary) || matches(it.skill.category) } == true ||
                 matches(item.description) || matches(item.genre) || matches(item.chuni?.illustrator) ||
                 item.chuni?.variants?.any { matches(it.charaName) } == true ||
                 item.chuni?.characters?.any(::matches) == true || item.translations.values.any {
@@ -155,10 +209,11 @@ data class CollectibleQuery(
 
 private fun titleKey(title: String) = SearchTextNormalizer.normalize(title).filterNot(Char::isWhitespace)
 
-fun CollectibleSong.linkedItems(items: List<Collectible>): List<Collectible> {
+fun CollectibleSong.linkedItems(items: List<Collectible>, ongeki: Boolean = false): List<Collectible> {
     val key = titleKey(title)
     return items.filter { item ->
-        item.relatedSongs().any { song ->
+        item.relatedSongs(ongeki).any { song ->
+            if (ongeki && chartType != null && song.chartType != null && song.chartType != chartType) return@any false
             if (id != null && song.id != null) id == song.id else key.isNotEmpty() && titleKey(song.title) == key
         }
     }.sortedWith(compareBy<Collectible> { it.kind }.thenByDescending { it.id })
@@ -183,4 +238,13 @@ class CollectibleSongLookup(songs: List<CatalogSong>) {
             ?: song.charts.firstOrNull { it.type == ref.chartType }
         return song to chart?.scoreType(Game.MAIMAI)
     }
+}
+
+fun InstalledCatalog?.collectibleSongs(item: Collectible, server: Server): List<Pair<CollectibleSong, Pair<CatalogSong, String?>?>> {
+    val lookup = this?.ongekiSongs
+    val refs = item.relatedSongs(lookup != null)
+    if (refs.isEmpty()) return emptyList()
+    if (lookup != null) return refs.map { ref -> ref to lookup.resolve(ref)?.let { it to null } }
+    val generic = CollectibleSongLookup(this?.songs?.get(server).orEmpty())
+    return refs.map { it to generic.resolve(it) }
 }
