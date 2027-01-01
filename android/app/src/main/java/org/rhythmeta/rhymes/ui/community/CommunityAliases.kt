@@ -56,7 +56,7 @@ internal class CommunityAliases(private val app: RhymesApplication) {
     }
 
     fun sync() {
-        Game.entries.filterNot { it == Game.ONGEKI }.forEach { game ->
+        Game.entries.forEach { game ->
             scope.launch {
                 try {
                     refresh(game)

@@ -5,26 +5,45 @@ struct RecommendationPage: View {
     let player: Profile
     @Environment(AppStore.self) private var store
     @State private var model = RecommendationStore()
-    @State private var showingRecent = true
+    @State private var group = 0
+    @State private var order = 0
+    private var ongeki: Bool { player.game == .ongeki }
 
     var body: some View {
         Group {
             if let catalog = store.state(player.game).catalog, let library = store.library {
-                recommendations(.init(player: player, catalog: catalog, library: library))
+                recommendations(.init(player: player, catalog: catalog, library: library, order: order))
             } else {
                 MissingCatalog(game: player.game)
             }
         }
         .navigationTitle("吃分推荐")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if ongeki {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu(L10n.text("排序"), systemImage: "arrow.up.arrow.down") {
+                        Picker("排序", selection: $order) {
+                            Text("综合推荐").tag(0)
+                            Text("预计涨分最高").tag(1)
+                            Text("距离目标最近").tag(2)
+                        }
+                    }.tint(.primary)
+                }
+            }
+        }
     }
 
     private func recommendations(_ request: RecommendationStore.Request) -> some View {
-        let entries = showingRecent ? model.recent : model.old
-        let visible = showingRecent ? model.visibleRecent : model.visibleOld
+        let entries = [model.recent, model.old, model.platinum][group]
+        let missing = group == 2 ? model.missingPlatinum : []
         return List {
             Section {
-                SongGroupPicker(showingRecent: $showingRecent)
+                Picker("曲目分组", selection: $group) {
+                    Text("新曲").tag(0)
+                    Text("旧曲").tag(1)
+                    if ongeki { Text("白金分").tag(2) }
+                }.songGroupPickerRow()
             }
             Section {
                 if let error = model.error {
@@ -37,34 +56,39 @@ struct RecommendationPage: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 160)
                     .listRowBackground(Color.clear)
-                } else if entries.isEmpty {
+                } else if entries.isEmpty && missing.isEmpty {
                     ContentUnavailableView(L10n.text("暂无推荐"), systemImage: "sparkles",
-                        description: Text("你的 B50 数据不足，或当前没有明显的可吃分歌曲。"))
+                        description: ongeki ? Text("当前分组没有能提高 Rating 的目标。") : Text("你的 B50 数据不足，或当前没有明显的可吃分歌曲。"))
                         .frame(maxWidth: .infinity, minHeight: 320)
                         .listRowBackground(Color.clear)
                 } else {
-                    ForEach(entries.prefix(visible), id: \.key) { entry in
-                        SongDetailLink(player: player, song: entry.song, catalog: request.catalog,
-                                       preferredType: entry.chart.type) {
-                            RecommendationRow(entry: entry, game: player.game, catalog: request.catalog)
-                        }
-                    }
-                    if visible < entries.count {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .listRowSeparator(.hidden)
-                            .id(visible)
-                            .onAppear {
-                                let next = min(visible + 10, entries.count)
-                                if showingRecent { model.visibleRecent = next }
-                                else { model.visibleOld = next }
-                            }
-                    }
+                    rows(entries, section: group, catalog: request.catalog)
                 }
-            }.id(showingRecent)
+            }.id(group)
+            if model.ready(for: request), model.error == nil, !missing.isEmpty {
+                Section("未录入白金分") {
+                    rows(missing, section: 3, catalog: request.catalog)
+                }
+            }
         }
         .pageTabList()
         .task(id: request) { await model.load(request, bridge: store.bridge) }
         .refreshable { await model.load(request, bridge: store.bridge, refresh: true) }
+    }
+
+    @ViewBuilder private func rows(_ entries: [Recommendation], section: Int, catalog: InstalledCatalog) -> some View {
+        let visible = model.visible[section]
+        ForEach(entries.prefix(visible), id: \.key) { entry in
+            SongDetailLink(player: player, song: entry.song, catalog: catalog, preferredType: entry.chart.type) {
+                RecommendationRow(entry: entry, game: player.game, catalog: catalog)
+            }
+        }
+        if visible < entries.count {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .listRowSeparator(.hidden)
+                .id(visible * 4 + section)
+                .onAppear { model.visible[section] = min(visible + 10, entries.count) }
+        }
     }
 }

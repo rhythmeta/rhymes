@@ -21,6 +21,7 @@ nonisolated struct ConstantPoster: Sendable {
     }
 
     let mai: Bool
+    let ongeki: Bool
     let scores: Bool
     let special: Bool
     let dark: Bool
@@ -52,6 +53,7 @@ nonisolated struct ConstantPoster: Sendable {
                     filters: SongFilters, special: Bool, scores: Bool, dark: Bool, lower: Double, upper: Double) {
         let mai = player.game == .maimai
         self.mai = mai
+        self.ongeki = player.game == .ongeki
         self.scores = scores
         self.special = special
         self.dark = dark
@@ -87,7 +89,7 @@ nonisolated struct ConstantPoster: Sendable {
             var charts = section.charts
             if !mai && scores {
                 charts.sort {
-                    (($0.best?.result as? ResultValueChuni)?.score ?? -1) > (($1.best?.result as? ResultValueChuni)?.score ?? -1)
+                    ($0.score?.intValue ?? -1) > ($1.score?.intValue ?? -1)
                 }
             }
             return Group(label: section.label, cells: charts.map { entry in
@@ -96,8 +98,8 @@ nonisolated struct ConstantPoster: Sendable {
                 let score: String?
                 if let value = play?.result as? ResultValueMai {
                     score = String(format: "%.4f", locale: locale, value.achievement)
-                } else if let value = play?.result as? ResultValueChuni {
-                    score = Int(value.score).formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US")))
+                } else if scores, let value = entry.score {
+                    score = Int(value.intValue).formatted(.number.grouping(.automatic).locale(Locale(identifier: "en_US")))
                 } else { score = nil }
                 let path = bridge.cover(catalog: catalog, song: entry.song)
                 return Cell(id: entry.song.id, title: entry.title, path: path?.hasPrefix("/") == true ? path : nil,

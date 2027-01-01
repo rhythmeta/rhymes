@@ -10,8 +10,10 @@ final class RecommendationStore {
         let automatic: String
         let old: Int32
         let recent: Int32
+        let order: Int
 
-        init(player: Profile, catalog: InstalledCatalog, library: Library) {
+        init(player: Profile, catalog: InstalledCatalog, library: Library, order: Int) {
+            self.order = order
             self.player = player
             self.catalog = catalog
             self.library = library
@@ -27,8 +29,9 @@ final class RecommendationStore {
     private(set) var recent: [Recommendation] = []
     private(set) var old: [Recommendation] = []
     private(set) var error: String?
-    var visibleRecent = 10
-    var visibleOld = 10
+    private(set) var platinum: [Recommendation] = []
+    private(set) var missingPlatinum: [Recommendation] = []
+    var visible = [10, 10, 10, 10]
 
     func ready(for request: Request) -> Bool { loaded == request }
 
@@ -40,12 +43,14 @@ final class RecommendationStore {
         do {
             let result = try await bridge.recommendations(
                 catalog: request.catalog, profile: request.player, library: request.library,
-                automatic: request.automatic, oldSlots: request.old, newSlots: request.recent)
+                automatic: request.automatic, oldSlots: request.old, newSlots: request.recent,
+                orderBy: RecommendationOrder.entries[request.order])
             guard !Task.isCancelled, revision == current else { return }
             recent = result.recent
             old = result.old
-            visibleRecent = 10
-            visibleOld = 10
+            platinum = result.platinum
+            missingPlatinum = result.missingPlatinum
+            visible = [10, 10, 10, 10]
             loaded = request
         } catch {
             if !Task.isCancelled && revision == current { self.error = error.localizedDescription }

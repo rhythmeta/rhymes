@@ -45,7 +45,7 @@ nonisolated extension ConstantCanvas {
         }
         var cursor = x
         if let combo = cell.combo, !combo.isEmpty {
-            let tone = combo.hasPrefix("AP") || combo == "AJC" ? color("bf9b58") : combo == "AJ" ? color("b89b3c") : green
+            let tone = combo.hasPrefix("AP") || ["AJC", "AB+"].contains(combo) ? color("bf9b58") : ["AJ", "AB"].contains(combo) ? color("b89b3c") : green
             cursor += badge(combo, x: cursor, baseline: y + 145, ink: tone) + 4
         }
         if let sync = cell.sync, !sync.isEmpty {
@@ -96,8 +96,8 @@ nonisolated extension ConstantCanvas {
                  color: color(utage ? "f7c0dc" : name == "DX" ? "f3d298" : "b6d3e1"), weight: 800)
         } else {
             let size: CGFloat = we ? 7 : 6.4
-            let names = ["BASIC": "BSC", "ADVANCED": "ADV", "EXPERT": "EXP", "MASTER": "MAS", "ULTIMA": "ULT"]
-            let inks = ["BASIC": "9fdcb1", "ADVANCED": "f2c879", "EXPERT": "f4a3ab", "MASTER": "c9adea", "ULTIMA": "f08c9d"]
+            let names = ["BASIC": "BSC", "ADVANCED": "ADV", "EXPERT": "EXP", "MASTER": "MAS", "ULTIMA": "ULT", "LUNATIC": "LUN"]
+            let inks = ["BASIC": "9fdcb1", "ADVANCED": "f2c879", "EXPERT": "f4a3ab", "MASTER": "c9adea", "ULTIMA": "f08c9d", "LUNATIC": "e2e8f0"]
             let label = we || measure(name, size: size, weight: 800) <= 30 ? name : names[name] ?? String(name.prefix(3))
             let width = measure(label, size: size, weight: 800) + 9
             roundedRect(CGRect(x: right - width, y: top, width: width, height: 14), color: background, radius: 3)

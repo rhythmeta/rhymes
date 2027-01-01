@@ -60,7 +60,7 @@ struct ConstantGroup: View {
                     }
                 }
             }
-            .overlay(alignment: .topLeading) { badge(entry.marker, ink.base) }
+            .overlay(alignment: .topLeading) { badge(entry.marker ?? (level == "LUN" ? level : nil), ink.base) }
             .overlay(alignment: .topTrailing) {
                 if let sync = best?.sync {
                     badge(L10n.gameLabel(sync), scoreRankColor(["金 FC", "FDX", "FDX+"].contains(sync) ? "S" : sync == "彩 FC" ? "AAA" : "AA"))

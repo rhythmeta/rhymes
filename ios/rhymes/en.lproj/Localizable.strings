@@ -35,8 +35,10 @@
 "DX 星级分布" = "DX STAR DISTRIBUTION";
 "Diving Fish 提供查分与社区数据" = "Diving Fish provides score lookup and community data";
 "FC / AJ 分布" = "FC / AJ distribution";
+"FC / AB 分布" = "FC / AB distribution";
 "FC / AP 分布" = "FC / AP distribution";
 "FULL CHAIN 分布" = "FULL CHAIN distribution";
+"FB 分布" = "FB distribution";
 "GitHub 仓库" = "GitHub repository";
 "HOT · 新曲" = "HOT · New songs";
 "HOT·新曲" = "HOT · New songs";
@@ -406,6 +408,7 @@
 "国际服会按地区限制访问，请确认当前出口后再试。" = "Access varies by region. Check your network location and retry.";
 "图片已保存到相册" = "Image saved to album";
 "在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN" = "Show rank, FC/AJ/AJC and FULL CHAIN on covers";
+"在曲绘上显示 Rank、FC/AB/AB+ 和 FB" = "Show rank, FC/AB/AB+ and FB on covers";
 "在歌曲详情中选择谱面并加入收藏夹。" = "Choose a chart in song details and add it to a collection.";
 "在水鱼查分器确认授权后，成绩会自动导入。" = "Scores will import automatically after approval on Diving-Fish.";
 "在水鱼查分器网页中完成授权，rhymes 不会保存你的密码。本机所有档案共用此授权。" = "Authorize on Diving-Fish. rhymes won’t store your password. All profiles on this device share access.";
@@ -1026,3 +1029,12 @@
 "show_unplayable" = "Show unplayable songs";
 "text_this_feature_is_not_yet_available_in" = "This feature is not yet available in rhymes.";
 "记录成绩后再导出 Best 110" = "Record scores before exporting Best 110";
+"综合推荐" = "Recommended";
+"预计涨分最高" = "Highest gain";
+"距离目标最近" = "Closest to target";
+"未录入白金分" = "No platinum score recorded";
+"当前分组没有能提高 Rating 的目标。" = "No targets in this group would raise your Rating.";
+"未录入" = "Not recorded";
+"查看推分目标与预计增益" = "View targets and potential gains";
+"plate_metric" = "Progress goal";
+"ongeki_plate_rule" = "Earn AB and FB on every difficulty, together or in separate plays. LUNATIC and Bonus Tracks are excluded.";

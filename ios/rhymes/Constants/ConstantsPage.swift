@@ -59,14 +59,15 @@ private struct ConstantsContent: View {
         let key = "constants.\(player.game.name)."
         preferences = key
         let defaults = SongFilters(game: player.game)
-        maximum = defaults.upper
+        maximum = ConstantTable.companion.maximum(game: player.game, catalog: catalog)
         let saved = UserDefaults.standard
         let restored = saved.data(forKey: key + "options").flatMap { try? JSONDecoder().decode(ConstantOptions.self, from: $0) }
         var initial = restored ?? ConstantOptions(filters: defaults)
         if player.game == .maimai { initial.filters.mapVersions(in: catalog) }
+        if player.game == .ongeki { initial.special = false }
         _options = State(initialValue: initial)
-        _lower = State(initialValue: saved.object(forKey: key + "lower") as? Double ?? defaults.upper - 1)
-        _upper = State(initialValue: saved.object(forKey: key + "upper") as? Double ?? defaults.upper)
+        _lower = State(initialValue: min(maximum, saved.object(forKey: key + "lower") as? Double ?? maximum - 1))
+        _upper = State(initialValue: min(maximum, saved.object(forKey: key + "upper") as? Double ?? maximum))
     }
 
     var body: some View {
@@ -80,15 +81,19 @@ private struct ConstantsContent: View {
                 Toggle(isOn: $options.scores) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(mai ? L10n.text("包含成绩") : L10n.text("显示成绩徽标"))
-                        Text(mai ? L10n.text("显示达成率、评级、FC 和同步状态") : L10n.text("在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN"))
+                        Text(mai ? L10n.text("显示达成率、评级、FC 和同步状态")
+                             : game == .ongeki ? L10n.text("在曲绘上显示 Rank、FC/AB/AB+ 和 FB")
+                             : L10n.text("在曲绘上显示 Rank、FC/AJ/AJC 和 FULL CHAIN"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Picker("谱面类型", selection: $options.special) {
-                    Text("普通谱面").tag(false)
-                    Text(mai ? L10n.text("宴谱面") : L10n.text("WE 谱面")).tag(true)
+                if game != .ongeki {
+                    Picker("谱面类型", selection: $options.special) {
+                        Text("普通谱面").tag(false)
+                        Text(mai ? L10n.text("宴谱面") : L10n.text("WE 谱面")).tag(true)
+                    }
+                    .tint(.secondary)
                 }
-                .tint(.secondary)
             } header: {
                 Text("导出设置")
             } footer: {

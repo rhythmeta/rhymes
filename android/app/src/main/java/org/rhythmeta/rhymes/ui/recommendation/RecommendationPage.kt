@@ -4,6 +4,7 @@ import org.rhythmeta.rhymes.ui.components.RhymesLazyPage
 import org.rhythmeta.rhymes.ui.components.jacketThumbnail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
@@ -33,6 +34,8 @@ import org.rhythmeta.rhymes.ui.profile.automaticVersion
 import org.rhythmeta.rhymes.ui.song.ScoreBadge
 import org.rhythmeta.rhymes.ui.song.display
 import org.rhythmeta.rhymes.ui.song.rankTint
+import org.rhythmeta.rhymes.ui.song.dxStarTint
+import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.effect.content.MochiMarqueeText
 import ui.feice.mochi.list.*
@@ -49,22 +52,46 @@ internal fun RecommendationPage(
 ) {
     val game = profile.game
     val settings = requireNotNull(LocalBestPreferences.current).settings
-    val result = key(profile, catalog, history, settings.old, settings.recent) {
+    val ongeki = game == Game.ONGEKI
+    var order by rememberSaveable(profile.id) { mutableStateOf(RecommendationOrder.Balanced) }
+    var sorting by remember { mutableStateOf(false) }
+    val result = key(profile, catalog, history, settings.old, settings.recent, order) {
         val loaded by produceState<Recommendations?>(null) {
             if (catalog != null) value = withContext(Dispatchers.Default) {
                 catalog.recommendations(profile, history, profile.automaticVersion(catalog.versions),
-                    settings.old, settings.recent)
+                    settings.old, settings.recent, order)
             }
         }
         loaded
     }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable(profile.id) { mutableIntStateOf(0) }
     val recent = rememberLazyListState()
     val old = rememberLazyListState()
-    val entries = if (tab == 0) result?.recent else result?.old
+    val platinum = rememberLazyListState()
+    val entries = when (tab) { 2 -> result?.platinum; 1 -> result?.old; else -> result?.recent }
+    val missing = if (tab == 2) result?.missingPlatinum.orEmpty() else emptyList()
+    LaunchedEffect(order) {
+        if (ongeki) {
+            recent.requestScrollToItem(0)
+            old.requestScrollToItem(0)
+            platinum.requestScrollToItem(0)
+        }
+    }
     RhymesLazyPage(
         appString(R.string.text_rating_targets), navigationIcon = { MochiBackButton(onClick = back) },
-        listState = if (tab == 0) recent else old, contentSpacing = 10.dp,
+        listState = when (tab) { 2 -> platinum; 1 -> old; else -> recent }, contentSpacing = 10.dp,
+        actions = {
+            if (ongeki) MochiBarGroup {
+                val labels = listOf(R.string.rec_balanced, R.string.rec_gain, R.string.rec_nearest)
+                MochiBarGroupDropdownItem(
+                    expanded = sorting, onExpandedChange = { sorting = it },
+                    items = labels.mapIndexed { index, label ->
+                        MochiItem(appString(label), checked = index == order.ordinal)
+                    }.toPersistentList(),
+                    onItemClick = { order = RecommendationOrder.entries[it]; sorting = false },
+                ) { Symbol("arrow-down-wide-narrow", label = appString(R.string.text_sort)) }
+            }
+        },
     ) {
         if (catalog == null) {
             item {
@@ -74,22 +101,38 @@ internal fun RecommendationPage(
             return@RhymesLazyPage
         }
         item("tabs") {
-            MochiSegmentedControl(tab, { tab = it },
-                persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title)), Modifier.fillMaxWidth())
+            val tabs = persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title))
+            MochiSegmentedControl(tab, { tab = it }, if (ongeki) tabs.add(appString(R.string.best_platinum_score)) else tabs,
+                Modifier.fillMaxWidth())
         }
         when {
             entries == null -> item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
-            entries.isEmpty() -> item {
+            entries.isEmpty() && missing.isEmpty() -> item {
                 MochiEmptyState(appString(R.string.text_no_rating_gains_available), Modifier.fillMaxWidth().padding(top = 48.dp),
-                    message = appString(R.string.text_no_target_ranks_in_this_group_would),
+                    message = appString(if (ongeki) R.string.rec_no_gain else R.string.text_no_target_ranks_in_this_group_would),
                     icon = { Symbol("trending-up", size = 42) })
             }
-            else -> items(entries, key = { it.key }, contentType = { "recommendation" }) { entry ->
-                val from = "recommend:${entry.key}"
-                RecommendationCard(entry, game, catalog, from) {
-                    showSong("catalog:${entry.song.id}", from, entry.chart.scoreType(game))
+            else -> {
+                recommendationRows(entries, game, catalog, showSong)
+                if (missing.isNotEmpty()) {
+                    item("missing") {
+                        Text(appString(R.string.rec_missing_ps), Modifier.padding(top = 8.dp),
+                            style = MochiTheme.textStyles.subhead, color = MochiTheme.colorScheme.onSurfaceVariant)
+                    }
+                    recommendationRows(missing, game, catalog, showSong)
                 }
             }
+        }
+    }
+}
+
+private fun LazyListScope.recommendationRows(
+    entries: List<Recommendation>, game: Game, catalog: InstalledCatalog, showSong: (String, String, String) -> Unit,
+) {
+    items(entries, key = { it.key }, contentType = { "recommendation" }) { entry ->
+        val from = "recommend:${entry.key}"
+        RecommendationCard(entry, game, catalog, from) {
+            showSong("catalog:${entry.song.id}", from, entry.chart.scoreType(game))
         }
     }
 }
@@ -108,9 +151,11 @@ private fun RecommendationCard(
         val song = entry.song
         SongRow(song.title, song.artist, entry.constant, false, song.imageName?.let { catalog.covers[it] }, song)
     }
+    val goal = entry.goal
     val gain = remember(entry) {
         when {
             mai -> "+${entry.gain.toInt()}"
+            goal != null -> "+%.3f".format(Locale.ROOT, entry.gain)
             entry.gain < 0.01 -> "+%.5f".format(Locale.ROOT, entry.gain).trimEnd('0')
             else -> "+%.2f".format(Locale.ROOT, entry.gain)
         }
@@ -129,9 +174,18 @@ private fun RecommendationCard(
                     style = type.body.copy(fontWeight = FontWeight.Bold, lineHeight = 21.sp))
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(entry.current?.display() ?: appString(R.string.text_not_played), Modifier.weight(1f, fill = false),
+                    val current = if (goal?.platinum == true)
+                        goal.currentPercent?.let { "%.2f%%".format(Locale.ROOT, it) } ?: appString(R.string.rec_no_record)
+                    else entry.current?.display() ?: appString(R.string.text_not_played)
+                    Text(current, Modifier.weight(1f, fill = false),
                         style = type.subhead, color = colors.onSurfaceVariant, maxLines = 1, minFontScale = .7f)
-                    entry.current?.rank?.name?.let { ScoreBadge(it, rankTint(it)) }
+                    if (goal?.platinum == true) {
+                        if (goal.currentStars >= 0) ScoreBadge("${goal.currentStars}★", dxStarTint(goal.currentStars))
+                    } else {
+                        entry.current?.rank?.name?.let { ScoreBadge(it, rankTint(it)) }
+                        goal?.combo?.let { ScoreBadge(it, rankTint(if (it == "FC") "A" else "S")) }
+                        if (goal?.fullBell == true) ScoreBadge("FB", rankTint("AA"))
+                    }
                 }
                 FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -142,13 +196,18 @@ private fun RecommendationCard(
                         } else if (colors.isDark) Color(0xFF64B5F6) else Color(0xFF1976D2)
                         ScoreBadge(if (dx) "DX" else "STD", tint)
                     }
-                    val rank = entry.target.name
-                    ScoreBadge(if (mai) appString(R.string.text_target, rank) else appString(R.string.text_target_detail, rank), rankTint(rank))
+                    val rank = entry.targetName
+                    val target = rank.toIntOrNull()?.let { "%,d".format(Locale.ROOT, it) } ?: rank
+                    val tint = if (goal?.platinum == true) dxStarTint(goal.targetStars) else rankTint(goal?.colorRank ?: rank)
+                    ScoreBadge(appString(if (mai) R.string.text_target else R.string.text_target_detail, target), tint)
+                    goal?.gap?.let { ScoreBadge("+%,d".format(Locale.ROOT, it), colors.onSurfaceVariant) }
+                    if (goal?.platinum == true && goal.gap == null)
+                        goal.targetScore?.let { ScoreBadge(it.toString(), colors.onSurfaceVariant) }
                 }
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                val brush = ratingBrush(game, if (mai) entry.targetRating * 50 else entry.targetRating)
+                val brush = ratingBrush(game, if (mai) entry.targetRating * 50 else entry.colorRating)
                 Text(gain, style = type.navTitle.copy(brush = brush, fontSize = 21.sp, fontWeight = FontWeight.Black),
                     maxLines = 1)
                 Text(level, style = type.footnote, color = colors.onSurfaceVariant)

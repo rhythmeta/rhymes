@@ -376,6 +376,7 @@
     <string name="text_show_score_badges">"Show score badges"</string>
     <string name="text_show_achievement_rank_fc_and_sync_status">"Show achievement, rank, FC, and sync status"</string>
     <string name="text_show_rank_fc_aj_ajc_and_full">"Show rank, FC/AJ/AJC and FULL CHAIN on covers"</string>
+    <string name="text_show_ongeki_badges">"Show rank, FC/AB/AB+ and FB on covers"</string>
     <string name="text_regular_charts">"Regular charts"</string>
     <string name="text_utage_charts">"UTAGE charts"</string>
     <string name="text_we_charts">"WE charts"</string>
@@ -960,7 +961,9 @@
     <string name="text_generated_on">"Generated on"</string>
     <string name="text_played">"Played %1$s / %2$s"</string>
     <string name="text_fc_aj_distribution">"FC / AJ distribution"</string>
+    <string name="text_fc_ab_distribution">"FC / AB distribution"</string>
     <string name="text_full_chain_distribution">"FULL CHAIN distribution"</string>
+    <string name="text_fb_distribution">"FB distribution"</string>
     <string name="text_difficulty_distribution">"Difficulty distribution"</string>
     <string name="text_chart_filters">"Chart filters"</string>
     <string name="text_no_charts_match_these_filters">"No charts match these filters"</string>
@@ -1101,4 +1104,12 @@
     <string name="show_unplayable">Show unplayable songs</string>
     <string name="ongeki_tolerance">Each limit assumes a perfect result otherwise. Do not add them together. DAMAGE ignores life and the number of bullets.</string>
     <string name="ongeki_score_rating">Score → Rating</string>
+    <string name="rec_balanced">Recommended</string>
+    <string name="rec_gain">Highest gain</string>
+    <string name="rec_nearest">Closest to target</string>
+    <string name="rec_missing_ps">No platinum score recorded</string>
+    <string name="rec_no_gain">No targets in this group would raise your Rating.</string>
+    <string name="rec_no_record">Not recorded</string>
+    <string name="plate_metric">Progress goal</string>
+    <string name="ongeki_plate_rule">Earn AB and FB on every difficulty, together or in separate plays. LUNATIC and Bonus Tracks are excluded.</string>
 </resources>

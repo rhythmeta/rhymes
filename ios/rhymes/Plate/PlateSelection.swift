@@ -10,7 +10,7 @@ struct PlateSelection: Codable, Equatable {
 
     init(game: Game) {
         difficulty = game == .maimai ? "MAS" : ""
-        goalName = (game == .maimai ? PlateGoal.sho : .spirit).name
+        goalName = PlateGoal.companion.defaultFor(game: game).name
     }
 
     var goal: PlateGoal {
@@ -56,6 +56,9 @@ extension PlateGoal {
         case .spirit: Color(hex: "39A66B")
         case .tribute: Color(hex: "D49A2B")
         case .legend: Color(hex: "E45D7B")
+        case .abfb: Color(hex: "E45D89")
+        case .ab: Color(hex: "D49A2B")
+        case .fb: Color(hex: "369BBC")
         case .forever: Color(hex: "AA78CC")
         default: .accentColor
         }

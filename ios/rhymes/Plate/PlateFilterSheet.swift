@@ -32,7 +32,10 @@ struct PlateFilterSheet: View {
                 Section("版本") {
                     FilterChoices(options: versions.map(\.name), selection: choice(group.name) { name in
                         if let next = groups.first(where: { $0.name == name }) { selection.select(next) }
-                    }, displayValue: { name in groups.first { $0.name == name }?.displayName ?? name },
+                    }, displayValue: { name in
+                        guard let item = groups.first(where: { $0.name == name }) else { return name }
+                        return game == .ongeki ? item.prefix + " · " + item.displayName : item.displayName
+                    },
                     singleSelection: true)
                 }
                 Section {
@@ -58,9 +61,9 @@ struct PlateFilterSheet: View {
                         selection = next.resolved(in: groups, game: game)
                     }, singleSelection: true)
                 } header: {
-                    Text("牌子类型")
+                    Text(game == .ongeki ? L10n.text("plate_metric") : L10n.text("牌子类型"))
                 } footer: {
-                    Text(selection.goal.localizedRequirement)
+                    Text(game == .ongeki ? L10n.text("ongeki_plate_rule") : selection.goal.localizedRequirement)
                 }
             }
         }

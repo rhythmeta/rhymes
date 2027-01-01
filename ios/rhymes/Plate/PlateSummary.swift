@@ -11,6 +11,7 @@ struct PlateSummary: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func title(_ version: String) -> String {
+        if player.game == .ongeki { return group.prefix }
         let label = selection.goal.label
         if player.game == .maimai { return group.prefix + L10n.gameLabel(label) }
         return selection.goal == .forever ? version + " " + label : label + " of " + version
@@ -18,7 +19,7 @@ struct PlateSummary: View {
 
     private var subtitle: String {
         let difficulty = PlateSelection.label(selection.goal == .forever ? "" : selection.difficulty)
-        return [player.game == .maimai ? group.displayName : nil, difficulty, selection.goal.localizedRequirement]
+        return [player.game == .chunithm ? nil : group.displayName, difficulty, selection.goal.localizedRequirement]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -37,7 +38,7 @@ struct PlateSummary: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(accent.opacity(0.12), in: .capsule).fixedSize()
             }
-            if let plate = player.game == .maimai ? progress.plate : store.chuniCollection.index?.trophy(name: title(group.name)) {
+            if let plate = player.game == .chunithm ? store.chuniCollection.index?.trophy(name: title(group.name)) : progress.plate {
                 NavigationLink {
                     CollectibleDetail(player: player, catalog: catalog, item: plate)
                 } label: {

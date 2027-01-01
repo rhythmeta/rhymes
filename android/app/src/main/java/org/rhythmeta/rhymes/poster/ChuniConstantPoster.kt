@@ -35,6 +35,7 @@ internal object ChuniConstantPoster {
         context: Context, profile: Profile, catalog: InstalledCatalog, sections: List<ConstantSection>,
         filter: CatalogFilters, includeScores: Boolean, darkTheme: Boolean, worldsEnd: Boolean,
     ): Bitmap {
+        val ongeki = profile.game == Game.ONGEKI
         val sorted = if (!includeScores) sections else sections.map { section ->
             section.copy(charts = section.charts.sortedByDescending { it.score ?: -1 })
         }
@@ -44,7 +45,8 @@ internal object ChuniConstantPoster {
             title = if (worldsEnd) appString(R.string.text_we_constant_table) else appString(R.string.text_chart_constants),
             charts = appString(R.string.text_charts_detail), groups = if (worldsEnd) appString(R.string.text_star_groups) else appString(R.string.text_constant_groups),
             songs = appString(R.string.text_songs_detail_message), generated = appString(R.string.text_generated_on), played = appString(R.string.text_played, played, entries.size),
-            ranks = appString(R.string.best50_export_rank_distribution), combo = appString(R.string.text_fc_aj_distribution), chain = appString(R.string.text_full_chain_distribution),
+            ranks = appString(R.string.best50_export_rank_distribution), combo = appString(if (ongeki) R.string.text_fc_ab_distribution else R.string.text_fc_aj_distribution),
+            chain = appString(if (ongeki) R.string.text_fb_distribution else R.string.text_full_chain_distribution),
             difficulty = appString(R.string.text_difficulty_distribution), filters = appString(R.string.text_chart_filters), unplayed = appString(R.string.text_not_played),
             noScores = appString(R.string.best50_export_no_scores), empty = appString(R.string.text_no_charts_match_these_filters),
         )
@@ -55,11 +57,10 @@ internal object ChuniConstantPoster {
         return Renderer(
             range, sorted, played, includeScores, catalog, darkTheme, labels,
             listOf(version, profile.server.displayName).filter(String::isNotBlank).joinToString(" · "),
-            posterFilters(filter), worldsEnd, context.assets,
+            posterFilters(filter), worldsEnd, ongeki, context.assets,
         ).render()
     }
 
-    private val ConstantEntry.score get() = (best?.result as? ResultValue.Chuni)?.score
     private data class PosterFilter(val label: String, val value: String = "")
 
     private fun posterFilters(filter: CatalogFilters) = buildList {
@@ -104,6 +105,7 @@ internal object ChuniConstantPoster {
         private val versionLine: String,
         private val filterParts: List<PosterFilter>,
         private val worldsEnd: Boolean,
+        private val ongeki: Boolean,
         assets: AssetManager,
     ) : PosterPainter(assets, darkTheme) {
         private val entries = sections.flatMap(ConstantSection::charts)
@@ -289,10 +291,10 @@ internal object ChuniConstantPoster {
                 .map { Bucket(it.key, it.color, it.count) }
 
         private fun comboBuckets(items: List<ConstantEntry>): List<Bucket> =
-            COMBO_COLORS.map { (label, color) -> Bucket(label, color, items.count { it.best?.combo == label }) }
+            (if (ongeki) ONGEKI_COMBO_COLORS else COMBO_COLORS).map { (label, color) -> Bucket(label, color, items.count { it.best?.combo == label }) }
 
         private fun chainBuckets(items: List<ConstantEntry>): List<Bucket> =
-            listOf("金 FC", "铂 FC", "彩 FC").map { label ->
+            (if (ongeki) listOf("FB") else listOf("金 FC", "铂 FC", "彩 FC")).map { label ->
                 Bucket(gameLabel(label), CHAIN_COLORS.getValue(label), items.count { it.best?.sync == label })
             }
 
@@ -395,8 +397,8 @@ internal object ChuniConstantPoster {
             var badgeX = x
             entry.best?.combo?.takeIf { it.isNotBlank() }?.let { label ->
                 val color = when (label) {
-                    "AJC" -> 0xFFBF9B58.toInt()
-                    "AJ" -> 0xFFB89B3C.toInt()
+                    "AJC", "AB+" -> 0xFFBF9B58.toInt()
+                    "AJ", "AB" -> 0xFFB89B3C.toInt()
                     else -> palette.green
                 }
                 badgeX += drawBadge(canvas, label, badgeX, y + 145f, color) + 4f
@@ -490,7 +492,14 @@ internal object ChuniConstantPoster {
         "FC" to 0xFF6FA578.toInt(),
     )
 
+    private val ONGEKI_COMBO_COLORS = mapOf(
+        "AB+" to 0xFFC2682F.toInt(),
+        "AB" to 0xFFB89B3C.toInt(),
+        "FC" to 0xFF6FA578.toInt(),
+    )
+
     private val CHAIN_COLORS = mapOf(
+        "FB" to 0xFF879FBD.toInt(),
         "彩 FC" to 0xFFAA78CC.toInt(),
         "金 FC" to 0xFFB09155.toInt(),
         "铂 FC" to 0xFF93A3B6.toInt(),
@@ -501,6 +510,7 @@ internal object ChuniConstantPoster {
         "ADVANCED" to 0xFFE2A142.toInt(),
         "EXPERT" to 0xFFE27782.toInt(),
         "MASTER" to 0xFF9D7BCC.toInt(),
+        "LUNATIC" to 0xFF929DAE.toInt(),
         "ULTIMA" to 0xFFBD4B62.toInt(),
     )
 
@@ -509,6 +519,7 @@ internal object ChuniConstantPoster {
         "ADVANCED" to 0xFFF2C879.toInt(),
         "EXPERT" to 0xFFF4A3AB.toInt(),
         "MASTER" to 0xFFC9ADEA.toInt(),
+        "LUNATIC" to 0xFFE2E8F0.toInt(),
         "ULTIMA" to 0xFFF08C9D.toInt(),
     )
 
@@ -537,5 +548,6 @@ internal object ChuniConstantPoster {
         "EXPERT" to "EXP",
         "MASTER" to "MAS",
         "ULTIMA" to "ULT",
+        "LUNATIC" to "LUN",
     )
 }

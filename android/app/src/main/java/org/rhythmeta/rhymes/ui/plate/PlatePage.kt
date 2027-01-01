@@ -69,7 +69,7 @@ internal fun PlatePage(
     val store = remember(profile.id) {
         context.getSharedPreferences("plate_${profile.game}_${profile.id}", Context.MODE_PRIVATE)
     }
-    val defaults = if (mai) PlateSelection(null, PlateGoal.SHO, "MAS") else PlateSelection(null, PlateGoal.SPIRIT, "")
+    val defaults = PlateSelection(null, PlateGoal.defaultFor(profile.game), if (mai) "MAS" else "")
     var selection by remember(store) {
         val goal = PlateGoal.entries.find { it.name == store.getString("goal", null) } ?: defaults.goal
         mutableStateOf(PlateSelection(store.getString("version", null), goal,
@@ -107,6 +107,9 @@ internal fun PlatePage(
         PlateGoal.SPIRIT -> Color(0xFF39A66B)
         PlateGoal.TRIBUTE -> Color(0xFFD49A2B)
         PlateGoal.LEGEND -> Color(0xFFE45D7B)
+        PlateGoal.ABFB -> Color(0xFFE45D89)
+        PlateGoal.AB -> Color(0xFFD49A2B)
+        PlateGoal.FB -> Color(0xFF369BBC)
         PlateGoal.FOREVER -> Color(0xFFAA78CC)
     }
     val scope = remember(group, goal, difficulty) { group?.scope(goal, difficulty).orEmpty() }
@@ -140,10 +143,14 @@ internal fun PlatePage(
                 val suffix = if (goal == PlateGoal.KIWAMI) "極" else goal.label
                 val image = if (mai) catalog.plateImages[group.prefix + suffix] else null
                 // The catalog badge abbreviates PLUS and the first release, unlike the trophy name.
-                val trophy = if (mai) null else trophies[goal.trophyName(group.name).uppercase()]
-                val title = if (mai) group.prefix + gameLabel(goal.label) else goal.trophyName(group.displayName)
+                val trophy = if (profile.game != Game.CHUNITHM) null else trophies[goal.trophyName(group.name).uppercase()]
+                val title = when (profile.game) {
+                    Game.MAIMAI -> group.prefix + gameLabel(goal.label)
+                    Game.CHUNITHM -> goal.trophyName(group.displayName)
+                    Game.ONGEKI -> group.prefix
+                }
                 val range = if (goal == PlateGoal.FOREVER) appString(R.string.text_all_difficulties) else difficultyLabels.getValue(difficulty)
-                PlateSummary(title, listOfNotNull(group.displayName.takeIf { mai }, range, goal.localizedRequirement).joinToString(" · "),
+                PlateSummary(title, listOfNotNull(group.displayName.takeIf { profile.game != Game.CHUNITHM }, range, goal.localizedRequirement).joinToString(" · "),
                     image, trophy, completed, scope.size, accent)
             }
             if (visible.isEmpty()) item {
@@ -218,16 +225,16 @@ private fun PlateOptions(
         OptionRow(appString(R.string.text_version_order), "arrow-down-wide-narrow", listOf(appString(R.string.text_most_complete_first), appString(R.string.text_newest_first)),
             if (current.ranked) 0 else 1) { update(current.copy(ranked = it == 0)) }
     }
-    PlateChoices(appString(R.string.text_version), options, group, { it.displayName }, ::selectVersion)
+    PlateChoices(appString(R.string.text_version), options, group, { if (game == Game.ONGEKI) "${it.prefix} · ${it.displayName}" else it.displayName }, ::selectVersion)
     PlateChoices(appString(R.string.best50_export_filter_difficulty), group.difficulties, current.difficulty, { difficultyLabels.getValue(it) },
         { update(current.copy(difficulty = it)) },
         footer = if (current.goal == PlateGoal.FOREVER) appString(R.string.text_difficulty_only_filters_the_list_below_forever) else null,
         tint = { if (it.isEmpty()) null else chartColor(game, it, false) })
     val goals = if (mai) group.goals else remember(groups) { groups.flatMap { it.goals }.distinct() }
-    PlateChoices(appString(R.string.text_plate_type), goals, current.goal, { gameLabel(it.label) }, { goal ->
+    PlateChoices(appString(if (game == Game.ONGEKI) R.string.plate_metric else R.string.text_plate_type), goals, current.goal, { gameLabel(it.label) }, { goal ->
         val version = if (goal in group.goals) group else groups.first { goal in it.goals }
         update(current.copy(version = version.name, goal = goal))
-    }, footer = current.goal.localizedRequirement)
+    }, footer = if (game == Game.ONGEKI) appString(R.string.ongeki_plate_rule) else current.goal.localizedRequirement)
 }
 
 @Composable
@@ -300,7 +307,8 @@ private fun RowScope.PlateCover(
     showSong: (String, String, String) -> Unit,
 ) {
     val song = entry.song
-    val marker = goal.marker(entry.best)
+    val completed = goal.marker(entry.best) != null
+    val marker = entry.badge(goal)
     val surface = MochiDefaults.groupedContainer()
     val mai = game == Game.MAIMAI
     val radius = if (mai) 10.dp else 9.dp
@@ -315,11 +323,11 @@ private fun RowScope.PlateCover(
     val width = if (mai) {
         if (marker == null) 1.dp else 2.dp
     } else key(from) {
-        animateDpAsState(if (marker == null) 0.dp else 2.dp, tween(350), label = "plateBorder").value
+        animateDpAsState(if (!completed) 0.dp else 2.dp, tween(350), label = "plateBorder").value
     }
     val opacity = if (mai) {
         if (marker == null) 0.62f else 0.92f
-    } else if (marker == null) 0.55f else 1f
+    } else if (!completed) 0.55f else 1f
     MochiSurface(
         Modifier.weight(1f).aspectRatio(1f).mochiNavSource(from, radius, surface)
             .sharedJacket(if (model != null) from else null, radius)
@@ -330,7 +338,7 @@ private fun RowScope.PlateCover(
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (model != null) JacketImage(model, null, Modifier.fillMaxSize(),
-                colorFilter = if (marker == null) unfinishedFilter else null, alpha = opacity)
+                colorFilter = if (!completed) unfinishedFilter else null, alpha = opacity)
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
             Spacer(Modifier.align(Alignment.TopStart).padding(5.dp).size(8.dp)
                 .background(chartColor(game, entry.difficulty, false), MochiCapsule)
@@ -339,11 +347,13 @@ private fun RowScope.PlateCover(
                 val gradient = remember(accent) {
                     Brush.verticalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.78f)))
                 }
-                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(gradient))
+                if (completed) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(gradient))
                 val tint = when {
                     mai && marker.startsWith("FC") -> Color(0xFF33BF33)
                     mai && (marker.startsWith("AP") || marker.startsWith("FDX")) -> Color(0xFFFF9900)
                     mai -> Color(0xFFFFD900)
+                    marker == "FB" -> Color(0xFF369BBC)
+                    marker == "ABFB" -> accent
                     marker == "彩 FC" -> Color(0xFFB47BE1)
                     marker == "铂 FC" -> Color(0xFFB7C4D6)
                     marker == "金 FC" -> Color(0xFFD4A72C)

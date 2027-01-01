@@ -17,10 +17,8 @@ struct Home: View {
                     card
                     NavigationLink { BestTableView(player: player).id(player.id) } label: { bestBanner }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: 2), spacing: 16) {
-                        ForEach(player.game == .ongeki ? [HomeTool.scores, .random, .collections] : HomeTool.tools(mai: mai), id: \.self) { tool in
-                            let feature = tool == .collectibles && !mai
-                                ? FeatureCard(L10n.text("收藏品查询"), L10n.text("按名称或 ID 查找称号、角色、姓名框等"), "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
-                                : tool.card
+                        ForEach(player.game == .ongeki ? [HomeTool.scores, .random, .recommendation, .constants, .plate, .community, .collections] : HomeTool.tools(mai: mai), id: \.self) { tool in
+                            let feature = tool.card(for: player.game)
                             switch tool {
                             case .random:
                                 NavigationLink { RandomSongs(player: player).id(player) } label: { feature }
@@ -91,6 +89,16 @@ enum HomeTool {
         tools += [.plate, .dan, .community, .collections]
         tools.append(.collectibles)
         return tools
+    }
+
+    func card(for game: Game) -> FeatureCard {
+        if self == .recommendation && game == .ongeki {
+            return FeatureCard(L10n.text("吃分推荐"), L10n.text("查看推分目标与预计增益"), "sparkles", [.orange, .red])
+        }
+        if self == .collectibles && game != .maimai {
+            return FeatureCard(L10n.text("收藏品查询"), L10n.text("按名称或 ID 查找称号、角色、姓名框等"), "rectangle.stack.badge.person.crop.fill", [.cyan, .indigo])
+        }
+        return card
     }
 
     var card: FeatureCard {

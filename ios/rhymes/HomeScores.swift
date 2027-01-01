@@ -70,7 +70,7 @@ struct HomeScores: View {
         Group {
             if let catalog = store.state(game).catalog, let library = store.library {
                 let request = Request(source: Source(player: player, library: library, catalog: catalog,
-                                                     aliases: game == .ongeki ? nil : store.cloud.aliases(game).index),
+                                                     aliases: store.cloud.aliases(game).index),
                                       criteria: Criteria(filters: filters, favorites: store.favorites(game),
                                                          order: order, ascending: ascending), text: text)
                 // Keep the navigation bar and search field attached to one stable page.

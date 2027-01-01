@@ -16,9 +16,12 @@ object OngekiRating {
     internal fun platinumMillis(play: Play, maximum: Int): Int {
         val score = (play.result as? ResultValue.Ongeki)?.platinum ?: return 0
         if (score !in 0..maximum) return 0
-        val stars = platinumLevel(score, maximum).coerceAtMost(5)
-        val tenths = (play.constant * 10).roundToInt()
-        return stars * tenths * tenths / 100
+        return platinumMillis(play.constant, platinumLevel(score, maximum))
+    }
+
+    internal fun platinumMillis(constant: Double, level: Int): Int {
+        val tenths = (constant * 10).roundToInt()
+        return level.coerceIn(0, 5) * tenths * tenths / 100
     }
 
     const val MAX = 1_010_000
@@ -30,8 +33,11 @@ object OngekiRating {
     val table = listOf(ChartRank("MAX", 0.0, MAX)) + ranks
 
     // Interpolate in thousandths, truncating the increase from each lower endpoint.
-    fun technical(constant: Double, score: Int, combo: String?, fullBell: Boolean): Double {
-        if (constant <= 0) return 0.0
+    fun technical(constant: Double, score: Int, combo: String?, fullBell: Boolean): Double =
+        technicalMillis(constant, score, combo, fullBell) / 1000.0
+
+    internal fun technicalMillis(constant: Double, score: Int, combo: String?, fullBell: Boolean): Int {
+        if (constant <= 0) return 0
         val level = (constant * 1000).roundToInt()
         val base = when {
             score >= MAX -> level + 2000
@@ -57,6 +63,6 @@ object OngekiRating {
             else -> 0
         }
         val bell = if (fullBell || score == MAX) 50 else 0
-        return (base.coerceAtLeast(0) + rank + lamp + bell) / 1000.0
+        return base.coerceAtLeast(0) + rank + lamp + bell
     }
 }

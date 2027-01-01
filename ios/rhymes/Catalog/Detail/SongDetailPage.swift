@@ -58,7 +58,7 @@ struct SongDetailPage: View {
                 SongDetailHero(song: song, onCopy: copy)
                 VStack(spacing: 20) {
                     SongMetadataSection(song: song, version: version)
-                    if game != .ongeki { SongAliasSection(song: song) }
+                    SongAliasSection(song: song)
                     SongLinksSection(song: song)
                     if game == .maimai && !sheets.isEmpty { chartTypeSection }
                     VStack(spacing: 12) {

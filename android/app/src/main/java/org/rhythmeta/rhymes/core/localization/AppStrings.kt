@@ -33,7 +33,7 @@ internal fun gameLabel(value: String): String = when (value) {
 }
 
 internal val PlateGoal.localizedRequirement: String
-    get() = appString(R.string.text_or_better, gameLabel(requirement.substringBefore(" 或以上")))
+    get() = if (requirement.endsWith(" 或以上")) appString(R.string.text_or_better, gameLabel(requirement.substringBefore(" 或以上"))) else requirement
 
 private val SharedMessage.resource: Int
     get() = when (this) {

@@ -85,7 +85,7 @@ struct SongBrowser: View {
 
     var body: some View {
         let search = Search(catalog: store.state(player.game).catalog, profile: player, text: text,
-                            community: text.isEmpty || player.game == .ongeki ? nil : store.cloud.aliases(player.game).index,
+                            community: text.isEmpty ? nil : store.cloud.aliases(player.game).index,
                             filters: filters, favorites: store.favorites(player.game), sort: sort, ascending: ascending,
                             folderData: folderID == nil ? nil : store.library)
         let initial = prepared?.matching(search)
@@ -133,7 +133,7 @@ struct SongBrowser: View {
             UserDefaults.standard.set(try? JSONEncoder().encode(filters), forKey: filterKey)
         }
         .task(id: store.cloud.user?.id) {
-            guard player.game != .ongeki, store.cloud.user != nil else { return }
+            guard store.cloud.user != nil else { return }
             _ = try? await store.cloud.aliases(player.game).refreshPersonal(store.cloud)
         }
         // Keep the tapped row in place even if it is unfavorited while viewing details.

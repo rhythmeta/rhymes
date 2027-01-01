@@ -33,6 +33,7 @@ struct PlateLevelSection: View {
     private func tile(_ entry: PlateChart) -> some View {
         let title = entry.song.displayTitle(game: player.game)
         let marker = goal.marker(play: entry.best)
+        let badge = entry.badge(goal: goal)
         let radius: CGFloat = mai ? 10 : 9
         let shape = RoundedRectangle(cornerRadius: radius)
         let accent = goal.accent
@@ -65,7 +66,7 @@ struct PlateLevelSection: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if let marker {
+                if let marker = badge {
                     let color = markerColor(marker)
                     Text(L10n.gameLabel(marker)).font(.system(size: 7, weight: mai ? .bold : .black))
                         .lineLimit(1).fixedSize()
@@ -79,7 +80,7 @@ struct PlateLevelSection: View {
             .clipShape(shape)
             .overlay { shape.strokeBorder(outline, lineWidth: marker != nil ? 2 : mai ? 1 : 0) }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([title, PlateSelection.label(entry.difficulty), marker.map(L10n.gameLabel) ?? L10n.text("未完成")].joined(separator: "，"))
+            .accessibilityLabel([title, PlateSelection.label(entry.difficulty), badge.map(L10n.gameLabel) ?? L10n.text("未完成")].joined(separator: "，"))
     }
 
     private func markerColor(_ marker: String) -> Color {
@@ -89,6 +90,8 @@ struct PlateLevelSection: View {
             return Color(hex: "FFD900")
         }
         switch marker {
+        case "ABFB": return goal.accent
+        case "FB": return Color(hex: "369BBC")
         case "彩 FC": return Color(hex: "B47BE1")
         case "铂 FC": return Color(hex: "B7C4D6")
         case "金 FC": return Color(hex: "D4A72C")

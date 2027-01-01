@@ -91,7 +91,7 @@ internal fun ScoreQueryPage(
     val sorts = listOf("Rating", if (mai) appString(R.string.text_achievement) else appString(R.string.text_score), appString(R.string.best50_export_filter_level)) +
         if (ongeki) listOf(appString(R.string.best_platinum_score)) else emptyList()
     val session by app.cloud.api.session.collectAsState()
-    val aliases = if (ongeki) emptyMap() else app.communityAliases.searchable(game, session?.user?.id)
+    val aliases = app.communityAliases.searchable(game, session?.user?.id)
     val index = key(profile, catalog, history, aliases) {
         val loaded by produceState<ScoreQuery?>(null) {
             if (catalog != null) value = withContext(Dispatchers.Default) {

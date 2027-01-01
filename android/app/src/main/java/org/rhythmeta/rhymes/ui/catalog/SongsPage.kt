@@ -104,7 +104,7 @@ internal fun SongBrowser(
     val session by app.cloud.api.session.collectAsState()
     val userId = session?.user?.id
     LaunchedEffect(profile?.game, userId) {
-        if (profile != null && profile.game != Game.ONGEKI && userId != null) {
+        if (profile != null && userId != null) {
             try {
                 communityStore.refreshPersonal(profile.game, userId)
             } catch (cancel: kotlinx.coroutines.CancellationException) {

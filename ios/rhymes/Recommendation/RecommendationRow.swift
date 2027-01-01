@@ -7,8 +7,50 @@ struct RecommendationRow: View {
     let catalog: InstalledCatalog
 
     var body: some View {
-        let rank = entry.target.name
-        ScoreSummaryRow(game: game, catalog: catalog, song: entry.song, title: entry.song.displayTitle(game: game),
+        if let goal = entry.goal {
+            ongekiRow(goal)
+        } else {
+            standardRow
+        }
+    }
+
+    private func ongekiRow(_ goal: OngekiGoal) -> some View {
+        let percent = goal.currentPercent.map { String(format: "%.2f%%", $0.doubleValue) }
+        let name = Int(goal.label)?.formatted() ?? goal.label
+        let target = L10n.format("目标：@1", name)
+        return ScoreEntryRow(game: game, catalog: catalog, song: entry.song, title: entry.song.displayTitle(game: game),
+                             level: entry.chart.level(), current: goal.platinum ? nil : entry.current,
+                             missingScore: goal.platinum ? (percent ?? L10n.text("未录入")) : L10n.text("未游玩"),
+                             platinumLevel: goal.currentStars >= 0 ? Int(goal.currentStars) : nil) {
+            FilterFlowLayout(spacing: 4) {
+                if let combo = goal.combo {
+                    ScoreRankBadge(rank: combo == "FC" ? "A" : "S", label: combo, font: .caption2.bold())
+                }
+                if goal.fullBell { ScoreRankBadge(rank: "AA", label: "FB", font: .caption2.bold()) }
+                if goal.platinum {
+                    ScoreTintBadge(text: target, tint: Color(hex: ThemeUtils.dxStarBadgeHex(Int(goal.targetStars),
+                        highContrastOnLight: scheme == .light)), font: .caption2.bold())
+                } else {
+                    ScoreRankBadge(rank: goal.colorRank, label: target, font: .caption2.bold())
+                }
+                if let gap = goal.gap {
+                    ScoreTintBadge(text: "+" + gap.intValue.formatted(), tint: .secondary, font: .caption2.bold())
+                } else if goal.platinum, let points = goal.targetScore {
+                    ScoreTintBadge(text: String(points.intValue), tint: .secondary, font: .caption2.bold())
+                }
+            }
+        } value: {
+            RatingValue(game: game, value: entry.targetRating, size: 18, single: true, gain: entry.gain,
+                        colorRating: entry.colorRating)
+            Text(L10n.format("定数 @1", String(format: "%.1f", entry.constant))).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    @Environment(\.colorScheme) private var scheme
+
+    private var standardRow: some View {
+        let rank = entry.targetName
+        return ScoreSummaryRow(game: game, catalog: catalog, song: entry.song, title: entry.song.displayTitle(game: game),
                         level: entry.chart.level(), current: entry.current, rating: entry.targetRating,
                         constant: entry.constant, gain: entry.gain) {
             FilterFlowLayout(spacing: 4) {

@@ -2,12 +2,18 @@ package org.rhythmeta.rhymes
 
 class Recommendation(
     val song: CatalogSong, val chart: CatalogChart, val key: String, val constant: Double,
-    val current: ResultValue?, val target: ChartRank, val targetRating: Double, val gain: Double,
+    val current: ResultValue?, val target: ChartRank?, val targetRating: Double, val gain: Double,
+    val goal: OngekiGoal? = null,
 ) {
+    val targetName = goal?.label ?: requireNotNull(target).name
+    val colorRating = if (goal?.platinum == true) targetRating * 20 else targetRating
     val fitGap = chart.fit?.fitDifficulty?.let { constant - it }
 }
 
-class Recommendations(val recent: List<Recommendation>, val old: List<Recommendation>)
+class Recommendations(
+    val recent: List<Recommendation>, val old: List<Recommendation>,
+    val platinum: List<Recommendation> = emptyList(), val missingPlatinum: List<Recommendation> = emptyList(),
+)
 
 private class Candidate(
     val song: CatalogSong, val chart: CatalogChart, val constant: Double,
@@ -19,9 +25,11 @@ private val targets = chartRanks.takeWhile { it.achievement >= 97.0 }.asReversed
 fun InstalledCatalog.recommendations(
     profile: Profile, history: List<Play>, automaticVersion: String,
     oldSlots: Int = profile.game.oldSlots, newSlots: Int = profile.game.newSlots,
+    orderBy: RecommendationOrder = RecommendationOrder.Balanced,
 ): Recommendations {
     require(oldSlots > 0 && newSlots > 0)
     val game = profile.game
+    if (game == Game.ONGEKI) return ongekiRecommendations(profile, history, automaticVersion, orderBy)
     val mai = game == Game.MAIMAI
     val rules = if (mai) MaiVersionRules(profile, this, automaticVersion) else null
     val selected = profile.gameVersion?.takeIf { it.isNotBlank() }?.let { versions.canonical(game, it) }
@@ -81,7 +89,7 @@ fun InstalledCatalog.recommendations(
         }
     }
     val byGain = compareBy<Recommendation> { it.gain }
-    val ranking = if (mai) byGain.thenByDescending { it.fitGap }.thenByDescending { it.target.achievement }
+    val ranking = if (mai) byGain.thenByDescending { it.fitGap }.thenByDescending { it.target?.achievement }
         else byGain.thenByDescending { it.targetRating }
     val limit = if (mai && scores.isEmpty()) 50 else 100
     fun ranked(items: List<Recommendation>) = items.sortedWith(ranking.thenBy { it.key }).take(limit)

@@ -32,11 +32,13 @@ nonisolated extension ConstantCanvas {
                 text(L10n.text("暂无成绩"), x: 580, baseline: 223, size: 9, color: palette.subtle)
             }
             let combos = isMai ? [("AP+", "b88f4d"), ("AP", "d0b77e"), ("FC+", "75a18e"), ("FC", "a5bfab")]
+                : document.ongeki ? [("AB+", "c2682f"), ("AB", "b89b3c"), ("FC", "6fa578")]
                 : [("AJC", "c2682f"), ("AJ", "b89b3c"), ("FC", "6fa578")]
             let syncs = isMai ? [("FDX+", "cb936e"), ("FDX", "c4a465"), ("FS+", "829fc0"), ("FS", "a8bace"), ("SYNC", "8a909b")]
+                : document.ongeki ? [("FB", "879fbd")]
                 : [("金 FC", "b09155"), ("铂 FC", "93a3b6"), ("彩 FC", "aa78cc")]
-            distribution(buckets(entries.compactMap(\.combo), combos, total: total), isMai ? L10n.text("FC / AP 分布") : L10n.text("FC / AJ 分布"), 1002, 194)
-            distribution(buckets(entries.compactMap(\.sync), syncs, total: total), isMai ? L10n.text("同步状态分布") : L10n.text("FULL CHAIN 分布"), 1222, 194)
+            distribution(buckets(entries.compactMap(\.combo), combos, total: total), isMai ? L10n.text("FC / AP 分布") : document.ongeki ? L10n.text("FC / AB 分布") : L10n.text("FC / AJ 分布"), 1002, 194)
+            distribution(buckets(entries.compactMap(\.sync), syncs, total: total), isMai ? L10n.text("同步状态分布") : document.ongeki ? L10n.text("FB 分布") : L10n.text("FULL CHAIN 分布"), 1222, 194)
         } else if utage {
             distribution([PosterBucket(key: "UTAGE", count: Int32(total), color: pink, proportion: 1)], L10n.text("谱面类型"), 900, 516)
         } else if isMai {
@@ -47,7 +49,7 @@ nonisolated extension ConstantCanvas {
             let keys = [("★1", "7fa1a3"), ("★2", "9aa87e"), ("★3", "c2a469"), ("★4", "c08d7a"), ("★5", "b06a8f")]
             distribution(buckets(stars, keys, total: total, includeZero: false), L10n.text("星级分布"), 900, 516)
         } else {
-            let keys = [("BASIC", "4eae79"), ("ADVANCED", "e2a142"), ("EXPERT", "e27782"), ("MASTER", "9d7bcc"), ("ULTIMA", "bd4b62")]
+            let keys = [("BASIC", "4eae79"), ("ADVANCED", "e2a142"), ("EXPERT", "e27782"), ("MASTER", "9d7bcc"), ("ULTIMA", "bd4b62"), ("LUNATIC", "929dae")]
             distribution(buckets(entries.map { $0.difficulty.uppercased() }, keys, total: total, includeZero: false), L10n.text("难度分布"), 900, 516)
         }
     }

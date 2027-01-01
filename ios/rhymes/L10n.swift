@@ -45,6 +45,7 @@ nonisolated enum L10n {
 
 extension PlateGoal {
     var localizedRequirement: String {
+        guard requirement.hasSuffix(" 或以上") else { return requirement }
         let marker = requirement.components(separatedBy: " 或以上")[0]
         return L10n.format("shared.orBetter", L10n.gameLabel(marker))
     }

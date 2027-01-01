@@ -58,7 +58,7 @@ internal class CloudPreferences(private val app: RhymesApplication) {
                 val p = plate(profile)
                 (profile.sourceId ?: profile.id) to ProfileOptions(BestPreferences(app, profile).settings,
                     p.getString("version", null), PlateGoal.entries.find { it.name == p.getString("goal", null) }
-                        ?: if (mai) PlateGoal.SHO else PlateGoal.SPIRIT,
+                        ?: PlateGoal.defaultFor(game),
                     p.getString("difficulty", null) ?: if (mai) "MAS" else "",
                     p.getBoolean("remaining", false), p.getBoolean("ranked", true))
             },

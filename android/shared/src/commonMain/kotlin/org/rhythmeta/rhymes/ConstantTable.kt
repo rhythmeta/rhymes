@@ -8,7 +8,13 @@ internal const val LEVEL_EPSILON = 1e-7
 data class ConstantEntry(
     val song: CatalogSong, val chart: CatalogChart, val tick: Int,
     val marker: String?, val best: Play?, val title: String,
-)
+) {
+    val score: Int? get() = when (val result = best?.result) {
+        is ResultValue.Chuni -> result.score
+        is ResultValue.Ongeki -> result.score
+        else -> null
+    }
+}
 
 data class ConstantSection(val tick: Int, val label: String, val charts: List<ConstantEntry>)
 
@@ -17,26 +23,32 @@ internal fun CatalogChart.worldsEndStars(): Int? =
         ?: levelLabel?.count { it == '☆' || it == '★' }?.takeIf { it in 1..5 }
         ?: levelLabel?.toIntOrNull()?.takeIf { it in 1..5 }
 
-private val regularNames = listOf("basic", "advanced", "expert", "master", "remaster", "ultima")
+private val regularNames = listOf("basic", "advanced", "expert", "master", "remaster", "ultima", "lunatic")
 
 class ConstantTable(catalog: InstalledCatalog, profile: Profile, history: List<Play>) {
+    companion object {
+        fun maximum(game: Game, catalog: InstalledCatalog?): Double =
+            if (game == Game.ONGEKI) maxOf(2.0, catalog?.highestConstant ?: 0.0)
+            else CatalogFilters.defaults(game).maxLevel
+    }
+
     private val game = profile.game
     private val mai = game == Game.MAIMAI
     private val entries: List<ConstantEntry>
-    private val lastTick = (CatalogFilters.defaults(game).maxLevel * 10).roundToInt()
+    private val lastTick = (maximum(game, catalog) * 10).roundToInt()
     private val budget: Int
 
     init {
         val scoreOrder = compareBy<Play> { it.result.pointsValue }.thenBy { it.playedAt }
         val scores = history.filter { it.profileId == profile.id }.groupBy { it.chart }
-            .mapValues { (_, plays) -> if (mai) plays.chartSummary() else plays.maxWithOrNull(scoreOrder) }
+            .mapValues { (_, plays) -> if (game != Game.CHUNITHM) plays.chartSummary() else plays.maxWithOrNull(scoreOrder) }
         entries = catalog.songs[profile.server].orEmpty().flatMap { song ->
             val party = song.category.contains("utage", true) || "宴" in song.category
-            val title = if (mai) song.title else song.titleWithWorldsEndMarkers()
+            val title = if (game != Game.CHUNITHM) song.title else song.titleWithWorldsEndMarkers()
             song.charts.mapNotNull { chart ->
                 val level = chart.level()
-                val special = if (mai) party || level == "宴" else level == "WE"
-                if (!mai && (party || level == "宴")) return@mapNotNull null
+                val special = if (mai) party || level == "宴" else game == Game.CHUNITHM && level == "WE"
+                if (game == Game.CHUNITHM && (party || level == "宴")) return@mapNotNull null
                 val tick = if (!mai && special) chart.worldsEndStars() ?: return@mapNotNull null else {
                     val value = chart.constant?.takeIf { it.isFinite() && it > 0 } ?: return@mapNotNull null
                     floor(value * 10 + LEVEL_EPSILON).toInt()

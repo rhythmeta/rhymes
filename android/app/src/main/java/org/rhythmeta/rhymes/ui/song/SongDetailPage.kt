@@ -171,7 +171,7 @@ private fun SongDetailContent(
     val userId = session?.user?.id
     val communityAliases = community.searchable(game, userId)
     val submission = remember(game, song?.id, userId) {
-        song?.takeIf { game != Game.ONGEKI }?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
+        song?.let { SongAliasState(game, it.id, userId, app.cloud.api, community) }
     }
     val settled = rememberMochiNavSettled()
     LaunchedEffect(submission) {

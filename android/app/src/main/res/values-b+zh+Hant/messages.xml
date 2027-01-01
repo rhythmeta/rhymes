@@ -376,6 +376,7 @@
     <string name="text_show_score_badges">"顯示成績徽標"</string>
     <string name="text_show_achievement_rank_fc_and_sync_status">"顯示達成率、評級、FC 和同步狀態"</string>
     <string name="text_show_rank_fc_aj_ajc_and_full">"在曲繪上顯示 Rank、FC/AJ/AJC 和 FULL CHAIN"</string>
+    <string name="text_show_ongeki_badges">"在曲繪上顯示 Rank、FC/AB/AB+ 和 FB"</string>
     <string name="text_regular_charts">"普通譜面"</string>
     <string name="text_utage_charts">"宴譜面"</string>
     <string name="text_we_charts">"WE 譜面"</string>
@@ -960,7 +961,9 @@
     <string name="text_generated_on">"產生日期"</string>
     <string name="text_played">"已遊玩 %1$s / %2$s"</string>
     <string name="text_fc_aj_distribution">"FC / AJ 分佈"</string>
+    <string name="text_fc_ab_distribution">"FC / AB 分佈"</string>
     <string name="text_full_chain_distribution">"FULL CHAIN 分佈"</string>
+    <string name="text_fb_distribution">"FB 分佈"</string>
     <string name="text_difficulty_distribution">"難度分佈"</string>
     <string name="text_chart_filters">"篩選譜面"</string>
     <string name="text_no_charts_match_these_filters">"此篩選組合下暫無譜面"</string>
@@ -1101,4 +1104,12 @@
     <string name="show_unplayable">顯示不可玩歌曲</string>
     <string name="ongeki_tolerance">各項獨立計算，其餘均按滿分計，不可相加。DAMAGE 僅按扣分計算，不考慮生命值和彈幕數量。</string>
     <string name="ongeki_score_rating">分數 → 得分</string>
+    <string name="rec_balanced">綜合推薦</string>
+    <string name="rec_gain">預計提升最高</string>
+    <string name="rec_nearest">距離目標最近</string>
+    <string name="rec_missing_ps">未記錄白金分</string>
+    <string name="rec_no_gain">目前分組沒有能提高 Rating 的目標。</string>
+    <string name="rec_no_record">未記錄</string>
+    <string name="plate_metric">統計目標</string>
+    <string name="ongeki_plate_rule">全難度達成 AB 和 FB，允許分次完成。LUNATIC 和 Bonus Track 不計入。</string>
 </resources>

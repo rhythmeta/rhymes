@@ -13,6 +13,7 @@ struct RatingValue: View {
     private var label: String {
         if let gain {
             if game == .maimai { return "+\(Int(gain))" }
+            if game == .ongeki { return String(format: "+%.3f", gain) }
             let digits = gain < 0.01 ? 2...5 : 2...2
             return "+" + gain.formatted(.number.precision(.fractionLength(digits)))
         }

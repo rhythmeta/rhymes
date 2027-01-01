@@ -40,7 +40,7 @@ private nonisolated func validAvatar(_ path: String) -> KotlinBoolean {
 
     func syncAliases() {
         _ = try? client()
-        for (game, cache) in community where game != .ongeki {
+        for cache in community.values {
             Task { try? await cache.refresh(self) }
         }
     }

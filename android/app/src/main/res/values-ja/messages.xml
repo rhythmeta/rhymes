@@ -376,6 +376,7 @@
     <string name="text_show_score_badges">"スコアバッジを表示"</string>
     <string name="text_show_achievement_rank_fc_and_sync_status">"達成率、ランク、FC、シンク状態を表示"</string>
     <string name="text_show_rank_fc_aj_ajc_and_full">"ジャケットにランク、FC/AJ/AJC、FULL CHAIN を表示"</string>
+    <string name="text_show_ongeki_badges">"ジャケットにランク、FC/AB/AB+、FB を表示"</string>
     <string name="text_regular_charts">"通常譜面"</string>
     <string name="text_utage_charts">"宴譜面"</string>
     <string name="text_we_charts">"WE 譜面"</string>
@@ -960,7 +961,9 @@
     <string name="text_generated_on">"生成日"</string>
     <string name="text_played">"プレイ済み %1$s / %2$s"</string>
     <string name="text_fc_aj_distribution">"FC / AJ 分布"</string>
+    <string name="text_fc_ab_distribution">"FC / AB 分布"</string>
     <string name="text_full_chain_distribution">"FULL CHAIN 分布"</string>
+    <string name="text_fb_distribution">"FB 分布"</string>
     <string name="text_difficulty_distribution">"難易度分布"</string>
     <string name="text_chart_filters">"譜面の絞り込み"</string>
     <string name="text_no_charts_match_these_filters">"条件に合う譜面がありません"</string>
@@ -1101,4 +1104,12 @@
     <string name="show_unplayable">プレイできない楽曲を表示</string>
     <string name="ongeki_tolerance">各項目は他がすべて理論値の場合の上限です。合算できません。DAMAGE はライフと弾数を考慮しません。</string>
     <string name="ongeki_score_rating">スコア → Rating</string>
+    <string name="rec_balanced">おすすめ順</string>
+    <string name="rec_gain">上昇量順</string>
+    <string name="rec_nearest">目標までの差が小さい順</string>
+    <string name="rec_missing_ps">プラチナスコア未記録</string>
+    <string name="rec_no_gain">このグループには Rating が上がる目標がありません。</string>
+    <string name="rec_no_record">未記録</string>
+    <string name="plate_metric">集計対象</string>
+    <string name="ongeki_plate_rule">全難易度で AB と FB を達成すると獲得できます。別々のプレイでも達成可能です。LUNATIC とボーナストラックは対象外です。</string>
 </resources>

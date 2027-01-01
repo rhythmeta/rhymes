@@ -96,7 +96,7 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
     }
     if (game == Game.ONGEKI) {
         if (catalog == null) return null
-        return ongekiBest(player, candidates, catalog, automatic)
+        return ongekiStandings(player, candidates, catalog, automatic).best
     }
     val versions = catalog?.versions
     val selected = player.gameVersion?.let { versions?.canonical(game, it) }
@@ -123,14 +123,35 @@ fun BestSettings.calculate(profile: Profile, history: List<Play>, catalog: Insta
     return Best(a, b, displayedPlayerRating(sum, old + recent))
 }
 
-private fun BestSettings.ongekiBest(
+internal class OngekiSeason(profile: Profile, catalog: InstalledCatalog, automatic: String) {
+    private val versions = catalog.versions.options(Game.ONGEKI)
+    private val current = profile.gameVersion ?: automatic.ifBlank { versions.firstOrNull().orEmpty() }
+    val latest = catalog.versions.canonical(Game.ONGEKI, current)
+    private val cutoff = versions.indexOf(latest)
+
+    // Null means this chart did not exist in the selected version.
+    fun recent(song: CatalogSong, chart: CatalogChart, fallback: Boolean = false): Boolean? {
+        val release = chart.originalVersion ?: song.ratingVersion
+        if (!chart.playable || versions.indexOf(release) in 0 until cutoff) return null
+        return release?.equals(latest, true) ?: fallback
+    }
+}
+
+internal class OngekiStandings(
+    val best: Best, val season: OngekiSeason, val totalMillis: Int,
+    val platinumFloor: Int, val records: Map<String, Play>,
+) {
+    // Keep the remainder until after replacing a slot. Rounding each gain separately loses it.
+    fun gainMillis(before: Int, after: Int): Int =
+        (totalMillis - before + after) / 50 - totalMillis / 50
+}
+
+internal fun BestSettings.ongekiStandings(
     profile: Profile, candidates: List<Play>, catalog: InstalledCatalog, automatic: String,
-): Best {
+): OngekiStandings {
     val game = Game.ONGEKI
-    val versions = catalog.versions.options(game)
-    val current = profile.gameVersion ?: automatic.ifBlank { versions.firstOrNull().orEmpty() }
-    val latest = catalog.versions.canonical(game, current)
-    val cutoff = versions.indexOf(latest)
+    val season = OngekiSeason(profile, catalog, automatic)
+    val records = mutableMapOf<String, Play>()
     val songs = catalog.songs[profile.server].orEmpty().associateBy { it.id }
     val technical = mutableListOf<Play>()
     val platinum = mutableListOf<Pair<Play, Int>>()
@@ -140,14 +161,13 @@ private fun BestSettings.ongekiBest(
         val chart = song.charts.firstOrNull {
             it.level() == best.difficulty && it.scoreType(game) == best.chartType
         } ?: continue
-        if (!chart.playable) continue
-        val constant = level(chart, latest)?.takeIf { it in 1.0..20.0 } ?: continue
-        val release = chart.originalVersion ?: song.ratingVersion
-        if (versions.indexOf(release) in 0 until cutoff) continue
-        val play = best.copy(title = song.title, constant = constant,
-            isNew = release?.equals(latest, true) ?: best.isNew, chartKey = chart.key(song.id, game))
+        val recent = season.recent(song, chart, best.isNew) ?: continue
+        val constant = level(chart, season.latest)?.takeIf { it in 1.0..20.0 } ?: continue
+        val key = chart.key(song.id, game)
+        val play = best.copy(title = song.title, constant = constant, isNew = recent, chartKey = key)
         val maximum = (chart.notes?.total ?: 0) * 2
         if (!accepts(play, song.category, maximum)) continue
+        records[key] = play
         if (play.rating > 0) technical += play
         val ps = OngekiRating.platinumMillis(play, maximum)
         if (ps > 0) platinum += play to ps
@@ -159,5 +179,6 @@ private fun BestSettings.ongekiBest(
     val p = platinum.sortedWith(compareByDescending<Pair<Play, Int>> { it.second }
         .thenByDescending { it.first.constant }.thenBy { it.first.chartKey }).take(50)
     val millis = (b + n).sumOf { (it.rating * 1000).roundToInt() } + p.sumOf { it.second }
-    return Best(b, n, (millis / 50) / 1000.0, p.map { it.first })
+    val best = Best(b, n, (millis / 50) / 1000.0, p.map { it.first })
+    return OngekiStandings(best, season, millis, p.getOrNull(49)?.second ?: 0, records)
 }

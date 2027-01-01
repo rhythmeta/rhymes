@@ -2,7 +2,16 @@ package org.rhythmeta.rhymes
 
 enum class PlateGoal(val label: String, val requirement: String) {
     KIWAMI("极", "FC 或以上"), SHO("将", "SSS 或以上"), SHIN("神", "AP 或以上"), MAIMAI("舞舞", "FDX 或以上"),
-    SPIRIT("Spirit", "S 或以上"), TRIBUTE("Tribute", "SSS 或以上"), LEGEND("Legend", "AJ 或以上"), FOREVER("Forever", "金 FC 或以上");
+    SPIRIT("Spirit", "S 或以上"), TRIBUTE("Tribute", "SSS 或以上"), LEGEND("Legend", "AJ 或以上"), FOREVER("Forever", "金 FC 或以上"),
+    ABFB("AB + FB", "AB + FB"), AB("AB", "AB"), FB("FB", "FB");
+
+    companion object {
+        fun defaultFor(game: Game) = when (game) {
+            Game.MAIMAI -> SHO
+            Game.CHUNITHM -> SPIRIT
+            Game.ONGEKI -> ABFB
+        }
+    }
 
     fun marker(play: Play?): String? {
         if (play == null) return null
@@ -14,6 +23,9 @@ enum class PlateGoal(val label: String, val requirement: String) {
             SPIRIT, TRIBUTE -> (play.result as? ResultValue.Chuni)
                 ?.takeIf { it.score >= (if (this == SPIRIT) 975000 else 1007500) }?.rank?.name
             LEGEND -> play.combo?.takeIf { it == "AJ" || it == "AJC" }
+            AB -> play.combo?.takeIf { it == "AB" || it == "AB+" }
+            FB -> play.sync?.takeIf { it == "FB" }
+            ABFB -> if (AB.marker(play) != null && FB.marker(play) != null) "ABFB" else null
             FOREVER -> play.sync?.takeIf { it == "金 FC" || it == "铂 FC" || it == "彩 FC" }
         }
     }
@@ -24,8 +36,39 @@ private val difficultyOptions = listOf("") + baseDifficulties
 private val maiGoals = listOf(PlateGoal.KIWAMI, PlateGoal.SHO, PlateGoal.SHIN, PlateGoal.MAIMAI)
 private val chuniGoals = listOf(PlateGoal.SPIRIT, PlateGoal.TRIBUTE, PlateGoal.LEGEND, PlateGoal.FOREVER)
 
+private val ongekiGoals = listOf(PlateGoal.ABFB, PlateGoal.AB, PlateGoal.FB)
+
+// Only released special plates. The bundle groups the three bright MEMORY Acts together.
+// https://info-ongeki.sega.jp/7412/ and https://info-ongeki.sega.jp/12225/
+private val ongekiPlates = linkedMapOf(
+    "オンゲキ" to "桜撃", "オンゲキ PLUS" to "進撃",
+    "SUMMER" to "夏撃", "SUMMER PLUS" to "波撃",
+    "R.E.D." to "赤撃", "R.E.D. PLUS" to "皇撃", "bright" to "輝撃",
+    "bright MEMORY Act.1" to "耀撃", "bright MEMORY Act.2" to "閃撃",
+    "bright MEMORY Act.3" to "想撃", "Re:Fresh Act.1" to "爽撃",
+)
+
+private fun CatalogSong.ongekiPlateVersion(): String? {
+    if (category == "ボーナストラック") return null
+    return when (originalVersion) {
+        "bright MEMORY" -> {
+            val date = releaseDate ?: return null
+            when {
+                date < "2022-08-04" -> "bright MEMORY Act.1"
+                date < "2024-03-07" -> "bright MEMORY Act.2"
+                else -> "bright MEMORY Act.3"
+            }
+        }
+        "Re:Fresh" -> "Re:Fresh Act.1"
+        else -> originalVersion
+    }
+}
+
 class PlateChart(val song: CatalogSong, val chart: CatalogChart, val best: Play?) {
     val difficulty = chart.level()
+    fun badge(goal: PlateGoal): String? = if (goal == PlateGoal.ABFB)
+        goal.marker(best) ?: PlateGoal.AB.marker(best) ?: PlateGoal.FB.marker(best)
+    else goal.marker(best)
     val level = chart.levelLabel?.takeIf { it.isNotBlank() } ?: "?"
 }
 
@@ -68,15 +111,25 @@ fun InstalledCatalog.plateGroups(profile: Profile, history: List<Play>): List<Pl
     val byVersion = mutableMapOf<String, MutableList<PlateChart>>()
     for (song in songs[profile.server].orEmpty()) {
         if (!song.playable || song.category.contains("utage", true) || '宴' in song.category) continue
+        val version = when (profile.game) {
+            Game.MAIMAI -> song.originalVersion
+            Game.CHUNITHM -> chuniPlateName(song.originalVersion?.takeIf { it.isNotBlank() } ?: continue)
+            Game.ONGEKI -> song.ongekiPlateVersion() ?: continue
+        }
         for (chart in song.charts) {
             if (!chart.playable) continue
             val level = chart.level()
             if (level !in baseDifficulties && !(mai && level == "Re:M")) continue
             if (!mai && !chart.type.equals("std", true) && !chart.type.equals("standard", true)) continue
-            val version = if (mai) chart.originalVersion?.takeIf { it.isNotBlank() } ?: song.originalVersion ?: continue
-                else chuniPlateName(song.originalVersion?.takeIf { it.isNotBlank() } ?: continue)
+            val release = if (mai) chart.originalVersion?.takeIf { it.isNotBlank() } ?: version else version
             val best = scores[Triple("id:${song.id}", level, chart.scoreType(profile.game))]
-            byVersion.getOrPut(version) { mutableListOf() }.add(PlateChart(song, chart, best))
+            byVersion.getOrPut(release ?: continue) { mutableListOf() }.add(PlateChart(song, chart, best))
+        }
+    }
+    if (profile.game == Game.ONGEKI) {
+        return ongekiPlates.mapNotNull { (version, plate) ->
+            val charts = byVersion[version] ?: return@mapNotNull null
+            PlateGroup(version, plate, charts.sortedBy { it.song.title.lowercase() }, ongekiGoals, difficultyOptions)
         }
     }
     if (mai) {

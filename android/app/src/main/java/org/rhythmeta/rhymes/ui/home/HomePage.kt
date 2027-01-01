@@ -76,7 +76,7 @@ internal fun HomePage(
     val scrollState = rememberScrollState()
     val gridRowHeight = homeToolHeight()
     val defaults = remember(game) {
-        homeTools(mai).filter { game != Game.ONGEKI || it.id in setOf("scores", "random", "collections") }
+        homeTools(mai).filter { game != Game.ONGEKI || it.id in setOf("scores", "random", "recommend", "constants", "plate", "aliases", "collections") }
     }
     val store = remember(game) {
         context.getSharedPreferences("home_grid_${game.name.lowercase()}", Context.MODE_PRIVATE)

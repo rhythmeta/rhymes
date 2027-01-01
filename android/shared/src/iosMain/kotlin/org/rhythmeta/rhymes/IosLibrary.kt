@@ -44,9 +44,9 @@ class IosLibrary {
     @Throws(Exception::class)
     suspend fun recommendations(
         catalog: InstalledCatalog, profile: Profile, library: Library, automatic: String,
-        oldSlots: Int, newSlots: Int,
+        oldSlots: Int, newSlots: Int, orderBy: RecommendationOrder,
     ): Recommendations = withContext(Dispatchers.Default) {
-        catalog.recommendations(profile, library.playsFor(profile.id), automatic, oldSlots, newSlots)
+        catalog.recommendations(profile, library.playsFor(profile.id), automatic, oldSlots, newSlots, orderBy)
     }
 
     fun randomPool(

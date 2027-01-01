@@ -50,17 +50,18 @@ internal fun ConstantTablePage(
     val mai = game == Game.MAIMAI
     val context = LocalContext.current
     val store = remember(game) { context.getSharedPreferences("constants_$game", Context.MODE_PRIVATE) }
-    val upper = CatalogFilters.defaults(game).maxLevel
+    val ongeki = game == Game.ONGEKI
+    val upper = ConstantTable.maximum(game, catalog)
     val defaults = CatalogFilters(minLevel = upper - 1, maxLevel = upper)
-    var filter by remember(store) {
+    var filter by remember(store, upper) {
         // The old table saved playableOnly=false even when the user never touched its filters.
         val saved = store.getString("filterV2", null)?.let { CatalogFilters.restore(game, it) }
             ?: store.getString("filter", null)?.let { CatalogFilters.restore(game, it).copy(playableOnly = true, hideDeleted = false) }
-        mutableStateOf(saved ?: defaults)
+        mutableStateOf(saved?.copy(minLevel = saved.minLevel.coerceAtMost(upper), maxLevel = saved.maxLevel.coerceAtMost(upper)) ?: defaults)
     }
     LaunchedEffect(catalog) { if (mai) filter = filter.forCatalog(catalog) }
     var scores by remember(store) { mutableStateOf(store.getBoolean("scores", false)) }
-    var special by remember(store) { mutableStateOf(store.getBoolean("special", false)) }
+    var special by remember(store) { mutableStateOf(!ongeki && store.getBoolean("special", false)) }
     val table by produceState<ConstantTable?>(null, profile, catalog, history) {
         value = withContext(Dispatchers.Default) { catalog?.let { ConstantTable(it, profile, history) } }
     }
@@ -77,9 +78,9 @@ internal fun ConstantTablePage(
     }
     val current = selection?.constrain(filter) ?: filter
     LaunchedEffect(selection) { if (selection != null) filter = current }
-    DisposableEffect(store) {
+    DisposableEffect(store, upper, catalog != null) {
         onDispose {
-            store.edit().remove("filter").putString("filterV2", filter.encode()).putBoolean("scores", scores)
+            if (catalog != null) store.edit().remove("filter").putString("filterV2", filter.encode()).putBoolean("scores", scores)
                 .putBoolean("special", special).apply()
         }
     }
@@ -135,12 +136,13 @@ internal fun ConstantTablePage(
                 val count = sections.sumOf { it.charts.size }
                 val summary = if (we) appString(R.string.text_we_charts_star_groups, count, sections.size)
                     else appString(R.string.text_charts_constants, count, sections.size)
-                MochiListSection(header = appString(R.string.text_export_settings)) {
+                val details = summary + if (filtered) appString(R.string.text_filtered) else ""
+                MochiListSection(header = appString(R.string.text_export_settings), footer = if (ongeki) details else null) {
                     MochiListRow(if (mai) appString(R.string.text_include_scores) else appString(R.string.text_show_score_badges),
-                        subtitle = if (mai) appString(R.string.text_show_achievement_rank_fc_and_sync_status) else appString(R.string.text_show_rank_fc_aj_ajc_and_full),
+                        subtitle = if (mai) appString(R.string.text_show_achievement_rank_fc_and_sync_status) else appString(if (ongeki) R.string.text_show_ongeki_badges else R.string.text_show_rank_fc_aj_ajc_and_full),
                         onClick = { scores = !scores }, trailing = { MochiSwitch(scores, onCheckedChange = null) })
-                    OptionRow(appString(R.string.text_chart_type), null, listOf(appString(R.string.text_regular_charts), if (mai) appString(R.string.text_utage_charts) else appString(R.string.text_we_charts)),
-                        if (special) 1 else 0, subtitle = summary + if (filtered) appString(R.string.text_filtered) else "") {
+                    if (!ongeki) OptionRow(appString(R.string.text_chart_type), null, listOf(appString(R.string.text_regular_charts), if (mai) appString(R.string.text_utage_charts) else appString(R.string.text_we_charts)),
+                        if (special) 1 else 0, subtitle = details) {
                         special = it == 1
                     }
                 }
@@ -239,7 +241,7 @@ private fun RowScope.ConstantCover(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (model != null) JacketImage(model, null, Modifier.fillMaxSize())
             else Text(song.title, modifier = Modifier.padding(4.dp), style = MochiTheme.textStyles.footnote, maxLines = 2)
-            entry.marker?.let { ConstantBadge(it, accent, Modifier.align(Alignment.TopStart)) }
+            (entry.marker ?: level.takeIf { it == "LUN" })?.let { ConstantBadge(it, accent, Modifier.align(Alignment.TopStart)) }
             if (scores) entry.best?.let { play ->
                 val rank = play.result.rank.name
                 ConstantBadge(rank, rankTint(rank), Modifier.align(Alignment.BottomEnd))
