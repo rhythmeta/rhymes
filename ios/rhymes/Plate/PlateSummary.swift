@@ -38,11 +38,17 @@ struct PlateSummary: View {
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(accent.opacity(0.12), in: .capsule).fixedSize()
             }
-            if let plate = player.game == .chunithm ? store.chuniCollection.index?.trophy(name: title(group.name)) : progress.plate {
+            if group.useRefreshPreview {
+                // Only the top and bottom strips of the 260 × 364 announcement are plate art.
+                VStack(spacing: 5) {
+                    previewStrip(height: 37, alignment: .top)
+                    previewStrip(height: 29, alignment: .bottom)
+                }.accessibilityHidden(true)
+            } else if let plate = player.game == .chunithm ? store.chuniCollection.index?.trophy(name: title(group.name)) : (group.specialPlate ?? progress.plate) {
                 NavigationLink {
                     CollectibleDetail(player: player, catalog: catalog, item: plate)
                 } label: {
-                    if plate.isTitle { TitleRibbon(item: plate) }
+                    if plate.isTitle { TitleRibbon(game: player.game, item: plate) }
                     else { CollectibleArtwork(item: plate).clipShape(.rect(cornerRadius: 9)) }
                 }.buttonStyle(.plain).accessibilityLabel(plate.name)
             }
@@ -55,6 +61,13 @@ struct PlateSummary: View {
         }
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+    }
+
+    private func previewStrip(height: CGFloat, alignment: Alignment) -> some View {
+        Color.clear.aspectRatio(260 / height, contentMode: .fit)
+            .overlay(alignment: alignment) {
+                Image("og_plate_refresh", bundle: .main).resizable().scaledToFill()
+            }.clipped()
     }
 
     private func metric(_ label: String, _ value: Int32, tint: Color = .primary) -> some View {

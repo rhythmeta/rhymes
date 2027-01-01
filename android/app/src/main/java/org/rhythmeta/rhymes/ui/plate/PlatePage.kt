@@ -5,6 +5,7 @@ import org.rhythmeta.rhymes.ui.components.sharedJacket
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +37,7 @@ import org.rhythmeta.rhymes.core.localization.gameLabel
 import org.rhythmeta.rhymes.core.localization.localizedRequirement
 import org.rhythmeta.rhymes.ui.catalog.FilterSwitch
 import org.rhythmeta.rhymes.ui.catalog.chartColor
+import org.rhythmeta.rhymes.ui.collectibles.CollectibleArtwork
 import org.rhythmeta.rhymes.ui.collectibles.CollectibleImage
 import org.rhythmeta.rhymes.ui.collectibles.CollectibleTitle
 import org.rhythmeta.rhymes.ui.components.JacketImage
@@ -151,7 +155,7 @@ internal fun PlatePage(
                 }
                 val range = if (goal == PlateGoal.FOREVER) appString(R.string.text_all_difficulties) else difficultyLabels.getValue(difficulty)
                 PlateSummary(title, listOfNotNull(group.displayName.takeIf { profile.game != Game.CHUNITHM }, range, goal.localizedRequirement).joinToString(" · "),
-                    image, trophy, completed, scope.size, accent)
+                    image, trophy, group, completed, scope.size, accent)
             }
             if (visible.isEmpty()) item {
                 MochiEmptyState(if (sections.isEmpty()) appString(R.string.text_no_charts_at_this_difficulty) else appString(R.string.text_all_charts_in_this_range_complete),
@@ -263,7 +267,7 @@ private fun PlateGoal.trophyName(version: String) =
 
 @Composable
 private fun PlateSummary(
-    title: String, subtitle: String, image: String?, trophy: Collectible?, done: Int, total: Int, accent: Color,
+    title: String, subtitle: String, image: String?, trophy: Collectible?, group: PlateGroup, done: Int, total: Int, accent: Color,
 ) {
     val type = MochiTheme.textStyles
     val muted = MochiTheme.colorScheme.onSurfaceVariant
@@ -279,8 +283,20 @@ private fun PlateSummary(
                 modifier = Modifier.background(accent.copy(alpha = 0.12f), MochiCapsule)
                     .padding(horizontal = 12.dp, vertical = 6.dp))
         }
-        if (trophy != null) {
-            key(trophy.key) { CollectibleTitle(trophy) }
+        val specialPlate = group.specialPlate
+        if (specialPlate != null) {
+            key(specialPlate.key) { CollectibleArtwork(specialPlate, source = null) }
+        } else if (group.useRefreshPreview) {
+            // Only the top and bottom strips of the 260 × 364 announcement are plate art.
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                val preview = painterResource(R.drawable.og_plate_refresh)
+                Image(preview, null, Modifier.fillMaxWidth().aspectRatio(260f / 37f),
+                    alignment = Alignment.TopCenter, contentScale = ContentScale.Crop)
+                Image(preview, null, Modifier.fillMaxWidth().aspectRatio(260f / 29f),
+                    alignment = Alignment.BottomCenter, contentScale = ContentScale.Crop)
+            }
+        } else if (trophy != null) {
+            key(trophy.key) { CollectibleTitle(trophy, Game.CHUNITHM) }
         } else if (image != null) {
             var failed by remember(image) { mutableStateOf(false) }
             if (!failed) CollectibleImage(image, title, modifier = Modifier.fillMaxWidth().aspectRatio(720f / 116f)

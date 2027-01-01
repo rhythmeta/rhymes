@@ -76,7 +76,11 @@ class PlateGroup(
     val name: String, val prefix: String, val charts: List<PlateChart>,
     val goals: List<PlateGoal>, val difficulties: List<String>, val classic: Boolean = false,
     val displayName: String = name,
+    val specialPlate: Collectible? = null,
 ) {
+    // https://info-ongeki.sega.jp/12225/ supplies a preview until the bundle includes 爽撃.
+    val useRefreshPreview get() = specialPlate == null && prefix == "爽撃"
+
     fun supportedGoal(value: PlateGoal) = value.takeIf { it in goals } ?: goals.first()
     fun supportedDifficulty(value: String) = value.takeIf { it in difficulties } ?: "MAS"
 
@@ -127,9 +131,12 @@ fun InstalledCatalog.plateGroups(profile: Profile, history: List<Play>): List<Pl
         }
     }
     if (profile.game == Game.ONGEKI) {
+        val plates = collectibles.asSequence().filter { it.kind == "ogPlate" && it.imageUrl != null }
+            .associateBy { it.name }
         return ongekiPlates.mapNotNull { (version, plate) ->
             val charts = byVersion[version] ?: return@mapNotNull null
-            PlateGroup(version, plate, charts.sortedBy { it.song.title.lowercase() }, ongekiGoals, difficultyOptions)
+            PlateGroup(version, plate, charts.sortedBy { it.song.title.lowercase() }, ongekiGoals, difficultyOptions,
+                specialPlate = plates[plate])
         }
     }
     if (mai) {
