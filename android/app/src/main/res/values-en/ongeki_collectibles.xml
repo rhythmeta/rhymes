@@ -12,4 +12,18 @@
     <string name="og_original">Original</string>
     <string name="og_standard">Standard</string>
     <string name="og_foil">Holographic</string>
+    <string name="og_customize">Customize card</string>
+    <string name="og_attribute">Element icon</string>
+    <string name="og_rarity">Rarity</string>
+    <string name="og_emblem">Affiliation badge</string>
+    <string name="og_name">Character and card names</string>
+    <string name="og_stars">Stars</string>
+    <string name="og_bloom_mark">Bloom mark</string>
+    <string name="og_hidden">Hidden</string>
+    <string name="og_kaika">Bloom</string>
+    <string name="og_super">Super Bloom</string>
+    <string name="og_hide_all">Hide all</string>
+    <string name="og_defaults">Reset to defaults</string>
+    <string name="og_no_layers">The original artwork for this card has no separate layers.</string>
+    <string name="og_hide_overlays">Hide overlays</string>
 </resources>

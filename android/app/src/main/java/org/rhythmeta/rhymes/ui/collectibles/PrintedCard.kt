@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -48,6 +49,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import ui.feice.mochi.navigation.rememberMochiNavSettled
 import kotlin.math.atan2
 import org.rhythmeta.rhymes.CardTiltTracker
+import org.rhythmeta.rhymes.CardAppearance
+import org.rhythmeta.rhymes.CardLabel
 import org.rhythmeta.rhymes.Collectible
 import org.rhythmeta.rhymes.R
 
@@ -128,21 +131,27 @@ internal class CardExport(private val layer: GraphicsLayer) {
 }
 
 @Composable
-internal fun PrintedCard(item: Collectible, source: String?, printed: Boolean, foil: Boolean, export: CardExport) {
+internal fun PrintedCard(
+    item: Collectible, source: String?, printed: Boolean, foil: Boolean, export: CardExport,
+    settings: CardAppearance, patches: List<CardPatch>,
+) {
     // Match the grid texture, including its transparent inset. Record the whole
     // composited card, never the unrotated artwork inside its 3D layer.
     Box(
         Modifier.fillMaxWidth().aspectRatio(768f / 1052f).sharedCollectibleArtwork(source, card = true),
         contentAlignment = Alignment.Center,
     ) {
-        CardSurface(item, printed, foil, export)
+        CardSurface(item, printed, foil, export, settings, patches)
     }
 }
 
 @Composable
-private fun CardSurface(item: Collectible, printed: Boolean, foil: Boolean, export: CardExport) {
+private fun CardSurface(
+    item: Collectible, printed: Boolean, foil: Boolean, export: CardExport,
+    settings: CardAppearance, patches: List<CardPatch>,
+) {
     val card = item.card ?: return
-    val skill = card.enhanced
+    val skill = settings.skill(card)
     val (icon, ink) = when (skill.category) {
         "Boost" -> R.drawable.og_boost to Color(0xFFD52A42)
         "DangerBoost" -> R.drawable.og_boost_danger to Color(0xFFD52A42)
@@ -199,7 +208,7 @@ private fun CardSurface(item: Collectible, printed: Boolean, foil: Boolean, expo
             this.shape = shape
             shadowElevation = 3.dp.toPx() * lift
             clip = true
-        }.then(if (printed) export.capture().clip(shape) else Modifier)
+        }.then(if (printed || !settings.original) export.capture().clip(shape) else Modifier)
         .border(1.dp, Color.White.copy(alpha = .72f), shape)) {
         val u = maxWidth / 100
         val em = with(LocalDensity.current) { u.toSp() }
@@ -209,53 +218,83 @@ private fun CardSurface(item: Collectible, printed: Boolean, foil: Boolean, expo
                 CollectibleArtwork(item, source = null, large = true, onLoaded = { export.loaded = true })
             }
         }
-        if (!printed) return@BoxWithConstraints
-        val mask = if (foil) null else ImageBitmap.imageResource(when (item.rare) {
-            "N", "R" -> R.drawable.og_mask_compact
-            "SR" -> R.drawable.og_mask_sr
-            else -> R.drawable.og_mask_wide
-        })
-        Box(Modifier.matchParentSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val t = tilt
-                val light = if (foil) foilLight(t)
-                    else Offset(size.width * (.30f + .8f * t.x), size.height * (.24f + .72f * t.y))
-                val span = if (foil) diffractionSpan(t) * (.14f / .52f)
-                    else Offset(size.width * .13f, size.height * (.055f + t.y * .045f))
-                if (foil) {
-                    val band = diffractionSpan(t)
-                    drawRect(Brush.linearGradient(spectrum, light - band, light + band), blendMode = BlendMode.Screen)
+        if (export.loaded && settings.needsPatches && patches.isNotEmpty()) {
+            val px = maxWidth / 720
+            patches.forEach { patch ->
+                if (settings.usesPatch(patch.index)) {
+                    Image(patch.image, null, Modifier.absoluteOffset(px * patch.x, px * patch.y)
+                        .requiredSize(px * patch.image.width, px * patch.image.height), contentScale = ContentScale.FillBounds)
                 }
-                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x0ACAFDFF),
-                    Color.White.copy(if (foil) .22f else .10f), Color(0x0AFFA4DD), Color.Transparent),
-                    light - span, light + span),
-                    alpha = if (foil) .68f + .32f * t.getDistance().coerceAtMost(1f)
-                        else (t.getDistance() * 2f).coerceAtMost(1f))
-                if (mask == null) drawRect(foilMask, blendMode = BlendMode.DstIn)
-                else drawImage(mask, dstSize = pixelSize(), blendMode = BlendMode.DstIn)
-            }) {
-            if (foil) {
-                Image(painterResource(R.drawable.og_fleck), null, Modifier.matchParentSize(),
-                    alpha = .65f, contentScale = ContentScale.FillBounds)
-                Image(painterResource(R.drawable.og_emboss), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
-                val prism = ImageBitmap.imageResource(R.drawable.og_prism)
-                Spacer(Modifier.matchParentSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        val t = tilt
-                        val light = foilLight(t)
-                        val span = diffractionSpan(t)
-                        drawImage(prism, dstSize = pixelSize(), colorFilter = hueRotation(135f * t.x - 105f * t.y))
-                        drawRect(Brush.linearGradient(flashes, light - span, light + span), blendMode = BlendMode.DstIn)
-                    })
+            }
+            if (settings.shows(CardLabel.ATTRIBUTE) && !settings.shows(CardLabel.RARITY)) {
+                val iconId = when (card.attribute) {
+                    "Fire" -> R.drawable.og_fire
+                    "Aqua" -> R.drawable.og_aqua
+                    else -> R.drawable.og_leaf
+                }
+                Image(painterResource(iconId), null, Modifier.absoluteOffset(px * 3, px * 6)
+                    .size(px * 120).clip(CircleShape))
             }
         }
-        Image(painterResource(R.drawable.og_bloom), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
+        if (printed) {
+            val mask = if (foil || settings.needsPatches) null else ImageBitmap.imageResource(when (item.rare) {
+                "N", "R" -> R.drawable.og_mask_compact
+                "SR" -> R.drawable.og_mask_sr
+                else -> R.drawable.og_mask_wide
+            })
+            Box(Modifier.matchParentSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val t = tilt
+                    val light = if (foil) foilLight(t)
+                        else Offset(size.width * (.30f + .8f * t.x), size.height * (.24f + .72f * t.y))
+                    val span = if (foil) diffractionSpan(t) * (.14f / .52f)
+                        else Offset(size.width * .13f, size.height * (.055f + t.y * .045f))
+                    if (foil) {
+                        val band = diffractionSpan(t)
+                        drawRect(Brush.linearGradient(spectrum, light - band, light + band), blendMode = BlendMode.Screen)
+                    }
+                    drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x0ACAFDFF),
+                        Color.White.copy(if (foil) .22f else .10f), Color(0x0AFFA4DD), Color.Transparent),
+                        light - span, light + span),
+                        alpha = if (foil) .68f + .32f * t.getDistance().coerceAtMost(1f)
+                            else (t.getDistance() * 2f).coerceAtMost(1f))
+                    if (mask != null) drawImage(mask, dstSize = pixelSize(), blendMode = BlendMode.DstIn)
+                    else if (foil && settings.hasHeader) {
+                        drawRect(foilMask, blendMode = BlendMode.DstIn)
+                    }
+                }) {
+                if (foil) {
+                    Image(painterResource(R.drawable.og_fleck), null, Modifier.matchParentSize(),
+                        alpha = .65f, contentScale = ContentScale.FillBounds)
+                    Image(painterResource(R.drawable.og_emboss), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
+                    val prism = ImageBitmap.imageResource(R.drawable.og_prism)
+                    Spacer(Modifier.matchParentSize()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            val t = tilt
+                            val light = foilLight(t)
+                            val span = diffractionSpan(t)
+                            drawImage(prism, dstSize = pixelSize(), colorFilter = hueRotation(135f * t.x - 105f * t.y))
+                            drawRect(Brush.linearGradient(flashes, light - span, light + span), blendMode = BlendMode.DstIn)
+                        })
+                }
+            }
+        }
+        if (settings.bloom != 0) {
+            val enhanced = settings.bloom == 2
+            val mark = if (enhanced) R.drawable.og_bloom else R.drawable.og_kaika
+            // The super bloom sprite is drawn at native size on a 720 × 1010 card.
+            val placement = if (enhanced) {
+                val px = maxWidth / 720
+                Modifier.absoluteOffset(y = px * 138).width(px * 174)
+            } else Modifier.absoluteOffset(u * 1.6f, u * 19f).width(u * 15f)
+            Image(painterResource(mark), null, placement.aspectRatio(174f / 152f))
+        }
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = u * 4, vertical = u * 16)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                if (settings.shows(CardLabel.POWER)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     @Composable
                     fun printPower(label: String, scale: Float) {
                         val style = TextStyle(color = Color(0xFF9A273D), fontSize = em * scale,
@@ -270,16 +309,16 @@ private fun CardSurface(item: Collectible, printed: Boolean, foil: Boolean, expo
                         }
                     }
                     printPower("MAX攻撃力", 2.65f)
-                    printPower(card.maxPowerText, 8f)
+                    printPower(settings.power(card), 8f)
                 }
-                Row(Modifier.padding(start = u, bottom = u)) {
+                if (settings.shows(CardLabel.STARS)) Row(Modifier.padding(start = u, bottom = u)) {
                     val starSize = u * minOf(5f, 32f / card.maxStars.coerceAtLeast(1))
                     repeat(card.maxStars) {
                         Image(painterResource(R.drawable.og_star), null, Modifier.size(starSize))
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
+            if (settings.shows(CardLabel.SKILL)) Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
                 Color(0xE8FFF6DC), Color(0xB8DAE9EF), Color(0xCAFFFAED)
             ))).border(.5.dp, Color.White.copy(.76f)), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) Image(painterResource(icon), skill.category, Modifier.size(u * 12).background(Color(0xD9FFF7E7)))

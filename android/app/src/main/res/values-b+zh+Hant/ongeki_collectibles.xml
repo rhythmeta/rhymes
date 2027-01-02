@@ -12,4 +12,18 @@
     <string name="og_original">原圖</string>
     <string name="og_standard">普通印刷</string>
     <string name="og_foil">雷射印刷</string>
+    <string name="og_customize">自訂卡面</string>
+    <string name="og_attribute">屬性圖示</string>
+    <string name="og_rarity">稀有度</string>
+    <string name="og_emblem">所屬徽章</string>
+    <string name="og_name">角色名與卡名</string>
+    <string name="og_stars">星數</string>
+    <string name="og_bloom_mark">解花標記</string>
+    <string name="og_hidden">隱藏</string>
+    <string name="og_kaika">解花</string>
+    <string name="og_super">超解花</string>
+    <string name="og_hide_all">全部隱藏</string>
+    <string name="og_defaults">恢復預設</string>
+    <string name="og_no_layers">這張卡沒有可分離的原圖圖層。</string>
+    <string name="og_hide_overlays">隱藏附加資訊</string>
 </resources>

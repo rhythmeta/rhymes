@@ -30,6 +30,7 @@ val rhymesBuildNumber = providers.environmentVariable("RHYMES_BUILD_NUMBER")
 android {
     buildFeatures { compose = true; buildConfig = true; aidl = true }
     namespace = "org.rhythmeta.rhymes"
+    androidResources { noCompress += "pack" }
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

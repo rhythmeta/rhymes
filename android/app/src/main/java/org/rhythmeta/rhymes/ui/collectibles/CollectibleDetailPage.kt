@@ -69,10 +69,18 @@ internal fun CollectibleDetailPage(
     var printMode by remember(cardPreferences) {
         mutableIntStateOf(cardPreferences?.getInt("printMode", 1) ?: 1)
     }
+    val cardSheet = rememberMochiSheetState()
+    val patches = rememberCardPatches(entry.card?.let { entry.id })
+    val settingsKey = "appearance.$printMode"
+    val defaults = CardAppearance.defaults(printMode)
+    var cardAppearance by remember(cardPreferences, settingsKey) {
+        mutableStateOf(CardAppearance(cardPreferences?.getInt(settingsKey, defaults.value) ?: defaults.value))
+    }
     // A related card can change the preference while this detail is still on the stack.
-    if (cardPreferences != null) DisposableEffect(cardPreferences) {
+    if (cardPreferences != null) DisposableEffect(cardPreferences, settingsKey) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
             if (key == "printMode") printMode = store.getInt(key, 1)
+            if (key == settingsKey) cardAppearance = CardAppearance(store.getInt(key, defaults.value))
         }
         cardPreferences.registerOnSharedPreferenceChangeListener(listener)
         onDispose { cardPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -124,14 +132,15 @@ internal fun CollectibleDetailPage(
                 val layer = rememberGraphicsLayer()
                 val export = remember(entry.imageUrl, layer) { CardExport(layer) }
                 val printed = printMode != 0
-                val actions = if (printed) {
+                val effective = cardAppearance.forArtwork(layered = patches.isNotEmpty())
+                val actions = if (printed || !effective.original) {
                     imageMenuItems(entry.displayName, { export.png(context, entry.id) }) { toast.show(it) }
                 } else jacketMenuItems(entry.imageUrl, entry.displayName) { toast.show(it) }
                 MochiContextMenu(
                     items = actions,
                     shape = RoundedCornerShape(16.dp), cornerRadius = 16.dp,
                 ) {
-                    PrintedCard(entry, activeArtwork, printed, foil = printMode == 2, export = export)
+                    PrintedCard(entry, activeArtwork, printed, foil = printMode == 2, export = export, settings = effective, patches = patches)
                 }
             }
         }
@@ -152,6 +161,9 @@ internal fun CollectibleDetailPage(
                             }, persistentListOf(
                                 appString(R.string.og_original), appString(R.string.og_standard), appString(R.string.og_foil)
                             ), Modifier.fillMaxWidth())
+                            MochiButton({ cardSheet.show() }, Modifier.fillMaxWidth(), style = MochiButtonStyle.Tonal) {
+                                Text(appString(R.string.og_customize))
+                            }
                         }
                         Text(entry.displayName, modifier = nameModifier, style = MochiTheme.textStyles.navTitle)
                         translation?.name?.takeIf { it.isNotBlank() && it != entry.name }?.let { name ->
@@ -235,6 +247,11 @@ internal fun CollectibleDetailPage(
                 SongCard(row, profile.game, scores, from) { showSong(row.source, from, match.second) }
             }
         }
+    }
+    if (cardPreferences != null) MochiSheet(cardSheet, onDismiss = {}) {
+        CardCustomization(printMode, cardAppearance, patches, { value ->
+            cardPreferences.edit().putInt(settingsKey, value.value).apply()
+        }) { cardSheet.hide() }
     }
     MochiToastHost(toast)
 }

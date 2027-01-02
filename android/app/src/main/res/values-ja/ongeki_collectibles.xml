@@ -12,4 +12,18 @@
     <string name="og_original">元画像</string>
     <string name="og_standard">通常印刷</string>
     <string name="og_foil">ホロ印刷</string>
+    <string name="og_customize">カードのカスタマイズ</string>
+    <string name="og_attribute">属性アイコン</string>
+    <string name="og_rarity">レアリティ</string>
+    <string name="og_emblem">所属マーク</string>
+    <string name="og_name">キャラ名とカード名</string>
+    <string name="og_stars">限界突破の星</string>
+    <string name="og_bloom_mark">解花マーク</string>
+    <string name="og_hidden">非表示</string>
+    <string name="og_kaika">解花</string>
+    <string name="og_super">超解花</string>
+    <string name="og_hide_all">すべて非表示</string>
+    <string name="og_defaults">初期設定に戻す</string>
+    <string name="og_no_layers">このカードの元画像はレイヤーを分けられません。</string>
+    <string name="og_hide_overlays">追加情報を隠す</string>
 </resources>
