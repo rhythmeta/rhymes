@@ -267,17 +267,27 @@ class OngekiField(data: PreviewData.Ongeki) {
         return min(before, now) <= radius && max(before, now) >= -radius
     }
 
-    fun edge(t: Float,side: Int): Float {
+    // An instantaneous wall jump has two distinct edges at the same tick.
+    // Gaps between wall objects return to the default field on each side.
+    fun edge(t: Float, side: Int, before: Boolean = false): Float {
         val lanes = if (side<0) left else right
         var lo = 0
         var hi = lanes.size
         while (lo < hi) {
             val mid = (lo+hi) ushr 1
-            if (lanes[mid].start <= t) lo=mid+1 else hi=mid
+            if (lanes[mid].start < t || (!before && lanes[mid].start == t)) lo=mid+1 else hi=mid
         }
         for (i in lo-1 downTo 0) {
             val lane = lanes[i]
-            if (lane.end >= t) return lane.x(t)
+            if (lane.end < t || (!before && lane.end == t)) continue
+            if (before) {
+                var j = lane.after(t)-1
+                if (j >= 0 && lane.nodes[j].t == t) {
+                    while (j > 0 && lane.nodes[j-1].t == t) j--
+                    return lane.nodes[j].x
+                }
+            }
+            return lane.x(t)
         }
         return side*24f
     }
@@ -311,6 +321,7 @@ class OngekiField(data: PreviewData.Ongeki) {
 
     private fun scroll(pattern: Int) = if (pattern == 0) mainScroll else scrolls.getValue(pattern)
     fun distance(t: Float, pattern: Int = 0) = scroll(pattern).at(t)
+    fun visibleSince(t: Float, span: Float) = mainScroll.firstAt(mainScroll.at(t)-span,t)
     fun visibleUntil(t: Float, span: Float, pattern: Int = 0) =
         scroll(pattern).let { it.lastAt(it.at(t)+span, t) }
 

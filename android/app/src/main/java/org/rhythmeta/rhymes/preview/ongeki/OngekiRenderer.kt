@@ -43,6 +43,9 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
     private val visibleIds = IntArray(field.keys.size)
     // A hold can begin before the visible range and still be active.
     private val lastEnd = field.keys.runningFold(Float.NEGATIVE_INFINITY) { end, key -> max(end,key.end) }
+    private val walls = field.lanes.filter { it.side!=0 }
+    private val ribbons = field.lanes.filter { it.side==0 && !it.isBeam && !it.transparent }.sortedBy { it.start }
+    private val laneEnds = ribbons.runningFold(Float.NEGATIVE_INFINITY) { end, lane -> max(end,lane.end) }
     private val stamps = ArrayList<Stamp>()
     private data class Point(val x: Float,val y: Float,val k: Float)
     private data class Stamp(val p: Point,val image: String,val flip: Boolean,val critical: Boolean,val side: Int)
@@ -58,11 +61,11 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         val zero = if (pattern == 0) base else field.distance(now,pattern)
         return ((field.distance(t,pattern)-zero)*rate).toFloat()
     }
-    private fun depth(t: Float) = rawDepth(t).coerceIn(-.04614f,1f)
+    private fun depth(t: Float) = rawDepth(t).coerceIn(BOTTOM,1f)
     private fun point(x: Float,t: Float) = project(x,depth(t))
-    private fun edge(t: Float,side: Int): Float {
-        val l=field.edge(t,-1)
-        val r=field.edge(t,1)
+    private fun edge(t: Float,side: Int,before: Boolean=false): Float {
+        val l=field.edge(t,-1,before)
+        val r=field.edge(t,1,before)
         return (l+r)*.5f+side*max(0f,(r-l)*.5f)
     }
     private fun line(c: Canvas,a: Point,b: Point,color: Int,width: Float) {
@@ -97,61 +100,142 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             }
             return
         }
-        src[2]=bitmap.width.toFloat()
-        src[4]=src[2]
-        src[5]=bitmap.height.toFloat()
-        src[7]=src[5]
         dst[0]=x-h; dst[1]=a.y
         dst[2]=x+h; dst[3]=a.y
         dst[4]=y+k; dst[5]=b.y
         dst[6]=y-k; dst[7]=b.y
+        quad(c,bitmap,alpha)
+    }
+
+    private fun quad(c: Canvas, bitmap: Bitmap, alpha: Int) {
+        src[2]=bitmap.width.toFloat()
+        src[4]=src[2]
+        src[5]=bitmap.height.toFloat()
+        src[7]=src[5]
         if (matrix.setPolyToPoly(src,0,dst,0,4)) {
             paint.color=Color.WHITE
             paint.alpha=alpha
             c.drawBitmap(bitmap,matrix,paint)
+            paint.alpha=255
         }
+    }
+
+    // ShapeData normalizes X and Z by different half-widths before joining
+    // segments. Keep the scratch vertices across frames for dense colorful lanes.
+    private var laneX = FloatArray(32)
+    private var laneZ = FloatArray(32)
+    private var count = 0
+
+    private fun vertex(x: Float, z: Float) {
+        if (count>0 && laneX[count-1]==x && laneZ[count-1]==z) return
+        if (count==laneX.size) {
+            laneX=laneX.copyOf(count*2)
+            laneZ=laneZ.copyOf(count*2)
+        }
+        laneX[count]=x
+        laneZ[count]=z
+        count++
     }
 
     private fun ribbon(c: Canvas,lane: Lane,start: Float,end: Float,hold: Boolean,active: Boolean=false,
                        pattern: Int = lane.pattern) {
-        val tex = if (lane.type=="CL") art.colors.getOrNull(lane.colorId) ?: return
+        val name = if (lane.type=="CL") art.colors.getOrNull(lane.colorId) ?: return
             else if (hold && !inPlayArea) "nt_linehold_blk"
             else (if (hold) "nt_linehold_" else "nt_line_")+lane.color(mirror)
-        var ax=lane.x(start)
-        var ad=rawDepth(start,pattern)
-        var i=lane.after(start)
-        var s=start
-        while (s<end) {
-            val node=lane.nodes.getOrNull(i)
-            val split = field.breaks(pattern).getOrNull(field.nextBreak(s,pattern)) ?: end
-            val t=minOf(end,s+80f,split)
-            val bx=if (node!=null && node.t<=t) {
-                i++
-                s=node.t
-                node.x
+        val tex = art[name] ?: return
+        val add = if (active && inPlayArea) art[name+"_add"] else null
+        // Include every corner at BOTH endpoints. A complete lane can be a
+        // horizontal stroke, with distinct X coordinates at one grid time.
+        count=0
+        var i=lane.after(Math.nextDown(start))
+        if (lane.nodes.getOrNull(i)?.t!=start) vertex(lane.x(start),rawDepth(start,pattern))
+        val breaks=field.breaks(pattern)
+        var j=field.nextBreak(start,pattern)
+        while (i<lane.nodes.size && lane.nodes[i].t<=end) {
+            val node=lane.nodes[i++]
+            while (j<breaks.size && breaks[j]<node.t) {
+                val at=breaks[j++]
+                vertex(lane.x(at),rawDepth(at,pattern))
+            }
+            if (breaks.getOrNull(j)==node.t) j++
+            vertex(node.x,rawDepth(node.t,pattern))
+        }
+        while (j<breaks.size && breaks[j]<end) {
+            val at=breaks[j++]
+            vertex(lane.x(at),rawDepth(at,pattern))
+        }
+        if (lane.nodes.getOrNull(i-1)?.t!=end) vertex(lane.x(end),rawDepth(end,pattern))
+        if (count<2) return
+
+        // Game widths are 0.08 x 0.20 for lines, 0.60 x 0.60 for holds.
+        // X uses tenths of a world unit, depth covers 32.5 world units.
+        val halfX=if (hold) 3f else .4f
+        val halfZ=(if (hold) .3f else .1f)/32.5f
+        var ux=0f
+        var uz=0f
+        var ax=0f
+        var az=0f
+        var previousLength=0f
+        for (k in 0 until count) {
+            var vx=ux
+            var vz=uz
+            var length=previousLength
+            if (k+1<count) {
+                val dx=(laneX[k+1]-laneX[k])/halfX
+                val dz=(laneZ[k+1]-laneZ[k])/halfZ
+                length=hypot(dx,dz)
+                vx=dx/length
+                vz=dz/length
+            }
+            var bx=-vz
+            var bz=vx
+            if (k==0) {
+                ax=bx
+                az=bz
             } else {
-                s=t
-                lane.x(t)
-            }
-            val bd=rawDepth(s,pattern)
-            // Clip in field space before projection. A reversal may take a
-            // lane out of view and back in within this same time window.
-            if (min(ad,bd) <= 1f && max(ad,bd) >= -.04614f) {
-                fun clipped(x: Float, d: Float): Point {
-                    val z=d.coerceIn(-.04614f,1f)
-                    return project(if (z==d) x else ax+(bx-ax)*(z-ad)/(bd-ad),z)
+                // Intersect the offset edges at the turn. Limit a hairpin's
+                // extension to avoid folding a short quad back over itself.
+                val dot=ux*vx+uz*vz
+                if (dot>-.9999f) {
+                    val cap=min(4f,min(previousLength,length)*.49f)
+                    val divisor=max(1f+dot,abs(ux*vz-uz*vx)/cap)
+                    bx=-(uz+vz)/divisor
+                    bz=(ux+vx)/divisor
+                } else {
+                    // Opposite directions have no common miter.
+                    bx=-uz
+                    bz=ux
                 }
-                val a=clipped(ax,ad)
-                val b=clipped(bx,bd)
-                strip(c,tex,a,b,if (hold) 3*UNIT else 2.3f,alpha=lane.opacity)
-                if (active && inPlayArea) {
-                    paint.xfermode=plus
-                    strip(c,tex+"_add",a,b,3*UNIT,alpha=104)
-                    paint.xfermode=null
+                val ad=laneZ[k-1]
+                val bd=laneZ[k]
+                if (min(ad,bd)<=1f && max(ad,bd)>=BOTTOM) {
+                    val a=ad.coerceIn(BOTTOM,1f)
+                    val b=bd.coerceIn(BOTTOM,1f)
+                    val x=laneX[k-1]
+                    val y=laneX[k]
+                    val left=if (a==ad) x else x+(y-x)*(a-ad)/(bd-ad)
+                    val right=if (b==bd) y else x+(y-x)*(b-ad)/(bd-ad)
+                    val al=project(left+ax*halfX,a+az*halfZ)
+                    val ar=project(left-ax*halfX,a-az*halfZ)
+                    val bl=project(right+bx*halfX,b+bz*halfZ)
+                    val br=project(right-bx*halfX,b-bz*halfZ)
+                    dst[0]=al.x; dst[1]=al.y
+                    dst[2]=ar.x; dst[3]=ar.y
+                    dst[4]=br.x; dst[5]=br.y
+                    dst[6]=bl.x; dst[7]=bl.y
+                    quad(c,tex,lane.opacity)
+                    if (add!=null) {
+                        paint.xfermode=plus
+                        quad(c,add,104)
+                        paint.xfermode=null
+                    }
                 }
+                ax=if (dot>-.9999f) bx else -vz
+                az=if (dot>-.9999f) bz else vx
             }
-            ax=bx
-            ad=bd
+            ux=vx
+            uz=vz
+            previousLength=length
         }
     }
 
@@ -170,81 +254,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             line(c,project(side*24f,1f),project(side*24f,-.047f),0xbbbaf4ff.toInt(),1.3f)
             line(c,post,post.copy(y=post.y-69),0xbaffdd7a.toInt(),1f)
         }
-        samples.clear()
-        samples.add(t)
-        for (lane in field.lanes) {
-            if (lane.side==0 || lane.start>end || lane.end<t) continue
-            for (i in lane.after(t) until lane.nodes.size) {
-                val at=lane.nodes[i].t
-                if (at>=end) break
-                samples.add(max(t,Math.nextDown(at)))
-                samples.add(at)
-            }
-        }
-        for (i in field.nextBreak(t) until field.breaks().size) {
-            val at=field.breaks()[i]
-            if (at>=end) break
-            samples.add(at)
-        }
-        var s=t+20
-        while (s<end) { samples.add(s); s+=20 }
-        samples.add(end)
-        samples.sort()
-        path.rewind()
-        val l=project(edge(t,-1),BOTTOM)
-        val r=project(edge(t,1),BOTTOM)
-        path.moveTo(l.x,l.y)
-        for (at in samples) {
-            val p=point(edge(at,-1),at)
-            path.lineTo(p.x,p.y)
-        }
-        for (i in samples.indices.reversed()) {
-            val at=samples[i]
-            val p=point(edge(at,1),at)
-            path.lineTo(p.x,p.y)
-        }
-        path.lineTo(r.x,r.y)
-        path.close()
-        paint.color=0xff050408.toInt()
-        c.drawPath(path,paint)
-        for (lane in field.lanes) {
-            if (lane.side==0 || lane.transparent || lane.start>end || lane.end<t) continue
-            for (block in lane.blocks) {
-                val start=maxOf(t,lane.start,block.start)
-                val stop=minOf(end,lane.end,block.endInclusive)
-                if (stop<=start) continue
-                val side=lane.side
-                var a=if (start==t) project(edge(t,side),BOTTOM) else point(edge(start,side),start)
-                wallEdge.rewind()
-                wallOutside.rewind()
-                wallEdge.moveTo(a.x,a.y)
-                wallOutside.moveTo(a.x+side*WALL*a.k,a.y)
-                for (at in samples) {
-                    if (at<start) continue
-                    val time=min(at,stop)
-                    val b=point(edge(if (time==stop) Math.nextDown(time) else time,side),time)
-                    if (abs(a.y-b.y)>.01f) {
-                        val dy=b.y-a.y
-                        val pad=min(.25f/abs(dy),.1f)
-                        val dx=(b.x-a.x)*pad
-                        strip(c,"fd_sidewall",Point(a.x-dx,a.y-dy*pad,a.k),
-                            Point(b.x+dx,b.y+dy*pad,b.k),side*WALL/2,side*WALL/2)
-                    }
-                    wallEdge.lineTo(b.x,b.y)
-                    wallOutside.lineTo(b.x+side*WALL*b.k,b.y)
-                    a=b
-                    if (at>=stop) break
-                }
-                for (w in 9 downTo 1 step 2) {
-                    border.color=if (w==1) 0x9964ebfa.toInt() else 0x1835eaff
-                    border.strokeWidth=w.toFloat()
-                    c.drawPath(wallOutside,border)
-                }
-                border.color=0xfffff6ce.toInt()
-                border.strokeWidth=1.35f
-                c.drawPath(wallEdge,border)
-            }
-        }
+        playfield(c,t,end)
         strip(c,"fd_charaline",project(0f,0f),project(0f,-.04614f),24*UNIT,alpha=146)
         strip(c,"fd_charazone",project(0f,-.043f),project(0f,-.04614f),24*UNIT,alpha=210)
         for (i in data.chart.firstBarAfter(Math.nextDown(t)) until data.chart.bars.size) {
@@ -270,6 +280,95 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         line(c,start,stop,0x22ffffff,6f)
         line(c,start,stop,Color.WHITE,1.7f)
         paint.shader=null
+    }
+
+    private fun playfield(c: Canvas,t: Float,end: Float) {
+        // Wall corners and speed changes delimit straight strips. Sample both
+        // sides of a jump at its exact depth, including the area below judgment.
+        val begin=field.visibleSince(t,-BOTTOM/rate)
+        samples.clear()
+        samples.add(begin)
+        samples.add(t)
+        for (lane in walls) {
+            if (lane.start>end || lane.end<begin) continue
+            for (i in lane.after(begin) until lane.nodes.size) {
+                val at=lane.nodes[i].t
+                if (at>=end) break
+                samples.add(at)
+            }
+        }
+        for (i in field.nextBreak(begin) until field.breaks().size) {
+            val at=field.breaks()[i]
+            if (at>=end) break
+            samples.add(at)
+        }
+        samples.add(end)
+        samples.sort()
+        path.rewind()
+        var prev=begin
+        for (at in samples) {
+            if (at<=prev) continue
+            val a=depth(prev)
+            val b=depth(at)
+            if (a!=b) {
+                val al=project(edge(prev,-1),a)
+                val ar=project(edge(prev,1),a)
+                val bl=project(edge(at,-1,true),b)
+                val br=project(edge(at,1,true),b)
+                // Use the same winding on reversed sections so overlapping
+                // strips fill the field instead of punching holes through it.
+                path.moveTo(al.x,al.y)
+                if (a<b) path.lineTo(ar.x,ar.y) else path.lineTo(bl.x,bl.y)
+                path.lineTo(br.x,br.y)
+                if (a<b) path.lineTo(bl.x,bl.y) else path.lineTo(ar.x,ar.y)
+                path.close()
+            }
+            prev=at
+        }
+        paint.color=0xff050408.toInt()
+        c.drawPath(path,paint)
+        for (lane in walls) {
+            if (lane.transparent || lane.start>end || lane.end<begin) continue
+            for (block in lane.blocks) {
+                val start=maxOf(begin,lane.start,block.start)
+                val stop=minOf(end,lane.end,block.endInclusive)
+                if (stop<=start) continue
+                val side=lane.side
+                var a=point(edge(start,side),start)
+                wallEdge.rewind()
+                wallOutside.rewind()
+                wallEdge.moveTo(a.x,a.y)
+                wallOutside.moveTo(a.x+side*WALL*a.k,a.y)
+                for (at in samples) {
+                    if (at<=start) continue
+                    val time=min(at,stop)
+                    val b=point(edge(time,side,true),time)
+                    if (abs(a.y-b.y)>.01f) {
+                        val dy=b.y-a.y
+                        val pad=min(.25f/abs(dy),.1f)
+                        val dx=(b.x-a.x)*pad
+                        strip(c,"fd_sidewall",Point(a.x-dx,a.y-dy*pad,a.k),
+                            Point(b.x+dx,b.y+dy*pad,b.k),side*WALL/2,side*WALL/2)
+                    }
+                    wallEdge.lineTo(b.x,b.y)
+                    wallOutside.lineTo(b.x+side*WALL*b.k,b.y)
+                    if (at>=stop) break
+                    a=point(edge(time,side),time)
+                    if (a.x!=b.x) {
+                        wallEdge.lineTo(a.x,a.y)
+                        wallOutside.lineTo(a.x+side*WALL*a.k,a.y)
+                    }
+                }
+                for (w in 9 downTo 1 step 2) {
+                    border.color=if (w==1) 0x9964ebfa.toInt() else 0x1835eaff
+                    border.strokeWidth=w.toFloat()
+                    c.drawPath(wallOutside,border)
+                }
+                border.color=0xfffff6ce.toInt()
+                border.strokeWidth=1.35f
+                c.drawPath(wallEdge,border)
+            }
+        }
     }
 
     private fun smooth(u: Float): Float {
@@ -388,12 +487,12 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         paint.shader=nearFade
         c.drawRect(0f,820f,608f,906f,paint)
         paint.shader=null
-        c.save()
-        c.clipRect(0f,356f,608f,818f)
-        for (lane in field.lanes) {
-            if (lane.side!=0 || lane.isBeam || lane.transparent || lane.end<=t || lane.start>=noteEnd) continue
+        for (index in laneEnds.lastAt(Math.nextDown(t)) { it }.coerceAtLeast(0) until ribbons.size) {
+            val lane=ribbons[index]
+            if (lane.start>noteEnd) break
+            if (lane.end<t) continue
             val stop = min(limit(lane.pattern),lane.end)
-            if (lane.start<stop) ribbon(c,lane,max(t,lane.start),stop,false)
+            if (lane.start<=stop) ribbon(c,lane,max(t,lane.start),stop,false)
         }
         visible.clear()
         stamps.clear()
@@ -431,7 +530,6 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             }
             stamps.add(Stamp(project(n.x,head),name,n.flip,(inPlayArea || n.isFlick) && n.type.startsWith("C"),lane.side))
         }
-        c.restore()
         warnings.clear()
         for (lane in field.beams) {
             if (lane.start>t+750f) break
