@@ -5,15 +5,15 @@
 <h1 align="center">rhymes</h1>
 
 <p align="center">
-  <strong>A pocket scorebook for maimai DX and CHUNITHM</strong><br>
-  Browse charts, log scores, review your Best 50 and pick your next practice target.
+  <strong>A pocket scorebook for maimai DX, CHUNITHM, and ONGEKI</strong><br>
+  Browse charts, log scores, review your Best scores and pick your next practice target.
 </p>
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-rhymes brings features from [maimaid](https://github.com/rhythmeta/maimaid) and [chunithmd](https://github.com/rhythmeta/chunithmd) into one app. Each player profile belongs to one game and one server. Switch profiles to switch games. Profiles, scores and play history stay on your device, and the core features work without signing in.
+Each player profile in rhymes belongs to one game and one server. Switch profiles to see the corresponding song library, scores, and Rating. Profiles, scores, and play history stay on your device. The core features work without signing in.
 
-The app runs on **Android 10 or later** and supports Simplified Chinese, Traditional Chinese, English and Japanese. Development is ongoing. The iOS project is currently a SwiftUI scaffold. This guide covers Android.
+rhymes is available for Android and iOS in Simplified Chinese, Traditional Chinese, English, and Japanese. The Android app requires **Android 10 or later**. This guide uses the Android app.
 
 ## Android downloads and updates
 
@@ -25,36 +25,39 @@ During manual and automatic checks, rhymes queries ip.sb and, if necessary, ipwh
 
 ## Getting started
 
-1. Go to **Settings → Profiles** and choose a game and server (Japan, International or China). You can create multiple profiles for the same game. A profile’s game is fixed once you create it.
-2. Open **Settings → Game data → Song library** and download the library for your game. By default, you’ll see only songs playable on your server. Enable **Show unplayable songs** in the filters to browse charts from other regions.
-3. In **Songs**, search by title, artist or alias. Open a chart to enter a score manually, use **Scan** to read a photo, or go to **Settings → Score Sync** to import scores in bulk.
-4. Return to **Home** to see your Rating and Best 50. Open **Rating targets** to compare current scores and potential gains. Targets appear as ranks in maimai and scores in CHUNITHM.
+1. Create a profile in **Settings → Profiles**. For maimai DX and CHUNITHM, choose Japan, International, or China. ONGEKI currently supports Japan. You can create multiple profiles for the same game. A profile’s game is fixed once you create it.
+2. Open **Settings → Game data → Song library** and download the library for your game. By default, you’ll see only songs playable on your server. Enable **Show unplayable songs** in the filters to browse other charts.
+3. In **Songs**, search by title, artist, or alias. Open a chart to enter a score manually. For maimai DX and CHUNITHM, you can also scan a photo or [import scores in bulk](#importing-scores).
+4. Return to **Home** to see your Rating and Best scores. Open **Rating targets** to compare your scores with suggested targets and potential gains.
 
 Already have a cloud backup from either previous app? Once you have the song library, you can [transfer your profiles and scores](#migrating-from-the-previous-apps).
 
-## Two games, one scorebook
+## Scores and practice
 
-| Feature | maimai DX | CHUNITHM |
-| --- | --- | --- |
-| Default Best 50 | B35 older songs + B15 new songs | B30 older songs + N20 new songs |
-| Score details | Achievement, DX score, FC, FS | Score, CLEAR, COMBO, CHAIN |
-| Special charts | UTAGE | WORLD’S END |
-| Courses | Dan exam songs by version | Courses and songs across versions |
+| Feature | maimai DX | CHUNITHM | ONGEKI |
+| --- | --- | --- | --- |
+| Default Best table | Best 50 (B35 older + B15 new) | Best 50 (B30 older + N20 new) | Best 110 (B50 older + N10 new + P50 platinum) |
+| Score details | Achievement, DX score, FC, FS | Score, CLEAR, COMBO, CHAIN | Technical score, platinum score, FC, AB, FB |
+| Rating targets | Target rank | Target score and gap | Target score and gap, FC/AB/FB, platinum stars |
+| Special charts | UTAGE | WORLD’S END | LUNATIC |
+| Highlights | Dan exam songs by version | Courses and OVER POWER progress | Customize card artwork and export it for printing |
 
-- **Review your scores.** Check play history, rank distributions and changes to chart constants. Adjust how many older and newer songs count toward your Best. Save or share your Best and chart constant tables as images.
+For CHUNITHM and ONGEKI, **Rating targets** shows how far you are from the next displayed Rating. Build up smaller gains across several charts or choose **Instant gain** to see targets that raise your displayed Rating in one play.
+
+- **Review your scores.** Check play history, rank distributions and changes to chart constants. For maimai DX and CHUNITHM, adjust how many older and newer songs count toward your Best. Save or share your Best and chart constant tables as images.
 - **Plan a session.** Preview charts, change playback speed or mirror the chart. Organize practice charts into collections, share them by link or code, or pick a random song within your filters.
-- **Scan a result.** Under **Settings → Game data → Scan**, download the runtime, shared OCR files and recognition model for your game. You can then scan offline with the camera or a saved photo. Check the chart and score before saving.
+- **Scan a result in maimai DX or CHUNITHM.** Under **Settings → Game data → Scan**, download the runtime, shared OCR files and recognition model for your game. You can then scan offline with the camera or a saved photo. Check the chart and score before saving.
 - **Keep your Rating on the home screen.** Preview the 2×2 rhymes widget under **Settings → Widgets**. It uses your theme fonts and can follow the active profile or stay pinned to one profile. All widget instances share this setting.
-- **Explore aliases and collectibles.** Browse, submit and vote on song aliases for both games. For maimai DX, look up titles, icons, nameplates, partners and other collectibles by name or ID.
+- **Explore aliases and collectibles.** Browse, submit, and vote on song aliases. Search by name or ID for titles, nameplates, maimai DX partners, CHUNITHM characters, and ONGEKI cards.
 
 ## Importing scores
 
-**Settings → Score Sync** shows the sources available for the current game and server. If you switch profiles during an import, the scores still go to the profile you selected when you started.
+For ONGEKI, enter scores manually on the chart details page. For maimai DX and CHUNITHM, **Settings → Score Sync** shows the sources available for your game and server. If you switch profiles during an import, the scores still go to the profile you selected when you started.
 
 | Profile | Import source |
 | --- | --- |
-| Both games | Diving Fish and LXNS |
-| Japan, both games | Recent play history from Otogame |
+| maimai DX, CHUNITHM | Diving Fish and LXNS |
+| maimai DX and CHUNITHM, Japan | Recent play history from Otogame |
 | maimai DX | Local AstroDX v3 or v4 saves, selected manually or read through Shizuku |
 | maimai DX, China | SGWCMAID |
 | maimai DX, International | SDGA |
@@ -65,12 +68,12 @@ Third-party sources may require an account, authorization or a save file. SGWCMA
 
 ## Migrating from the previous apps
 
-1. Back up your data to Rhythmeta in maimaid or chunithmd.
+1. Back up your data to Rhythmeta in [maimaid](https://github.com/rhythmeta/maimaid) or [chunithmd](https://github.com/rhythmeta/chunithmd).
 2. Download the corresponding song library in rhymes. Open **Settings → Cloud account**, sign in to the same Rhythmeta account and refresh the backup list.
-3. Select a backup from the previous app and confirm the transfer. You can transfer both games in either order, or transfer one now and the other later.
+3. Select a backup from the previous app and confirm the transfer. You can transfer the two legacy backups in either order, now or separately.
 4. Check your profiles, scores and collections, then create a rhymes backup manually.
 
-> **Transfers merge data. Restores replace it.** Transferring a legacy backup keeps existing records and the active profile. Restoring a rhymes backup replaces local profiles, scores and collections for both games. Back up your current data before restoring and keep backup download links private.
+> **Transfers merge data. Restores replace it.** Transferring a legacy backup keeps existing records and the active profile. Restoring a rhymes backup replaces local profiles, scores and collections. Older rhymes backups without an ONGEKI section preserve local ONGEKI data. Back up your current data before restoring and keep backup download links private.
 
 ## Building for Android
 
@@ -97,8 +100,8 @@ The [release workflow](.github/workflows/build-apk.yml) builds separate APKs for
 | --- | --- |
 | [android/app](android/app/) | Kotlin UI built with Jetpack Compose and Mochi Compose, scanning, image export and home screen widgets |
 | [android/shared](android/shared/) | Kotlin Multiplatform code for song data, scores, Rating, backups and platform integrations |
-| [ios](ios/) | SwiftUI project scaffold |
-| [scripts/profile_versions.py](scripts/profile_versions.py) | Refreshes offline version metadata from the two games’ static bundles |
+| [ios](ios/) | SwiftUI client using the shared module for song data, scores, and Rating |
+| [scripts/profile_versions.py](scripts/profile_versions.py) | Refreshes offline version metadata from the maimaid and chunithmd static bundles |
 
 ## Credits and license
 
