@@ -1111,6 +1111,9 @@
     <string name="ongeki_tolerance">各項獨立計算，其餘均按滿分計，不可相加。DAMAGE 僅按扣分計算，不考慮生命值和彈幕數量。</string>
     <string name="ongeki_score_rating">分數 → 得分</string>
     <string name="rec_balanced">綜合推薦</string>
+    <string name="rec_direct">直接漲分</string>
+    <string name="rec_remaining">距離下一檔還需累計 %1$s 單曲 Rating</string>
+    <string name="rec_no_direct">本組暫無能直接漲分的譜面，切換到綜合推薦可查看累計漲分目標。</string>
     <string name="rec_gain">預計提升最高</string>
     <string name="rec_nearest">距離目標最近</string>
     <string name="rec_missing_ps">未記錄白金分</string>

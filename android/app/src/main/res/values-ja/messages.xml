@@ -1111,6 +1111,9 @@
     <string name="ongeki_tolerance">各項目は他がすべて理論値の場合の上限です。合算できません。DAMAGE はライフと弾数を考慮しません。</string>
     <string name="ongeki_score_rating">スコア → Rating</string>
     <string name="rec_balanced">おすすめ順</string>
+    <string name="rec_direct">即上昇</string>
+    <string name="rec_remaining">次の段階まで単曲レートが合計あと %1$s 必要です。</string>
+    <string name="rec_no_direct">このグループに1曲で表示レートが上がる譜面はありません。おすすめ順で少しずつ上げられる目標を確認できます。</string>
     <string name="rec_gain">上昇量順</string>
     <string name="rec_nearest">目標までの差が小さい順</string>
     <string name="rec_missing_ps">プラチナスコア未記録</string>

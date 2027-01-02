@@ -53,6 +53,7 @@ internal fun RecommendationPage(
     val game = profile.game
     val settings = requireNotNull(LocalBestPreferences.current).settings
     val ongeki = game == Game.ONGEKI
+    val chuni = game == Game.CHUNITHM
     var order by rememberSaveable(profile.id) { mutableStateOf(RecommendationOrder.Balanced) }
     var sorting by remember { mutableStateOf(false) }
     val result = key(profile, catalog, history, settings.old, settings.recent, order) {
@@ -71,7 +72,7 @@ internal fun RecommendationPage(
     val entries = when (tab) { 2 -> result?.platinum; 1 -> result?.old; else -> result?.recent }
     val missing = if (tab == 2) result?.missingPlatinum.orEmpty() else emptyList()
     LaunchedEffect(order) {
-        if (ongeki) {
+        if (ongeki || chuni) {
             recent.requestScrollToItem(0)
             old.requestScrollToItem(0)
             platinum.requestScrollToItem(0)
@@ -81,14 +82,19 @@ internal fun RecommendationPage(
         appString(R.string.text_rating_targets), navigationIcon = { MochiBackButton(onClick = back) },
         listState = when (tab) { 2 -> platinum; 1 -> old; else -> recent }, contentSpacing = 10.dp,
         actions = {
-            if (ongeki) MochiBarGroup {
-                val labels = listOf(R.string.rec_balanced, R.string.rec_gain, R.string.rec_nearest)
+            if (ongeki || chuni) MochiBarGroup {
+                val choices = buildList {
+                    add(RecommendationOrder.Balanced to R.string.rec_balanced)
+                    add(RecommendationOrder.Nearest to R.string.rec_nearest)
+                    if (ongeki) add(RecommendationOrder.Gain to R.string.rec_gain)
+                    add(RecommendationOrder.Direct to R.string.rec_direct)
+                }
                 MochiBarGroupDropdownItem(
                     expanded = sorting, onExpandedChange = { sorting = it },
-                    items = labels.mapIndexed { index, label ->
-                        MochiItem(appString(label), checked = index == order.ordinal)
+                    items = choices.map { (choice, label) ->
+                        MochiItem(appString(label), checked = choice == order)
                     }.toPersistentList(),
-                    onItemClick = { order = RecommendationOrder.entries[it]; sorting = false },
+                    onItemClick = { order = choices[it].first; sorting = false },
                 ) { Symbol("arrow-down-wide-narrow", label = appString(R.string.text_sort)) }
             }
         },
@@ -100,6 +106,9 @@ internal fun RecommendationPage(
             }
             return@RhymesLazyPage
         }
+        result?.progress?.let { progress ->
+            item("progress") { RatingProgress(progress) }
+        }
         item("tabs") {
             val tabs = persistentListOf(appString(R.string.best50_export_new_title), appString(R.string.best50_export_old_title))
             MochiSegmentedControl(tab, { tab = it }, if (ongeki) tabs.add(appString(R.string.best_platinum_score)) else tabs,
@@ -109,7 +118,11 @@ internal fun RecommendationPage(
             entries == null -> item { MochiProgressBar(modifier = Modifier.fillMaxWidth()) }
             entries.isEmpty() && missing.isEmpty() -> item {
                 MochiEmptyState(appString(R.string.text_no_rating_gains_available), Modifier.fillMaxWidth().padding(top = 48.dp),
-                    message = appString(if (ongeki) R.string.rec_no_gain else R.string.text_no_target_ranks_in_this_group_would),
+                    message = appString(when {
+                        game == Game.MAIMAI -> R.string.text_no_target_ranks_in_this_group_would
+                        order == RecommendationOrder.Direct -> R.string.rec_no_direct
+                        else -> R.string.rec_no_gain
+                    }),
                     icon = { Symbol("trending-up", size = 42) })
             }
             else -> {
@@ -124,6 +137,36 @@ internal fun RecommendationPage(
             }
         }
     }
+}
+
+@Composable
+private fun RatingProgress(progress: RecommendationProgress) {
+    val ongeki = progress.game == Game.ONGEKI
+    val colors = MochiTheme.colorScheme
+    val type = MochiTheme.textStyles
+    MochiSurface(Modifier.fillMaxWidth(), shape = MochiRoundedRectangle(16.dp), color = MochiDefaults.groupedContainer()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProgressRating(progress.game, progress.current, Modifier.weight(1f, fill = false))
+                    Text("→", style = type.navTitle, color = colors.onSurfaceVariant)
+                    ProgressRating(progress.game, progress.next, Modifier.weight(1f, fill = false))
+                }
+                Text("${progress.percent}%", style = type.subhead, color = colors.onSurfaceVariant)
+            }
+            MochiProgressBar(progress.fraction, Modifier.fillMaxWidth(), height = 7.dp)
+            Text(appString(R.string.rec_remaining, (if (ongeki) "%.3f" else "%.4f").format(Locale.ROOT, progress.needed)),
+                style = type.footnote, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ProgressRating(game: Game, rating: Double, modifier: Modifier) {
+    Text((if (game == Game.ONGEKI) "%.5f" else "%.4f").format(Locale.ROOT, rating), modifier, maxLines = 1, minFontScale = .7f,
+        style = MochiTheme.textStyles.navTitle.copy(brush = ratingBrush(game, rating),
+            fontSize = 21.sp, fontWeight = FontWeight.Black))
 }
 
 private fun LazyListScope.recommendationRows(
@@ -155,7 +198,7 @@ private fun RecommendationCard(
     val gain = remember(entry) {
         when {
             mai -> "+${entry.gain.toInt()}"
-            goal != null -> "+%.3f".format(Locale.ROOT, entry.gain)
+            goal != null -> java.text.DecimalFormat("+0.000##", java.text.DecimalFormatSymbols(Locale.ROOT)).format(entry.gain)
             entry.gain < 0.01 -> "+%.5f".format(Locale.ROOT, entry.gain).trimEnd('0')
             else -> "+%.2f".format(Locale.ROOT, entry.gain)
         }
@@ -196,11 +239,10 @@ private fun RecommendationCard(
                         } else if (colors.isDark) Color(0xFF64B5F6) else Color(0xFF1976D2)
                         ScoreBadge(if (dx) "DX" else "STD", tint)
                     }
-                    val rank = entry.targetName
-                    val target = rank.toIntOrNull()?.let { "%,d".format(Locale.ROOT, it) } ?: rank
-                    val tint = if (goal?.platinum == true) dxStarTint(goal.targetStars) else rankTint(goal?.colorRank ?: rank)
+                    val target = entry.targetName.toIntOrNull()?.let { "%,d".format(Locale.ROOT, it) } ?: entry.targetName
+                    val tint = if (goal?.platinum == true) dxStarTint(goal.targetStars) else rankTint(entry.colorRank)
                     ScoreBadge(appString(if (mai) R.string.text_target else R.string.text_target_detail, target), tint)
-                    goal?.gap?.let { ScoreBadge("+%,d".format(Locale.ROOT, it), colors.onSurfaceVariant) }
+                    (entry.chuniTarget?.gap ?: goal?.gap)?.let { ScoreBadge("+%,d".format(Locale.ROOT, it), colors.onSurfaceVariant) }
                     if (goal?.platinum == true && goal.gap == null)
                         goal.targetScore?.let { ScoreBadge(it.toString(), colors.onSurfaceVariant) }
                 }
@@ -211,6 +253,10 @@ private fun RecommendationCard(
                 Text(gain, style = type.navTitle.copy(brush = brush, fontSize = 21.sp, fontWeight = FontWeight.Black),
                     maxLines = 1)
                 Text(level, style = type.footnote, color = colors.onSurfaceVariant)
+                if (entry.direct) {
+                    Spacer(Modifier.height(3.dp))
+                    ScoreBadge(appString(R.string.rec_direct), colors.primary)
+                }
             }
         }
     }

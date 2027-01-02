@@ -1090,6 +1090,9 @@
     <string name="ongeki_tolerance">各项独立计算，其余均按满分计，不可相加。DAMAGE 仅按扣分计算，不考虑生命值和弹幕数量。</string>
     <string name="ongeki_score_rating">分数 → 得分</string>
     <string name="rec_balanced">综合推荐</string>
+    <string name="rec_direct">直接涨分</string>
+    <string name="rec_remaining">距离下一档还需累计 %1$s 单曲 Rating</string>
+    <string name="rec_no_direct">本组暂无能直接涨分的谱面，切换到综合推荐可查看累计涨分目标。</string>
     <string name="rec_gain">预计涨分最高</string>
     <string name="rec_nearest">距离目标最近</string>
     <string name="rec_missing_ps">未录入白金分</string>

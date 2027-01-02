@@ -1111,6 +1111,9 @@
     <string name="ongeki_tolerance">Each limit assumes a perfect result otherwise. Do not add them together. DAMAGE ignores life and the number of bullets.</string>
     <string name="ongeki_score_rating">Score → Rating</string>
     <string name="rec_balanced">Recommended</string>
+    <string name="rec_direct">Instant gain</string>
+    <string name="rec_remaining">Earn %1$s more in combined chart Rating to reach the next step.</string>
+    <string name="rec_no_direct">No single chart can raise your displayed Rating in this group. Switch to Recommended for smaller gains.</string>
     <string name="rec_gain">Highest gain</string>
     <string name="rec_nearest">Closest to target</string>
     <string name="rec_missing_ps">No platinum score recorded</string>
