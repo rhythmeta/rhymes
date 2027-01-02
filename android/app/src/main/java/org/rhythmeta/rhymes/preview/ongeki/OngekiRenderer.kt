@@ -649,6 +649,14 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         if (flight.aimed) (hit-t)*aimRate*flight.speed
         else rawDepth(hit,pattern)*flight.speed
 
+    private class DrawShot(val index: Int) {
+        var depth = 0f
+        var cameraDepth = 0f
+    }
+    private val shotCache = arrayOfNulls<DrawShot>(field.shots.size)
+    private val shotOrder = ArrayList<DrawShot>()
+    private val farFirst = compareByDescending<DrawShot> { it.cameraDepth }
+
     private fun projectiles(c: Canvas, t: Float) {
         // Palette speeds can be much slower than the chart. PLR travels in
         // real time while FIX follows stops and reversals.
@@ -673,18 +681,34 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             image(c,"nt_bell_02",p.x,p.y,56*p.k,56*p.k,(155+55*sin(t*.012f)).toInt())
             paint.xfermode=null
         }
+        shotOrder.clear()
         for (i in field.shots.lastAt(end) { it.t } downTo 0) {
             val b=field.shots[i]
             if (b.t<t-8/.06f) break
             val f=b.flight
             val d=flightDepth(b.t,f,t,b.pattern)
-            if (d !in -.12f..1f) continue
+            if (d !in -.12f..1f || (b.t<t && d>0f)) continue
+            // ShellNoteCore moves each model toward the camera and scales it
+            // by the same factor. Only the depth order changes on screen.
+            val factor=when (b.strength) { "NML" -> .8f; "STR" -> .825f; else -> .85f }
+            val item=shotCache[i] ?: DrawShot(i).also { shotCache[i]=it }
+            item.depth=d
+            item.cameraDepth=(8.5f+32.5f*d)*factor
+            shotOrder.add(item)
+        }
+        shotOrder.sortWith(farFirst)
+        for (item in shotOrder) {
+            val i=item.index
+            val b=field.shots[i]
+            val f=b.flight
+            val d=item.depth
             val hit=field.impact(b.x,b.t,f)+b.jitter
             val from=field.origin(b.x,b.t,f,rate,b.pattern)
             val x=hit+(from-hit)*d
-            val p=project(x,d,.3f)
-            val size=b.size*p.k
             if (f.shape=="CIR") {
+                val p=project(x,d,.3f)
+                val size=b.size*p.k
+                if (p.x < -30*size || p.x > VIEW_WIDTH+30*size) continue
                 if (b.sprite=="nt_mine_blk") {
                     image(c,"nt_mine_blk_core_inside",p.x,p.y,38*size,38*size)
                     image(c,"nt_mine_blk_glow_dark",p.x,p.y,60*size,60*size)
@@ -707,17 +731,28 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
                     paint.colorFilter=null
                 }
             } else {
-                // Project both ends of the elongated mine at their own depths.
+                // Invert the baked mesh UV scale (pack_ongeki_android.py),
+                // then rotate all four corners in the playfield plane.
                 val angle=atan2((from-hit)*1.3f,325f)
-                val z=cos(angle)*b.size/32.5f
-                val dx=sin(angle)*10*b.size
-                val near=project(x-dx,d-z,.3f)
-                val far=project(x+dx,d+z,.3f)
-                val w=UNIT*10*b.size/.92f
-                strip(c,b.sprite,far,near,w)
-                paint.xfermode=plus
-                strip(c,b.sprite+"_light",far,near,w,alpha=155)
-                paint.xfermode=null
+                val sx=sin(angle)
+                val sz=cos(angle)
+                val halfW=b.size/.92f
+                val halfL=b.size/.84f
+                fun corner(index: Int, across: Float, along: Float) {
+                    val p=project(x+10f*(along*sx+across*sz),d+(along*sz-across*sx)/32.5f,.3f)
+                    dst[index]=p.x
+                    dst[index+1]=p.y
+                }
+                corner(0,-halfW,halfL)
+                corner(2,halfW,halfL)
+                corner(4,halfW,-halfL)
+                corner(6,-halfW,-halfL)
+                art[b.sprite]?.let { quad(c,it,255) }
+                art[b.sprite+"_light"]?.let {
+                    paint.xfermode=plus
+                    quad(c,it,155)
+                    paint.xfermode=null
+                }
             }
         }
     }
