@@ -31,6 +31,7 @@ final class RecommendationStore {
     private(set) var error: String?
     private(set) var platinum: [Recommendation] = []
     private(set) var missingPlatinum: [Recommendation] = []
+    private(set) var progress: RecommendationProgress?
     var visible = [10, 10, 10, 10]
 
     func ready(for request: Request) -> Bool { loaded == request }
@@ -50,6 +51,7 @@ final class RecommendationStore {
             old = result.old
             platinum = result.platinum
             missingPlatinum = result.missingPlatinum
+            progress = result.progress
             visible = [10, 10, 10, 10]
             loaded = request
         } catch {

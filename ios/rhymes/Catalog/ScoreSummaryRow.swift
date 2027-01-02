@@ -11,6 +11,7 @@ struct ScoreSummaryRow<Badges: View>: View {
     let rating: Double
     let constant: Double
     var gain: Double? = nil
+    var valueBadge: String? = nil
     @ViewBuilder let badges: () -> Badges
 
     var body: some View {
@@ -18,6 +19,9 @@ struct ScoreSummaryRow<Badges: View>: View {
                       current: current, missingScore: L10n.text("未游玩"), badges: badges) {
             RatingValue(game: game, value: rating, size: 18, single: true, gain: gain)
             Text(L10n.format("定数 @1", String(format: "%.1f", constant))).font(.system(size: 11)).foregroundStyle(.secondary)
+            if let valueBadge {
+                ScoreTintBadge(text: valueBadge, tint: .accentColor, font: .caption2.bold())
+            }
         }
     }
 }

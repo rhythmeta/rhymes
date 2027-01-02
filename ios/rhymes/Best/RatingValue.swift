@@ -9,15 +9,16 @@ struct RatingValue: View {
     var single = false
     var gain: Double? = nil
     var colorRating: Double? = nil
+    var fractionDigits: Int? = nil
 
     private var label: String {
         if let gain {
             if game == .maimai { return "+\(Int(gain))" }
-            if game == .ongeki { return String(format: "+%.3f", gain) }
-            let digits = gain < 0.01 ? 2...5 : 2...2
+            let digits = game == .ongeki ? 3...5 : (gain < 0.01 ? 2...5 : 2...2)
             return "+" + gain.formatted(.number.precision(.fractionLength(digits)))
         }
-        return value.formatted(.number.grouping(.never).precision(.fractionLength(game == .maimai ? 0 : game == .ongeki ? 3 : 2)))
+        let digits = fractionDigits ?? (game == .maimai ? 0 : game == .ongeki ? 3 : 2)
+        return value.formatted(.number.grouping(.never).precision(.fractionLength(digits)))
     }
 
     var body: some View {

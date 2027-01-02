@@ -1032,6 +1032,9 @@
 "text_this_feature_is_not_yet_available_in" = "This feature is not yet available in rhymes.";
 "记录成绩后再导出 Best 110" = "Record scores before exporting Best 110";
 "综合推荐" = "Recommended";
+"直接涨分" = "Instant gain";
+"距离下一档还需累计 @1 单曲 Rating" = "Earn @1 more in combined chart Rating to reach the next step.";
+"本组暂无能直接涨分的谱面，切换到综合推荐可查看累计涨分目标。" = "No single chart can raise your displayed Rating in this group. Switch to Recommended for smaller gains.";
 "预计涨分最高" = "Highest gain";
 "距离目标最近" = "Closest to target";
 "未录入白金分" = "No platinum score recorded";

@@ -8,6 +8,7 @@ struct RecommendationPage: View {
     @State private var group = 0
     @State private var order = 0
     private var ongeki: Bool { player.game == .ongeki }
+    private var chuni: Bool { player.game == .chunithm }
 
     var body: some View {
         Group {
@@ -20,13 +21,14 @@ struct RecommendationPage: View {
         .navigationTitle("吃分推荐")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            if ongeki {
+            if ongeki || chuni {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu(L10n.text("排序"), systemImage: "arrow.up.arrow.down") {
                         Picker("排序", selection: $order) {
                             Text("综合推荐").tag(0)
-                            Text("预计涨分最高").tag(1)
-                            Text("距离目标最近").tag(2)
+                            Text("距离目标最近").tag(1)
+                            if ongeki { Text("预计涨分最高").tag(3) }
+                            Text("直接涨分").tag(2)
                         }
                     }.tint(.primary)
                 }
@@ -34,10 +36,21 @@ struct RecommendationPage: View {
         }
     }
 
+    private var emptyDescription: Text {
+        if order == 2 {
+            return Text("本组暂无能直接涨分的谱面，切换到综合推荐可查看累计涨分目标。")
+        }
+        if chuni || ongeki { return Text("当前分组没有能提高 Rating 的目标。") }
+        return Text("你的 B50 数据不足，或当前没有明显的可吃分歌曲。")
+    }
+
     private func recommendations(_ request: RecommendationStore.Request) -> some View {
         let entries = [model.recent, model.old, model.platinum][group]
         let missing = group == 2 ? model.missingPlatinum : []
         return List {
+            if model.ready(for: request), model.error == nil, let progress = model.progress {
+                Section { RatingProgressCard(progress: progress) }
+            }
             Section {
                 Picker("曲目分组", selection: $group) {
                     Text("新曲").tag(0)
@@ -58,7 +71,7 @@ struct RecommendationPage: View {
                     .listRowBackground(Color.clear)
                 } else if entries.isEmpty && missing.isEmpty {
                     ContentUnavailableView(L10n.text("暂无推荐"), systemImage: "sparkles",
-                        description: ongeki ? Text("当前分组没有能提高 Rating 的目标。") : Text("你的 B50 数据不足，或当前没有明显的可吃分歌曲。"))
+                        description: emptyDescription)
                         .frame(maxWidth: .infinity, minHeight: 320)
                         .listRowBackground(Color.clear)
                 } else {
@@ -90,5 +103,29 @@ struct RecommendationPage: View {
                 .id(visible * 4 + section)
                 .onAppear { model.visible[section] = min(visible + 10, entries.count) }
         }
+    }
+}
+
+private struct RatingProgressCard: View {
+    let progress: RecommendationProgress
+    private var digits: Int { progress.game == .ongeki ? 5 : 4 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                RatingValue(game: progress.game, value: progress.current, size: 21, fractionDigits: digits)
+                Image(systemName: "arrow.right").font(.subheadline.bold()).foregroundStyle(.secondary)
+                RatingValue(game: progress.game, value: progress.next, size: 21, fractionDigits: digits)
+                Spacer(minLength: 0)
+                Text(verbatim: "\(progress.percent)%").font(.subheadline).foregroundStyle(.secondary)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
+            ProgressView(value: Double(progress.fraction))
+            Text(L10n.format("距离下一档还需累计 @1 单曲 Rating",
+                             progress.needed.formatted(.number.precision(.fractionLength(progress.game == .ongeki ? 3 : 4)))))
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 }
