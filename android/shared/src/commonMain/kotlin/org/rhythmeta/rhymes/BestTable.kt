@@ -141,9 +141,8 @@ internal class OngekiStandings(
     val best: Best, val season: OngekiSeason, val totalMillis: Int,
     val platinumFloor: Int, val records: Map<String, Play>,
 ) {
-    // Keep the remainder until after replacing a slot. Rounding each gain separately loses it.
-    fun gainMillis(before: Int, after: Int): Int =
-        (totalMillis - before + after) / 50 - totalMillis / 50
+    // B50, N10 and P50 all contribute to the same total, with a fixed divisor of 50.
+    val progress = RecommendationProgress(Game.ONGEKI, totalMillis, 50)
 }
 
 internal fun BestSettings.ongekiStandings(
