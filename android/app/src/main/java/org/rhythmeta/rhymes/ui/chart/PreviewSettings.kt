@@ -44,6 +44,7 @@ internal class PreviewOptions(context: Context, game: Game) {
     }.getOrDefault(ChartPreviewSettings()).let { it.copy(hiSpeed = it.hiSpeed.quarterSpeed()) })
     var c by mutableStateOf(prefs.getString(settingsKey, null)?.let { PreviewSettings.decode(it) } ?: PreviewSettings(judgePosition = if (ongeki) 2 else 0))
     var ongekiSpeed by mutableFloatStateOf(prefs.getFloat("ongekiSpeed", 10f).coerceIn(1f, 20f))
+    var stealthField by mutableStateOf(ongeki && prefs.getBoolean("ongekiStealthField", false))
     var muted by mutableStateOf(false)
     val speed get() = if (mai) m.playbackSpeed.toFloat() else c.rate
     val keep get() = if (mai) m.alwaysKeepHiSpeed else c.keepSpeed
@@ -53,7 +54,10 @@ internal class PreviewOptions(context: Context, game: Game) {
         val edit = prefs.edit()
         if (mai) edit.putString("mai", Json.encodeToString(ChartPreviewSettings.serializer(), m))
         else edit.putString(settingsKey, c.encode())
-        if (ongeki) edit.putFloat("ongekiSpeed", ongekiSpeed)
+        if (ongeki) {
+            edit.putFloat("ongekiSpeed", ongekiSpeed)
+            edit.putBoolean("ongekiStealthField", stealthField)
+        }
         edit.apply()
     }
 }
@@ -119,6 +123,7 @@ internal fun PreviewOptions.InlineSettings() {
                 Toggle(appString(R.string.text_break_counter), m.showBreakCount) { m = m.copy(showBreakCount = it) }
             } else {
                 Toggle(appString(R.string.text_mirror_detail), c.mirror) { c = c.copy(mirror = it) }
+                if (ongeki) Toggle(appString(R.string.text_stealth_field), stealthField) { stealthField = it }
                 Toggle(appString(R.string.text_judgments), c.showJudge) { c = c.copy(showJudge = it) }
                 Toggle(appString(R.string.text_hit_effects_detail), c.showHitEffects) { c = c.copy(showHitEffects = it) }
                 OptionRow(appString(R.string.text_judgment_position), null, listOf(appString(R.string.text_low),appString(R.string.text_middle),appString(R.string.text_high),appString(R.string.text_top)), c.judgePosition) { c = c.copy(judgePosition = it) }

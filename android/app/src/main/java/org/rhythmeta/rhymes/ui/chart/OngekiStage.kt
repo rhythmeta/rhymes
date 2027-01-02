@@ -51,7 +51,7 @@ internal fun OngekiStage(data: PreviewData.Ongeki, clock: PreviewPlayback, optio
             drawIntoCanvas {
                 renderer.draw(it.nativeCanvas, size.width, size.height, clock.position.toFloat(),
                     speed, settings.speedScale(rate), settings.mirror,
-                    settings.showHitEffects, settings.showJudge, settings.judgePosition)
+                    settings.showHitEffects, settings.showJudge, settings.judgePosition, options.stealthField)
             }
         }
     } else {

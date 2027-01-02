@@ -210,7 +210,7 @@ internal fun ChartPreviewPage(profile: Profile, rating: Double, song: CatalogSon
     val engine = rememberPreviewEngine(game, track)
     val clock = remember(data, engine) { data?.let { PreviewPlayback(it, engine) } }
     if (!artError) clock?.Bind(options, repository)
-    LaunchedEffect(options.m, options.c, options.ongekiSpeed) { options.save() }
+    LaunchedEffect(options.m, options.c, options.ongekiSpeed, options.stealthField) { options.save() }
 
     if (full && clock != null && !artError) {
         Fullscreen(options.ongeki, { full = false }) {

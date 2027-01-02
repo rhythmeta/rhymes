@@ -572,6 +572,7 @@
     <string name="text_in_canvas_counters">"画面内カウント"</string>
     <string name="text_combo_counter">"画面内コンボ数"</string>
     <string name="text_break_counter">"画面内 BREAK 数"</string>
+    <string name="text_stealth_field">"ステルスフィールド"</string>
     <string name="text_mirror_detail">"ミラー"</string>
     <string name="text_judgments">"判定表示"</string>
     <string name="text_hit_effects_detail">"タップエフェクト"</string>

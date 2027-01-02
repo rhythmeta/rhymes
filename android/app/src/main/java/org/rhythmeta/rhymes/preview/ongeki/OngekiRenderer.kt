@@ -239,7 +239,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         }
     }
 
-    private fun ground(c: Canvas,t: Float,end: Float) {
+    private fun ground(c: Canvas,t: Float,end: Float,stealthField: Boolean) {
         paint.color=Color.WHITE
         paint.shader=floor
         c.drawRect(0f,356f,608f,906f,paint)
@@ -254,7 +254,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             line(c,project(side*24f,1f),project(side*24f,-.047f),0xbbbaf4ff.toInt(),1.3f)
             line(c,post,post.copy(y=post.y-69),0xbaffdd7a.toInt(),1f)
         }
-        playfield(c,t,end)
+        if (!stealthField) playfield(c,t,end)
         strip(c,"fd_charaline",project(0f,0f),project(0f,-.04614f),24*UNIT,alpha=146)
         strip(c,"fd_charazone",project(0f,-.043f),project(0f,-.04614f),24*UNIT,alpha=210)
         for (i in data.chart.firstBarAfter(Math.nextDown(t)) until data.chart.bars.size) {
@@ -452,7 +452,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
     }
 
     fun draw(c: Canvas,width: Float,height: Float,t: Float,speed: Float,scale: Float,mirror: Boolean,
-             effects: Boolean, showJudge: Boolean, judgePosition: Int) {
+             effects: Boolean, showJudge: Boolean, judgePosition: Int, stealthField: Boolean) {
         c.save()
         c.scale(width/VIEW_WIDTH,height/VIEW_HEIGHT)
         paint.color=Color.WHITE
@@ -479,7 +479,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         fun limit(pattern: Int) = if (pattern == 0) end else field.visibleUntil(t,span,pattern)
         c.save()
         c.clipRect(0f,356f,608f,906f)
-        ground(c,t,end)
+        ground(c,t,end,stealthField)
         // Only blend the scenery and track. Keep approaching keys fully legible.
         paint.color=Color.WHITE
         paint.shader=horizon
