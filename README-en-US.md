@@ -28,7 +28,7 @@ During manual and automatic checks, rhymes queries ip.sb and, if necessary, ipwh
 1. Go to **Settings → Profiles** and choose a game and server (Japan, International or China). You can create multiple profiles for the same game. A profile’s game is fixed once you create it.
 2. Open **Settings → Game data → Song library** and download the library for your game. By default, you’ll see only songs playable on your server. Enable **Show unplayable songs** in the filters to browse charts from other regions.
 3. In **Songs**, search by title, artist or alias. Open a chart to enter a score manually, use **Scan** to read a photo, or go to **Settings → Score Sync** to import scores in bulk.
-4. Return to **Home** to see your Rating and Best 50. Open **Rating targets** to compare current scores, target ranks and potential gains.
+4. Return to **Home** to see your Rating and Best 50. Open **Rating targets** to compare current scores and potential gains. Targets appear as ranks in maimai and scores in CHUNITHM.
 
 Already have a cloud backup from either previous app? Once you have the song library, you can [transfer your profiles and scores](#migrating-from-the-previous-apps).
 
