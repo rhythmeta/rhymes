@@ -132,8 +132,8 @@
 "community.alias.status.voting" = "投票中";
 "community.alias.submit.success" = "別名を投稿しました。現在の公開投票に追加されました。";
 "filter.done" = "完了";
-"maimai DX 与 CHUNITHM 的随身助手" = "maimai DX と CHUNITHM のお供に";
-"maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。" = "maimai DX と CHUNITHM のお供に。\n複数のプロフィールをひとつのアプリで管理。";
+"maimai DX、CHUNITHM 和 ONGEKI 的随身成绩本" = "maimai DX・CHUNITHM・ONGEKI のスコア帳";
+"maimai DX · CHUNITHM · ONGEKI\n在一个应用里查谱面、记成绩、管理档案。" = "maimai DX · CHUNITHM · ONGEKI\n譜面の検索もスコアの記録もプロフィールの管理も、ひとつのアプリで。";
 "plate.menu.version" = "バージョン";
 "profile.edit.cancel" = "キャンセル";
 "rhymes 和第三方依赖的许可协议" = "rhymes と依存ライブラリのライセンス";

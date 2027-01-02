@@ -1,6 +1,6 @@
 <resources>
     <string name="text_about">"About"</string>
-    <string name="text_a_companion_app_for_maimai_dx_and">"A companion app for maimai DX and CHUNITHM."</string>
+    <string name="about_scorebook">"A pocket scorebook for maimai DX, CHUNITHM, and ONGEKI"</string>
     <string name="auto_check_updates">Automatically check for updates</string>
     <string name="auto_check_updates_detail">Check once at startup and show a prompt if an update is available</string>
     <string name="text_check_for_updates">"Check for updates"</string>

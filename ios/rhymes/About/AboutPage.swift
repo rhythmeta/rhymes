@@ -85,7 +85,7 @@ struct AboutPage: View {
             Text(Self.version).font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Color.indigo, in: .capsule)
-            Text("maimai DX 与 CHUNITHM 的随身助手")
+            Text("maimai DX、CHUNITHM 和 ONGEKI 的随身成绩本")
                 .font(.subheadline).foregroundStyle(.secondary).padding(.top, 4)
             if let history = URL(string: project + "/commits/main/ios/") {
                 Link(destination: history) {

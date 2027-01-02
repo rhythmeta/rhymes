@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
@@ -102,7 +103,7 @@ internal fun AboutPage(updates: NightlyUpdates, active: Boolean, check: () -> Un
                 modifier = Modifier.padding(top = 10.dp)
                     .background(MochiTheme.colorScheme.primary, MochiCapsule)
                     .padding(horizontal = 12.dp, vertical = 4.dp))
-            Text(appString(R.string.text_a_companion_app_for_maimai_dx_and), style = MochiTheme.textStyles.subhead,
+            Text(appString(R.string.about_scorebook), style = MochiTheme.textStyles.subhead.copy(textAlign = TextAlign.Center),
                 color = MochiTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
             UpdateButton(check)
         }

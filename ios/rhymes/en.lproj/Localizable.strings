@@ -132,8 +132,8 @@
 "community.alias.status.voting" = "Voting";
 "community.alias.submit.success" = "Alias submitted and entered the current voting board.";
 "filter.done" = "Done";
-"maimai DX 与 CHUNITHM 的随身助手" = "Your companion for maimai DX and CHUNITHM";
-"maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。" = "Your companion for maimai DX and CHUNITHM.\nManage all your player profiles in one app.";
+"maimai DX、CHUNITHM 和 ONGEKI 的随身成绩本" = "A pocket scorebook for maimai DX, CHUNITHM, and ONGEKI";
+"maimai DX · CHUNITHM · ONGEKI\n在一个应用里查谱面、记成绩、管理档案。" = "maimai DX · CHUNITHM · ONGEKI\nBrowse charts, log scores, and manage your profiles in one app.";
 "plate.menu.version" = "Version";
 "profile.edit.cancel" = "Cancel";
 "rhymes 和第三方依赖的许可协议" = "Licenses for rhymes and its dependencies";

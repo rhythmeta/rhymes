@@ -11,14 +11,24 @@ struct Onboarding: View {
     @State private var demo = 0
     private static let players = [
         Profile(id: "mai", name: "Sora", game: .maimai, server: .intl, title: "maimai DX", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false),
-        Profile(id: "chuni", name: "Yuki", game: .chunithm, server: .jp, title: "CHUNITHM", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false)
+        Profile(id: "chuni", name: "Yuki", game: .chunithm, server: .jp, title: "CHUNITHM", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false),
+        Profile(id: "ongeki", name: "Hana", game: .ongeki, server: .jp, title: "ONGEKI", gameVersion: nil, avatarFile: nil, sourceId: nil, createdAt: 0, trophyId: nil, previewAppearance: nil, showJapaneseVersions: false, showJapaneseDates: false)
     ]
 
     var body: some View {
         // Keep the switcher overlay outside the pager so it covers the entire tour.
         HomeProfileSwitcher(player: Self.players[demo], profiles: Self.players,
-                            rating: { $0.game == .maimai ? 14852 : 15.62 },
-                            selectProfile: { demo = $0.game == .maimai ? 0 : 1 }) { card in
+                            rating: { profile in
+                                switch profile.game {
+                                case .maimai: 14852
+                                case .chunithm: 15.62
+                                case .ongeki: 17.523
+                                default: nil
+                                }
+                            },
+                            selectProfile: { player in
+                                if let index = Self.players.firstIndex(where: { $0.id == player.id }) { demo = index }
+                            }) { card in
             tour(profileCard: card)
         }
     }
@@ -43,7 +53,7 @@ struct Onboarding: View {
                 }
             }.buttonStyle(.plain).padding(.horizontal, 16).frame(minHeight: 56)
             TabView(selection: $step) {
-                page("rhymes", L10n.text("maimai DX 和 CHUNITHM 的随身助手。\n一个应用，管理多个玩家档案。")) {
+                page("rhymes", L10n.text("maimai DX · CHUNITHM · ONGEKI\n在一个应用里查谱面、记成绩、管理档案。")) {
                     Image("Brand").resizable().frame(width: 116, height: 116)
                         .clipShape(.rect(cornerRadius: 27)).shadow(color: .indigo.opacity(0.2), radius: 22, y: 12)
                 } content: { EmptyView() }.tag(0)

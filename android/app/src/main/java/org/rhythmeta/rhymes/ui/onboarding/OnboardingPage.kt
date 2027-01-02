@@ -52,10 +52,15 @@ import ui.feice.mochi.theme.MochiTheme
 private val players = listOf(
     Profile("demo-mai", "Sora", Game.MAIMAI, Server.INTL, "maimai DX"),
     Profile("demo-chuni", "Yuki", Game.CHUNITHM, Server.JP, "CHUNITHM"),
+    Profile("demo-ongeki", "Hana", Game.ONGEKI, Server.JP, "ONGEKI"),
 )
 
 private val demoBests = players.associateWith { player ->
-    Best(emptyList(), emptyList(), if (player.game == Game.MAIMAI) 14852.0 else 15.62)
+    Best(emptyList(), emptyList(), when (player.game) {
+        Game.MAIMAI -> 14852.0
+        Game.CHUNITHM -> 15.62
+        Game.ONGEKI -> 17.523
+    })
 }
 
 @Composable

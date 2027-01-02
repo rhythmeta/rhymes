@@ -3,7 +3,7 @@
     <string name="tour_next">"Continue"</string>
     <string name="tour_profiles">"Switch profiles to change games"</string>
     <string name="tour_switch">"Each profile has one game and server.\nTap the icon on the right or hold the card to choose another profile."</string>
-    <string name="tour_intro">"Your companion for maimai DX and CHUNITHM.\nManage all your player profiles in one app."</string>
+    <string name="tour_intro">"maimai DX · CHUNITHM · ONGEKI\nBrowse charts, log scores, and manage your profiles in one app."</string>
     <string name="tour_download">"Download what you need. Update later in Settings."</string>
     <string name="tour_features">"More features"</string>
     <string name="tour_swipe">"Swipe to explore rhymes."</string>
