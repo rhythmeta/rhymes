@@ -120,51 +120,83 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         }
     }
 
-    // ShapeData normalizes X and Z by different half-widths before joining
-    // segments. Keep the scratch vertices across frames for dense colorful lanes.
+    // Use one camera transform for the entire mesh. Fitting a homography to
+    // each sharp turn can put its perspective pole inside the texture.
+    private val plane = floatArrayOf(-24f,0f, 24f,0f, 24f,1f, -24f,1f)
+    private val mesh = FloatArray(12)
+
+    private fun projectRibbons(c: Canvas) {
+        for (i in plane.indices step 2) {
+            val p = project(plane[i],plane[i+1])
+            dst[i]=p.x
+            dst[i+1]=p.y
+        }
+        matrix.setPolyToPoly(plane,0,dst,0,4)
+        c.concat(matrix)
+    }
+
+    // Pin the texture's center stripe to the chart path even at a tight turn.
+    private fun meshRow(i: Int, x: Float, z: Float, dx: Float, dz: Float) {
+        mesh[i]=x+dx; mesh[i+1]=z+dz
+        mesh[i+2]=x; mesh[i+3]=z
+        mesh[i+4]=x-dx; mesh[i+5]=z-dz
+    }
+
     private var laneX = FloatArray(32)
     private var laneZ = FloatArray(32)
+    private var laneT = FloatArray(32)
     private var count = 0
 
-    private fun vertex(x: Float, z: Float) {
+    private fun vertex(x: Float, t: Float, pattern: Int) {
+        val z=rawDepth(t,pattern)
         if (count>0 && laneX[count-1]==x && laneZ[count-1]==z) return
         if (count==laneX.size) {
             laneX=laneX.copyOf(count*2)
             laneZ=laneZ.copyOf(count*2)
+            laneT=laneT.copyOf(count*2)
         }
         laneX[count]=x
         laneZ[count]=z
+        laneT[count]=t
         count++
     }
 
-    private fun ribbon(c: Canvas,lane: Lane,start: Float,end: Float,hold: Boolean,active: Boolean=false,
+    private fun ribbon(c: Canvas,lane: Lane,from: Float,until: Float,limit: Float,hold: Boolean,
                        pattern: Int = lane.pattern) {
+        if (from>limit) return
         val name = if (lane.type=="CL") art.colors.getOrNull(lane.colorId) ?: return
             else if (hold && !inPlayArea) "nt_linehold_blk"
             else (if (hold) "nt_linehold_" else "nt_line_")+lane.color(mirror)
         val tex = art[name] ?: return
-        val add = if (active && inPlayArea) art[name+"_add"] else null
-        // Include every corner at BOTH endpoints. A complete lane can be a
-        // horizontal stroke, with distinct X coordinates at one grid time.
+        val add = if (hold && from<=now && inPlayArea) art[name+"_add"] else null
+        // Both joins of the segment crossing judgment need their original
+        // neighbors. A moving endpoint would shrink the miter on every frame.
+        val breaks=field.breaks(pattern)
+        val start=if (from>=now) from else maxOf(from,
+            lane.nodes.getOrNull(lane.after(Math.nextDown(now))-2)?.t ?: from,
+            breaks.getOrNull(field.nextBreak(Math.nextDown(now),pattern)-2) ?: from)
+        val end=if (until<=limit) until else minOf(until,
+            lane.nodes.getOrNull(lane.after(limit)+1)?.t ?: until,
+            breaks.getOrNull(field.nextBreak(limit,pattern)+1) ?: until)
+        // Keep all corners at the same tick, including horizontal strokes.
         count=0
         var i=lane.after(Math.nextDown(start))
-        if (lane.nodes.getOrNull(i)?.t!=start) vertex(lane.x(start),rawDepth(start,pattern))
-        val breaks=field.breaks(pattern)
+        if (lane.nodes.getOrNull(i)?.t!=start) vertex(lane.x(start),start,pattern)
         var j=field.nextBreak(start,pattern)
         while (i<lane.nodes.size && lane.nodes[i].t<=end) {
             val node=lane.nodes[i++]
             while (j<breaks.size && breaks[j]<node.t) {
                 val at=breaks[j++]
-                vertex(lane.x(at),rawDepth(at,pattern))
+                vertex(lane.x(at),at,pattern)
             }
             if (breaks.getOrNull(j)==node.t) j++
-            vertex(node.x,rawDepth(node.t,pattern))
+            vertex(node.x,node.t,pattern)
         }
         while (j<breaks.size && breaks[j]<end) {
             val at=breaks[j++]
-            vertex(lane.x(at),rawDepth(at,pattern))
+            vertex(lane.x(at),at,pattern)
         }
-        if (lane.nodes.getOrNull(i-1)?.t!=end) vertex(lane.x(end),rawDepth(end,pattern))
+        if (lane.nodes.getOrNull(i-1)?.t!=end) vertex(lane.x(end),end,pattern)
         if (count<2) return
 
         // Game widths are 0.08 x 0.20 for lines, 0.60 x 0.60 for holds.
@@ -208,26 +240,33 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
                 }
                 val ad=laneZ[k-1]
                 val bd=laneZ[k]
-                if (min(ad,bd)<=1f && max(ad,bd)>=BOTTOM) {
-                    val a=ad.coerceIn(BOTTOM,1f)
+                if (laneT[k]>=now && min(ad,bd)<=1f && max(ad,bd)>=BOTTOM) {
+                    // Clip both edges by the same fraction. A stop can still
+                    // move sideways, so use chart time when depth is constant.
+                    val crossed=laneT[k-1]<now
+                    val a=if (crossed) 0f else ad.coerceIn(BOTTOM,1f)
                     val b=bd.coerceIn(BOTTOM,1f)
+                    val u=when {
+                        a!=ad -> (a-ad)/(bd-ad)
+                        crossed && ad==bd -> (now-laneT[k-1])/(laneT[k]-laneT[k-1])
+                        else -> 0f
+                    }
+                    val v=if (b==bd) 1f else (b-ad)/(bd-ad)
                     val x=laneX[k-1]
-                    val y=laneX[k]
-                    val left=if (a==ad) x else x+(y-x)*(a-ad)/(bd-ad)
-                    val right=if (b==bd) y else x+(y-x)*(b-ad)/(bd-ad)
-                    val al=project(left+ax*halfX,a+az*halfZ)
-                    val ar=project(left-ax*halfX,a-az*halfZ)
-                    val bl=project(right+bx*halfX,b+bz*halfZ)
-                    val br=project(right-bx*halfX,b-bz*halfZ)
-                    dst[0]=al.x; dst[1]=al.y
-                    dst[2]=ar.x; dst[3]=ar.y
-                    dst[4]=br.x; dst[5]=br.y
-                    dst[6]=bl.x; dst[7]=bl.y
-                    quad(c,tex,lane.opacity)
-                    if (add!=null) {
-                        paint.xfermode=plus
-                        quad(c,add,104)
-                        paint.xfermode=null
+                    val dx=laneX[k]-x
+                    if (u<v) {
+                        meshRow(0,x+dx*u,a,(ax+(bx-ax)*u)*halfX,(az+(bz-az)*u)*halfZ)
+                        meshRow(6,x+dx*v,b,(ax+(bx-ax)*v)*halfX,(az+(bz-az)*v)*halfZ)
+                        paint.color=Color.WHITE
+                        paint.alpha=lane.opacity
+                        c.drawBitmapMesh(tex,2,1,mesh,0,null,0,paint)
+                        if (add!=null) {
+                            paint.xfermode=plus
+                            paint.alpha=104
+                            c.drawBitmapMesh(add,2,1,mesh,0,null,0,paint)
+                            paint.xfermode=null
+                        }
+                        paint.alpha=255
                     }
                 }
                 ax=if (dot>-.9999f) bx else -vz
@@ -315,6 +354,12 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
                 val ar=project(edge(prev,1),a)
                 val bl=project(edge(at,-1,true),b)
                 val br=project(edge(at,1,true),b)
+                // The walls can coincide between playable sections. A closed
+                // strip has no surface and should leave no antialiased seam.
+                if (al.x==ar.x && bl.x==br.x) {
+                    prev=at
+                    continue
+                }
                 // Use the same winding on reversed sections so overlapping
                 // strips fill the field instead of punching holes through it.
                 path.moveTo(al.x,al.y)
@@ -487,12 +532,13 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
         paint.shader=nearFade
         c.drawRect(0f,820f,608f,906f,paint)
         paint.shader=null
+        c.save()
+        projectRibbons(c)
         for (index in laneEnds.lastAt(Math.nextDown(t)) { it }.coerceAtLeast(0) until ribbons.size) {
             val lane=ribbons[index]
             if (lane.start>noteEnd) break
             if (lane.end<t) continue
-            val stop = min(limit(lane.pattern),lane.end)
-            if (lane.start<=stop) ribbon(c,lane,max(t,lane.start),stop,false)
+            ribbon(c,lane,lane.start,lane.end,limit(lane.pattern),false)
         }
         visible.clear()
         stamps.clear()
@@ -505,8 +551,7 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             visible.add(n)
             val lane=n.lane
             if (n.end>n.t && n.end>t) {
-                val stop = limit(n.pattern)
-                if (n.t<stop) ribbon(c,lane,max(n.t,t),min(stop,n.end),true,n.t<=t,n.pattern)
+                if (n.t>t) ribbon(c,lane,n.t,n.end,limit(n.pattern),true,n.pattern)
                 val tail = rawDepth(n.end,n.pattern)
                 if (tail in -.04614f..1f) {
                     val model=when {
@@ -530,6 +575,13 @@ internal class OngekiRenderer(private val data: PreviewData.Ongeki, private val 
             }
             stamps.add(Stamp(project(n.x,head),name,n.flip,(inPlayArea || n.isFlick) && n.type.startsWith("C"),lane.side))
         }
+        // Independent scroll patterns can park several holds on top of one
+        // another. Keep the one being judged above the waiting bodies.
+        for (n in visible) {
+            if (n.t>t) break
+            if (n.end>t) ribbon(c,n.lane,n.t,n.end,limit(n.pattern),true,n.pattern)
+        }
+        c.restore()
         warnings.clear()
         for (lane in field.beams) {
             if (lane.start>t+750f) break
