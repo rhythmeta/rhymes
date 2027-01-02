@@ -7,14 +7,18 @@ struct PrintedCard: View {
     let card: OngekiCard
     let printed: Bool
     let foil: Bool
+    let settings: CardAppearance
+    let patches: [CardPatch]
     let toast: DetailToast
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @GestureState private var drag: CGPoint?
     @State private var motion = CGPoint.zero
 
+    private var skill: OngekiSkill { settings.skill(card: card) }
+
     private var skillStyle: (icon: String?, ink: Color) {
-        switch card.enhanced.category {
+        switch skill.category {
         case "Boost": ("og_boost", Color(hex: "D52A42"))
         case "DangerBoost": ("og_boost_danger", Color(hex: "D52A42"))
         case "Guard": ("og_guard", Color(hex: "008B54"))
@@ -56,7 +60,7 @@ struct PrintedCard: View {
             .animation(reducedMotion ? nil : .spring(duration: 0.28, bounce: 0.1), value: drag == nil)
             .padding(.horizontal, 20)
             .padding(.vertical, 26)
-            .modifier(ArtworkActions(path: item.imageUrl, toast: toast, render: printed ? { image in
+            .modifier(ArtworkActions(path: item.imageUrl, toast: toast, render: printed || !settings.original ? { image in
                 // Supply a decoded image synchronously. ImageRenderer cannot wait for the artwork task.
                 let renderer = ImageRenderer(content: face(tilt: tilt, artwork: image).frame(width: 360, height: 505))
                 renderer.scale = 2
@@ -84,10 +88,28 @@ struct PrintedCard: View {
                         .frame(width: proxy.size.width * 768 / 720,
                                height: proxy.size.height * 1052 / 1010)
                 }
+                if settings.needsPatches && !patches.isEmpty {
+                    let px = proxy.size.width / 720
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                        ForEach(patches) { patch in
+                            if settings.usesPatch(index: patch.id) {
+                                Image(uiImage: patch.image).resizable()
+                                    .frame(width: patch.image.size.width * px, height: patch.image.size.height * px)
+                                    .offset(x: patch.x * px, y: patch.y * px)
+                            }
+                        }
+                        if settings.shows(label: .attribute) && !settings.shows(label: .rarity) {
+                            Image("og_" + card.attribute.lowercased(), bundle: .main).renderingMode(.original)
+                                .resizable().frame(width: px * 120, height: px * 120).clipShape(Circle())
+                                .offset(x: 3 * px, y: 6 * px)
+                        }
+                    }.allowsHitTesting(false)
+                }
                 if printed {
                     CardFoil(tilt: tilt, foil: foil)
                         .mask {
-                            if foil {
+                            if foil && settings.hasHeader {
                                 // Keep the first 140 of 1010 rows clear for the attribute,
                                 // rarity and optional grade, then fade in the entire finish.
                                 LinearGradient(stops: [
@@ -100,20 +122,30 @@ struct PrintedCard: View {
                                     .init(color: .white.opacity(0.38), location: 0.78),
                                     .init(color: .white, location: 0.94)
                                 ], startPoint: .top, endPoint: .bottom)
+                            } else if settings.needsPatches {
+                                Color.white
                             } else {
                                 Image(finishMask, bundle: .main).renderingMode(.original).resizable()
                             }
                         }
                         .allowsHitTesting(false)
-                    Image("og_bloom", bundle: .main).renderingMode(.original).resizable().allowsHitTesting(false)
-                    labels(u).padding(.horizontal, u * 4).padding(.bottom, u * 16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 6).updating($drag) { value, state, _ in
-                            state = CGPoint(x: min(1, max(-1, 2 * value.location.x / proxy.size.width - 1)),
-                                            y: min(1, max(-1, 2 * value.location.y / proxy.size.height - 1)))
-                        })
                 }
+                if settings.bloom != 0 {
+                    let enhanced = settings.bloom == 2
+                    let px = proxy.size.width / 720
+                    Image(enhanced ? "og_bloom" : "og_kaika", bundle: .main).renderingMode(.original)
+                        .resizable().scaledToFit().frame(width: enhanced ? px * 174 : u * 15)
+                        .offset(x: enhanced ? 0 : u * 1.6, y: enhanced ? px * 138 : u * 19)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .allowsHitTesting(false)
+                }
+                labels(u).padding(.horizontal, u * 4).padding(.bottom, u * 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 6).updating($drag) { value, state, _ in
+                        state = CGPoint(x: min(1, max(-1, 2 * value.location.x / proxy.size.width - 1)),
+                                        y: min(1, max(-1, 2 * value.location.y / proxy.size.height - 1)))
+                    }, isEnabled: printed)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipShape(shape)
@@ -125,38 +157,44 @@ struct PrintedCard: View {
     private func labels(_ u: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: u) {
-                VStack(spacing: -u * 0.4) {
-                    Text(verbatim: "MAX攻撃力").font(.system(size: u * 2.65, weight: .bold))
-                    Text(verbatim: card.maxPowerText).font(.system(size: u * 8, weight: .black))
-                }
-                .italic().foregroundStyle(Color(hex: "9A273D"))
-                .shadow(color: .white, radius: 0, x: u * 0.33)
-                .shadow(color: .white, radius: 0, x: -u * 0.33)
-                .shadow(color: .white, radius: 0, y: u * 0.33)
-                .shadow(color: .white, radius: 0, y: -u * 0.33)
-                .shadow(color: .black.opacity(0.56), radius: 1, x: 0.5, y: 1)
-                HStack(spacing: 0) {
-                    let starSize = u * min(5, 32 / CGFloat(max(1, card.maxStars)))
-                    ForEach(0..<Int(card.maxStars), id: \.self) { _ in
-                        Image("og_star", bundle: .main).renderingMode(.original).resizable().scaledToFit().frame(width: starSize)
+                if settings.shows(label: .power) {
+                    VStack(spacing: -u * 0.4) {
+                        Text(verbatim: "MAX攻撃力").font(.system(size: u * 2.65, weight: .bold))
+                        Text(verbatim: settings.power(card: card)).font(.system(size: u * 8, weight: .black))
                     }
-                }.padding(.bottom, u)
+                    .italic().foregroundStyle(Color(hex: "9A273D"))
+                    .shadow(color: .white, radius: 0, x: u * 0.33)
+                    .shadow(color: .white, radius: 0, x: -u * 0.33)
+                    .shadow(color: .white, radius: 0, y: u * 0.33)
+                    .shadow(color: .white, radius: 0, y: -u * 0.33)
+                    .shadow(color: .black.opacity(0.56), radius: 1, x: 0.5, y: 1)
+                }
+                if settings.shows(label: .stars) {
+                    HStack(spacing: 0) {
+                        let starSize = u * min(5, 32 / CGFloat(max(1, card.maxStars)))
+                        ForEach(0..<Int(card.maxStars), id: \.self) { _ in
+                            Image("og_star", bundle: .main).renderingMode(.original).resizable().scaledToFit().frame(width: starSize)
+                        }
+                    }.padding(.bottom, u)
+                }
                 Spacer()
             }
-            HStack(spacing: 0) {
-                if let icon = skillStyle.icon {
-                    Image(icon, bundle: .main).renderingMode(.original).resizable().scaledToFit().frame(width: u * 12, height: u * 12).background(Color(hex: "FFF7E7"))
+            if settings.shows(label: .skill) {
+                HStack(spacing: 0) {
+                    if let icon = skillStyle.icon {
+                        Image(icon, bundle: .main).renderingMode(.original).resizable().scaledToFit().frame(width: u * 12, height: u * 12).background(Color(hex: "FFF7E7"))
+                    }
+                    VStack(spacing: 0) {
+                        Text(skill.name).font(.system(size: u * 2.9, weight: .bold))
+                            .padding(.horizontal, u).frame(maxWidth: .infinity, alignment: .leading).background(skillStyle.ink)
+                        Text(skill.info).font(.system(size: u * 2.35)).foregroundStyle(Color(hex: "182332"))
+                            .lineLimit(2...4).padding(u).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
-                VStack(spacing: 0) {
-                    Text(card.enhanced.name).font(.system(size: u * 2.9, weight: .bold))
-                        .padding(.horizontal, u).frame(maxWidth: .infinity, alignment: .leading).background(skillStyle.ink)
-                    Text(card.enhanced.info).font(.system(size: u * 2.35)).foregroundStyle(Color(hex: "182332"))
-                        .lineLimit(2...4).padding(u).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                .background(LinearGradient(colors: [Color(hex: "FFF6DC").opacity(0.91), Color(hex: "DAE9EF").opacity(0.72), Color(hex: "FFFAED").opacity(0.79)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay { Rectangle().strokeBorder(.white.opacity(0.76), lineWidth: 0.5) }
             }
-            .background(LinearGradient(colors: [Color(hex: "FFF6DC").opacity(0.91), Color(hex: "DAE9EF").opacity(0.72), Color(hex: "FFFAED").opacity(0.79)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay { Rectangle().strokeBorder(.white.opacity(0.76), lineWidth: 0.5) }
         }.foregroundStyle(.white)
     }
 

@@ -12,6 +12,20 @@ struct CollectibleDetail: View {
     @State private var toast = DetailToast()
     @State private var busy = false
     @AppStorage("ongeki.collectibles.printMode") private var printMode = 1
+    @AppStorage("ongeki.collectibles.appearance.0") private var original = Int(CardAppearance.companion.defaults(mode: 0).value)
+    @AppStorage("ongeki.collectibles.appearance.1") private var standard = Int(CardAppearance.companion.defaults(mode: 1).value)
+    @AppStorage("ongeki.collectibles.appearance.2") private var holographic = Int(CardAppearance.companion.defaults(mode: 2).value)
+    @State private var customizing = false
+    @State private var patches: [CardPatch] = []
+
+    private var appearance: Binding<Int> {
+        switch printMode {
+        case 0: $original
+        case 2: $holographic
+        default: $standard
+        }
+    }
+
     @State private var songs: [IosRelatedSong] = []
     @State private var unlistedSong: CollectibleSong?
     @State private var related: [Collectible] = []
@@ -83,7 +97,9 @@ struct CollectibleDetail: View {
         return ScrollView {
             VStack(spacing: 20) {
                 if item.imageUrl != nil {
-                    PrintedCard(item: item, card: card, printed: printMode != 0, foil: printMode == 2, toast: toast)
+                    PrintedCard(item: item, card: card, printed: printMode != 0, foil: printMode == 2,
+                                settings: CardAppearance(value: Int32(appearance.wrappedValue)).forArtwork(layered: !patches.isEmpty),
+                                patches: patches, toast: toast)
                         .frame(maxWidth: 480)
                 }
                 header
@@ -97,6 +113,14 @@ struct CollectibleDetail: View {
             .padding(.bottom, 20)
         }
         .background(Color(.systemGroupedBackground))
+        .task(id: item.id) {
+            patches = []
+            let loaded = await CardPatch.load(item.id)
+            if !Task.isCancelled { patches = loaded }
+        }
+        .sheet(isPresented: $customizing) {
+            CardCustomization(mode: printMode, patches: patches, value: appearance)
+        }
     }
 
     private func cardInfo(_ label: String, _ value: String, _ translated: String? = nil) -> some View {
@@ -126,6 +150,8 @@ struct CollectibleDetail: View {
                         Text(L10n.text("普通印刷")).tag(1)
                         Text(L10n.text("镭射印刷")).tag(2)
                     }.pickerStyle(.segmented)
+                    Button("自定义卡面", systemImage: "slider.horizontal.3") { customizing = true }
+                        .buttonStyle(.bordered)
                 } else if !item.textOnly {
                     CollectibleArtwork(item: item)
                         .frame(maxWidth: ["plate", "frame", "namePlate", "uiframe", "card", "ogPlate"].contains(item.kind) ? .infinity : 210)

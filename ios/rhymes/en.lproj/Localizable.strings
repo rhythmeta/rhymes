@@ -1055,3 +1055,15 @@
 "原图" = "Original";
 "普通印刷" = "Standard";
 "镭射印刷" = "Holographic";
+"自定义卡面" = "Customize card";
+"属性图标" = "Element icon";
+"所属徽标" = "Affiliation badge";
+"角色名与卡名" = "Character and card names";
+"解花标记" = "Bloom mark";
+"隐藏" = "Hidden";
+"解花" = "Bloom";
+"超解花" = "Super Bloom";
+"全部隐藏" = "Hide all";
+"恢复默认" = "Reset to defaults";
+"这张卡没有可分离的原图图层。" = "The original artwork for this card has no separate layers.";
+"隐藏附加信息" = "Hide overlays";
