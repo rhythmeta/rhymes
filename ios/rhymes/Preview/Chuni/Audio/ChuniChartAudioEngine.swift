@@ -40,7 +40,7 @@ final class ChuniChartAudioEngine {
     ///
     /// The complete `.ogg` is fetched into `Application Support/chart-audio/<id>.ogg` on first use
     /// (reused from cache afterwards) and decoded into memory; the SFX bank is loaded alongside.
-    /// `chart` / `durationMs` are applied internally — callers do not need to call `configure`
+    /// `sounds` / `durationMs` are applied internally — callers do not need to call `configure`
     /// first. On a same-`audioPath` reuse (difficulty switch) the decoded track is kept, the SFX
     /// events are rebuilt for the new chart, and playback is reset to 0, paused.
     ///
@@ -48,7 +48,7 @@ final class ChuniChartAudioEngine {
     /// chart still runs silently on the controller's wall-clock fallback. Cancelled/superseded
     /// preparations return false without changing the state of the newer preparation.
     @discardableResult
-    func prepare(source: PreviewSource, audioPath: String, chart: PreviewChart, durationMs: Double) async -> Bool {
+    func prepare(source: PreviewSource, audioPath: String?, sounds: [ChartSound], durationMs: Double) async -> Bool {
         prepareGeneration &+= 1
         let generation = prepareGeneration
         progressTask?.cancel()
@@ -72,9 +72,9 @@ final class ChuniChartAudioEngine {
         progressTask = monitor
 
         // `configure` is synchronous and runs on the main actor: it is what publishes the
-        // (non-Sendable) KMP chart to the renderer. The asynchronous preparation only carries
+        // (non-Sendable) KMP cues to the renderer. The asynchronous preparation only carries
         // sendable values into its concurrent execution.
-        renderer.configure(chart: chart, durationMs: durationMs)
+        renderer.configure(sounds: sounds, durationMs: durationMs)
         let ready = await renderer.prepare(source: source, audioPath: audioPath)
 
         monitor.cancel()

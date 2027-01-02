@@ -4,12 +4,14 @@ import Shared
 /// backwards seeks start at the first event that can still be visible.
 nonisolated final class ChuniRhythmData {
     let analysis: ChartAnalysis
+    let inputs: OngekiInputs?
     let steps: [RhythmStep]
     let lines: [RhythmLine]
     let measureTicks: [Double]
     private let latestEnds: [Double]
 
-    init(_ analysis: ChartAnalysis) {
+    init(_ analysis: ChartAnalysis, inputs: OngekiInputs? = nil) {
+        self.inputs = inputs
         self.analysis = analysis
         steps = analysis.steps
         lines = analysis.lines

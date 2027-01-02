@@ -7,19 +7,21 @@ nonisolated struct PreviewSource: @unchecked Sendable {
     let song: CatalogSong
     let game: Game
     let type: String
+    let initial: String
     let jacket: URL?
     let profile: Profile
     let player: String
     let playerTitle: String
     let rating: Double
 
-    @MainActor init(detail: DetailSong, type: String, store: AppStore) {
+    @MainActor init(detail: DetailSong, type: String, store: AppStore, initial: String) {
         let profile = detail.context.profile
         let data = store.state(profile.game)
         repository = IosPreviews(repository: store.updates.previews)
         song = detail.raw
         game = profile.game
         self.type = type
+        self.initial = initial
         jacket = detail.url
         self.profile = profile
         player = profile.name

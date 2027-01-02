@@ -108,7 +108,7 @@ nonisolated protocol ChartOutputMixer: AnyObject, Sendable {
 
 nonisolated extension ChartAudioControl {
 
-    func makeGraph<M: ChartOutputMixer>(track: ChartPcmTrack, mixer: M, sampleRate: Int) -> ChartAudioGraph?
+    func makeGraph<M: ChartOutputMixer>(track: ChartPcmTrack?, mixer: M, sampleRate: Int) -> ChartAudioGraph?
         where M.Event == Event {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 2) else {
             return nil
@@ -147,10 +147,11 @@ nonisolated extension ChartAudioControl {
                     mixer.seekToFrame(frame)
                     // If the seek lands outside what the background decoder has produced, restart
                     // the decoder there instead of leaving the music silent until it catches up.
-                    let sourceFrame = mixer.sourceFrame(for: frame, trackRate: track.sampleRate, outputRate: sampleRate)
-                    if !track.isComplete,
-                       sourceFrame >= track.decodedFrames || sourceFrame < track.baseFrame {
-                        track.requestSeek(frame: sourceFrame)
+                    if let track, !track.isComplete {
+                        let sourceFrame = mixer.sourceFrame(for: frame, trackRate: track.sampleRate, outputRate: sampleRate)
+                        if sourceFrame >= track.decodedFrames || sourceFrame < track.baseFrame {
+                            track.requestSeek(frame: sourceFrame)
+                        }
                     }
                     renderState.needsClockSeed = true
                     playing = playAfterSeek || playing
@@ -227,7 +228,7 @@ nonisolated extension ChartAudioControl {
 
         return ChartAudioGraph(engine: engine, format: format, sampleRate: sampleRate, renderBlock: renderBlock) {
             mixer.release()
-            track.close()
+            track?.close()
         }
     }
 }

@@ -50,7 +50,7 @@ nonisolated enum ChuniChartSfxCache {
     private static let lock = NSLock()
 
     /// Persistent directory under Application Support, not evicted with the five-song audio cache.
-    static func directory() throws -> URL {
+    static func directory(ongeki: Bool) throws -> URL {
         let fm = FileManager.default
         let base = try fm.url(
             for: .applicationSupportDirectory,
@@ -58,7 +58,7 @@ nonisolated enum ChuniChartSfxCache {
             appropriateFor: nil,
             create: true
         )
-        let dir = base.appendingPathComponent(directoryName, isDirectory: true)
+        let dir = base.appendingPathComponent(ongeki ? "ongeki-sfx" : directoryName, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var target = dir
         var values = URLResourceValues()
@@ -83,10 +83,10 @@ nonisolated enum ChuniChartSfxCache {
     /// Returns `directory` once every cue is present as valid PCM. A valid cache is reused without
     /// opening any FLAC asset; otherwise all cues are decoded into staging and published together.
     @discardableResult
-    static func ensure(directory: URL, bundle: Bundle = .main) throws -> URL {
+    static func ensure(directory: URL, cueIndices: [Int], ongeki: Bool, bundle: Bundle = .main) throws -> URL {
         lock.lock()
         defer { lock.unlock() }
-        if isValid(at: directory) { return directory }
+        if isValid(at: directory, cueIndices: cueIndices) { return directory }
 
         let fm = FileManager.default
         let staging = directory.appendingPathComponent(".staging", isDirectory: true)
@@ -97,7 +97,9 @@ nonisolated enum ChuniChartSfxCache {
             var entries: [(id: Int, frames: Int64)] = []
             entries.reserveCapacity(cueIndices.count)
             for id in cueIndices {
-                guard let url = assetURL(cueIndex: id, bundle: bundle) else {
+                let asset = ongeki ? bundle.url(forResource: String(id), withExtension: "flac", subdirectory: "ongeki/sfx")
+                    : assetURL(cueIndex: id, bundle: bundle)
+                guard let url = asset else {
                     throw ChuniChartSfxCacheError.missingAsset(id)
                 }
                 let frames = try decodeCue(url: url, to: staging.appendingPathComponent("\(id).pcm"))
@@ -133,7 +135,7 @@ nonisolated enum ChuniChartSfxCache {
     }
 
     /// True when the manifest matches this cache version and every cached PCM file has its size.
-    static func isValid(at directory: URL) -> Bool {
+    static func isValid(at directory: URL, cueIndices: [Int]) -> Bool {
         let manifestURL = directory.appendingPathComponent(manifestName)
         guard let data = try? Data(contentsOf: manifestURL),
               let text = String(data: data, encoding: .utf8)

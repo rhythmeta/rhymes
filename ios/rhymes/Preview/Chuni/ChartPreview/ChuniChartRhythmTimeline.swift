@@ -241,6 +241,19 @@ nonisolated enum ChuniChartRhythmPainter {
         xAt: (Double) -> CGFloat,
         in context: GraphicsContext
     ) {
+        if let inputs = data.inputs {
+            let first = inputs.latestEnds.timelineSuffix { $0 <= position }.startIndex
+            for hold in inputs.holds[first...] {
+                let x = max(anchorX, xAt(hold.start))
+                if x > width { break }
+                let end = min(width, xAt(hold.end))
+                guard end > x else { continue }
+                let y = (hold.row.isMultiple(of: 2) ? 6 : 36) + CGFloat(hold.row / 2) * 3
+                context.fill(Path(CGRect(x: x, y: y - 1.5, width: end - x, height: 3)),
+                             with: .color(hold.color))
+            }
+            return
+        }
         for line in data.activeLines(at: position) {
             if line.endMs <= position { continue }
             let start = xAt(line.startMs)
@@ -381,7 +394,8 @@ nonisolated enum ChuniChartRhythmPainter {
             let x = xAt(step.timeMs)
             if x > width + chordRingRadius { break }
             let kind = step.kind
-            let color = ChuniChartTimelineColors.color(for: kind)
+            let inputs = data.inputs?.chords[step.timeMs]
+            let color = inputs?.first?.color ?? ChuniChartTimelineColors.color(for: kind)
             let isCurrent = !currentTaken
             if isCurrent { currentTaken = true }
 
@@ -389,6 +403,15 @@ nonisolated enum ChuniChartRhythmPainter {
                 circlePath(x: x, y: dotCenterY, radius: dotRadius),
                 with: .color(color)
             )
+            if let inputs, inputs.count > 1 {
+                let stripe = 2 * dotRadius / CGFloat(inputs.count)
+                for index in 1..<inputs.count {
+                    var slice = context
+                    slice.clip(to: Path(CGRect(x: x - dotRadius + CGFloat(index) * stripe,
+                        y: dotCenterY - dotRadius, width: stripe, height: 2 * dotRadius)))
+                    slice.fill(circlePath(x: x, y: dotCenterY, radius: dotRadius), with: .color(inputs[index].color))
+                }
+            }
             if step.noteCount > 1 {
                 // Chord: the ring sits outside the fill so the yellow stays readable even on a
                 // yellow tap dot.
@@ -410,7 +433,7 @@ nonisolated enum ChuniChartRhythmPainter {
                     formatDivisor(step.divisor),
                     center: CGPoint(x: x, y: dotCenterY),
                     size: textSizes.number,
-                    color: ChuniChartTimelineColors.divisorColor(for: kind),
+                    color: inputs?.first?.contrastingTextColor ?? ChuniChartTimelineColors.divisorColor(for: kind),
                     in: context
                 )
                 lastNumberX = x

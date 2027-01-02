@@ -15,6 +15,7 @@ struct ChuniChartDensityTimeline: View {
     static let height: CGFloat = 52
 
     let data: ChartDensityData
+    let inputs: OngekiInputs?
     let positionMs: Double
     let onScrubStart: (Double) -> Void
     let onScrub: (Double) -> Void
@@ -37,7 +38,7 @@ struct ChuniChartDensityTimeline: View {
     @ScaledMetric(relativeTo: .caption2) private var badgeFontSize: CGFloat = 10
 
     init(
-        data: ChartDensityData,
+        data: ChartDensityData, inputs: OngekiInputs? = nil,
         positionMs: Double,
         onScrubStart: @escaping (Double) -> Void,
         onScrub: @escaping (Double) -> Void,
@@ -46,6 +47,7 @@ struct ChuniChartDensityTimeline: View {
         onDarkBackground: Bool = false
     ) {
         self.data = data
+        self.inputs = inputs
         self.positionMs = positionMs
         self.onScrubStart = onScrubStart
         self.onScrub = onScrub
@@ -56,7 +58,7 @@ struct ChuniChartDensityTimeline: View {
 
     var body: some View {
         if data.durationMs > 0 {
-            ChuniDensityBackground(data: data, identity: ObjectIdentifier(data), labelSize: labelFontSize, scheme: colorScheme,
+            ChuniDensityBackground(data: data, inputs: inputs, identity: inputs.map(ObjectIdentifier.init) ?? ObjectIdentifier(data), labelSize: labelFontSize, scheme: colorScheme,
                                    onDarkBackground: onDarkBackground)
             .equatable()
             .overlay {
@@ -146,6 +148,7 @@ struct ChuniChartDensityTimeline: View {
 // The grid, labels and all density buckets are independent of playback.
 private struct ChuniDensityBackground: View, Equatable {
     let data: ChartDensityData
+    let inputs: OngekiInputs?
     let identity: ObjectIdentifier
     let labelSize: CGFloat
     let scheme: ColorScheme
@@ -159,7 +162,7 @@ private struct ChuniDensityBackground: View, Equatable {
     var body: some View {
         Canvas { context, size in
             ChuniChartDensityPainter.drawBackground(
-                data: data, labelFontSize: labelSize, colorScheme: scheme,
+                data: data, inputs: inputs, labelFontSize: labelSize, colorScheme: scheme,
                 onDarkBackground: onDarkBackground, in: context, size: size
             )
         }
@@ -174,7 +177,7 @@ nonisolated enum ChuniChartDensityPainter {
     static let barColors = ChuniChartTimelineColors.densityStack.map(\.color)
 
     static func drawBackground(
-        data: ChartDensityData,
+        data: ChartDensityData, inputs: OngekiInputs?,
         labelFontSize: CGFloat,
         colorScheme: ColorScheme,
         onDarkBackground: Bool,
@@ -190,9 +193,17 @@ nonisolated enum ChuniChartDensityPainter {
         let grid = ChuniChartTimelineColors.densityGrid(for: colorScheme, onDarkBackground: onDarkBackground)
 
         ChartDensityPainter.drawTimeGrid(durationMs: duration, width: width, height: height, color: grid, in: context)
-        ChartDensityPainter.drawBars(data.buckets, duration: duration, bucketMs: ChartDensityData.companion.BUCKET_MS,
-                                     maxCount: Double(data.maxCount), colors: barColors, width: width, in: context) {
-            ($0.startMs, Int($0.total), [Int($0.tap), Int($0.hold), Int($0.slide), Int($0.air), Int($0.flick)])
+        let bucket = ChartDensityData.companion.BUCKET_MS
+        if let inputs {
+            ChartDensityPainter.drawBars(Array(inputs.buckets.enumerated()), duration: duration, bucketMs: bucket,
+                maxCount: Double(data.maxCount), colors: OngekiInputs.palette.map(\.color), width: width, in: context) {
+                (Double($0.offset) * bucket, $0.element.reduce(0, +), $0.element)
+            }
+        } else {
+            ChartDensityPainter.drawBars(data.buckets, duration: duration, bucketMs: bucket,
+                                         maxCount: Double(data.maxCount), colors: barColors, width: width, in: context) {
+                ($0.startMs, Int($0.total), [Int($0.tap), Int($0.hold), Int($0.slide), Int($0.air), Int($0.flick)])
+            }
         }
         ChartDensityPainter.drawTimeLabels(durationMs: duration, width: width, fontSize: labelFontSize, color: muted, in: context)
     }

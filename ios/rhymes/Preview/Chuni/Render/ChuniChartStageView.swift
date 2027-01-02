@@ -180,7 +180,7 @@ private struct ChuniChartMetalStageView: UIViewRepresentable {
 
 /// Hosts a `CAMetalLayer` directly so frames are rendered synchronously from `updateUIView`,
 /// driven by the enclosing `TimelineView` (no display link or delegate isolation needed).
-private final class ChuniChartMetalView: UIView {
+final class ChuniChartMetalView: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
 
     /// Set by the representable to redraw the last requested frame after layout or attachment.

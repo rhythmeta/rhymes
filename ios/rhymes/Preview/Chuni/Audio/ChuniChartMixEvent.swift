@@ -9,12 +9,15 @@ nonisolated struct ChuniChartMixEvent: Sendable {
     let looping: Bool
     let releaseFrames: Int
     let curved: Bool
+    let resumeOnSeek: Bool
+    let fadeInFrames: Int
 
-    static func build(chart: PreviewChart) -> [Self] {
-        chart.sounds.map { sound in
+    static func build(sounds: [ChartSound]) -> [Self] {
+        sounds.map { sound in
             let kind = sound.kind
             return Self(frame: sound.frame, stopFrame: sound.stopFrame, sampleID: Int(kind.index),
-                        looping: kind.looping, releaseFrames: Int(kind.releaseFrames), curved: kind.curved)
+                        looping: kind.looping, releaseFrames: Int(kind.releaseFrames), curved: kind.curved,
+                        resumeOnSeek: kind.resumeOnSeek, fadeInFrames: Int(sound.fadeInFrames))
         }
     }
 }

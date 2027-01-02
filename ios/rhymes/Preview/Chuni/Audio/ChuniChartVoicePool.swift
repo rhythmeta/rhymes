@@ -22,6 +22,8 @@ nonisolated final class ChuniChartVoicePool {
         var untilRelease: Double
         var release: Int
         var curved: Bool
+        var gain: Float
+        let gainStep: Float
     }
 
     private var voices: [Voice] = []
@@ -39,7 +41,7 @@ nonisolated final class ChuniChartVoicePool {
         }
     }
 
-    func start(_ event: ChuniChartMixEvent, sample: ChuniChartSfxSample, offset: Double, stop: Double) {
+    func start(_ event: ChuniChartMixEvent, sample: ChuniChartSfxSample, offset: Double, stop: Double, speed: Double) {
         let frames = sample.samples.count / sample.channels
         guard frames > 0 else { return }
         let end = event.looping && sample.loopEndFrame > sample.loopStartFrame ? sample.loopEndFrame : frames
@@ -51,8 +53,10 @@ nonisolated final class ChuniChartVoicePool {
             guard event.looping else { return }
             pos = sample.loopStartFrame + (pos - sample.loopStartFrame) % (end - sample.loopStartFrame)
         }
+        let step = event.fadeInFrames > 0 ? Float(speed / Double(event.fadeInFrames)) : 0
         voices.append(Voice(sample: sample, loop: event.looping, position: pos, start: start,
-                            fraction: fraction, untilRelease: stop - Double(start), release: event.releaseFrames, curved: event.curved))
+                            fraction: fraction, untilRelease: stop - Double(start), release: event.releaseFrames, curved: event.curved,
+                            gain: step > 0 ? min(1, Float(elapsed) * step) : 1, gainStep: step))
     }
 
     func render(into mix: inout [Float], frames: Int) {
@@ -65,7 +69,8 @@ nonisolated final class ChuniChartVoicePool {
                 ? sample.loopEndFrame : sample.samples.count / channels
             var frame = v.start
             while frame < frames && v.position < end && v.untilRelease > -Double(v.release) {
-                let gain = v.untilRelease > 0 ? 1 : releaseGain(Float(-v.untilRelease) / Float(v.release), curved: v.curved)
+                let gain = v.untilRelease > 0 ? v.gain : v.gain * releaseGain(Float(-v.untilRelease) / Float(v.release), curved: v.curved)
+                if v.gain < 1, v.untilRelease > 0 { v.gain = min(1, v.gain + v.gainStep) }
                 let index = v.position * channels
                 let next = v.position + 1 < end ? index + channels : (v.loop ? sample.loopStartFrame * channels : index)
                 let left = Float(sample.samples[index])

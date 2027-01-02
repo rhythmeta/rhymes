@@ -42,8 +42,13 @@ final class ChuniChartPreviewViewModel {
     private(set) var options: [PreviewSheet] = []
     private(set) var selected: PreviewSheet?
     private(set) var chart: PreviewChart?
-    private(set) var art: ChuniChartArt?
-    private(set) var rhythm: ChuniRhythmData?
+    private(set) var art: PreviewStageArt?
+    var isOngeki: Bool { source.game == .ongeki }
+    private var audioPath: String?
+    var effectsOnly: Bool { isOngeki && audioPath == nil }
+    private var normalRhythm: ChuniRhythmData?
+    private var mirroredRhythm: ChuniRhythmData?
+    var rhythm: ChuniRhythmData? { settings.mirror ? mirroredRhythm ?? normalRhythm : normalRhythm }
     var analysis: ChartAnalysis? { rhythm?.analysis }
     private(set) var controller: PreviewPlayback?
 
@@ -86,7 +91,7 @@ final class ChuniChartPreviewViewModel {
 
     init(source: PreviewSource) {
         self.source = source
-        settingsStore = .shared
+        settingsStore = source.game == .ongeki ? .ongeki : .shared
         jacketURL = source.jacket
         playerName = source.player
         playerRating = source.rating
@@ -95,7 +100,7 @@ final class ChuniChartPreviewViewModel {
     // MARK: - Loading
 
     /// Re-checks availability and loads the preview again. Used on first appearance and by the
-    /// failure notice's retry button. The initial selection is the hardest option (the last one).
+    /// failure notice's retry button. ONGEKI starts with the sheet shown on the detail page.
     func load() {
         startLoad(selecting: nil)
     }
@@ -117,6 +122,7 @@ final class ChuniChartPreviewViewModel {
         // The previous chart's sound must stop as soon as the page leaves `.ready`, matching the
         // Android content disposal; the new chart's audio is prepared once it has been parsed.
         controller?.stop()
+        audioTask?.cancel()
         audioEngine.pause()
         audioEngine.stopSfx()
         loadTask = Task { [weak self] in
@@ -139,25 +145,24 @@ final class ChuniChartPreviewViewModel {
             if let sheet {
                 target = available.first { $0.id == sheet.id }
             } else {
-                target = available.last
+                target = isOngeki ? available.first { $0.id == source.initial } ?? available.last : available.last
             }
             guard let target else {
                 state = .failure(sheet == nil ? .noChart : .loadFailed)
                 return
             }
 
-            guard let preview = try await source.repository.load(choice: target.choice) as? PreviewData.Chuni, let path = preview.track else { throw URLError(.cannotParseResponse) }
+            guard let preview = try await source.repository.load(choice: target.choice) as? PreviewData.Vorbis else { throw URLError(.cannotParseResponse) }
             try Task.checkCancellation()
             guard token == loadToken else { return }
 
             let loadedChart = preview.chart
             let loadedAnalysis = loadedChart.analysis(duration: Float(loadedChart.durationMs))
-            let loadedArt: ChuniChartArt
-            if let art { loadedArt = art } else { loadedArt = try await loadArt() }
+            let loadedArt = try await loadArt(preview)
             try Task.checkCancellation()
             guard token == loadToken else { return }
 
-            publish(path: path, options: available, selected: target, chart: loadedChart, analysis: loadedAnalysis, art: loadedArt)
+            publish(path: preview.track, options: available, selected: target, chart: loadedChart, analysis: loadedAnalysis, art: loadedArt)
         } catch is CancellationError {
             return
         } catch {
@@ -167,17 +172,19 @@ final class ChuniChartPreviewViewModel {
     }
 
     private func publish(
-        path: String,
+        path: String?,
         options: [PreviewSheet],
         selected: PreviewSheet,
         chart: PreviewChart,
         analysis: ChartAnalysis,
-        art: ChuniChartArt
+        art: PreviewStageArt
     ) {
         self.options = options
         self.selected = selected
         self.chart = chart
-        rhythm = ChuniRhythmData(analysis)
+        normalRhythm = ChuniRhythmData(analysis, inputs: art.scene?.normal)
+        mirroredRhythm = art.scene.map { ChuniRhythmData(analysis, inputs: $0.mirrored) }
+        audioPath = path
         self.art = art
 
         controller?.stop()
@@ -193,15 +200,21 @@ final class ChuniChartPreviewViewModel {
 
     // MARK: - Art
 
-    private func loadArt() async throws -> ChuniChartArt {
+    private func loadArt(_ preview: PreviewData.Vorbis) async throws -> PreviewStageArt {
+        if let art, !isOngeki { return art }
         if !jacketLoaded {
             jacketLoaded = true
             jacketData = await Self.fetchJacketData(from: jacketURL)
         }
         let data = jacketData
-        // ChuniChartArt.load is nonisolated and synchronous; decode the bundled assets off the main actor.
+        if let og = preview as? PreviewData.Ongeki {
+            let request = OngekiScene.Request(preview: og, art: art?.scene?.art, jacket: data)
+            return .ongeki(try await Task.detached(priority: .userInitiated) {
+                try OngekiScene(request)
+            }.value)
+        }
         return try await Task.detached(priority: .userInitiated) {
-            try ChuniChartArt.load(jacketData: data)
+            PreviewStageArt.chuni(try ChuniChartArt.load(jacketData: data))
         }.value
     }
 
@@ -215,10 +228,16 @@ final class ChuniChartPreviewViewModel {
 
     // MARK: - Audio
 
+    func retryAudio() {
+        guard state == .ready, audioFailed, !isPreparingAudio, let chart else { return }
+        controller?.pause()
+        prepareAudio(audioPath: audioPath, chart: chart)
+    }
+
     /// Starts preparing the track for the newly published chart. `ChuniChartAudioEngine.prepare` is
     /// self-contained (it configures the chart's SFX timing and, for the same audio path, keeps the
     /// already decoded track); it returns false after moving the engine to `.failed`.
-    private func prepareAudio(audioPath: String, chart: PreviewChart) {
+    private func prepareAudio(audioPath: String?, chart: PreviewChart) {
         audioTask?.cancel()
         audioEngine.pause()
         audioEngine.stopSfx()
@@ -227,8 +246,12 @@ final class ChuniChartPreviewViewModel {
         let durationMs = Double(chart.durationMs)
         audioTask = Task { [weak self] in
             guard let self else { return }
-            _ = await self.audioEngine.prepare(source: source, audioPath: audioPath, chart: chart, durationMs: durationMs)
-            guard !Task.isCancelled, token == self.loadToken else { return }
+            let ready = await audioEngine.prepare(source: source, audioPath: audioPath,
+                sounds: art?.scene?.stage.sounds ?? chart.sounds, durationMs: durationMs)
+            guard !Task.isCancelled, token == loadToken else { return }
+            if ready, let controller, controller.positionMs > 0 {
+                controller.seek(to: controller.positionMs)
+            }
             self.audioTask = nil
             self.isPreparingAudio = false
         }

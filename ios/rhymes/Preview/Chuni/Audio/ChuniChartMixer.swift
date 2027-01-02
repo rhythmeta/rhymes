@@ -84,7 +84,7 @@ nonisolated final class ChuniChartMixer: ChartOutputMixer, @unchecked Sendable {
             cursor += 1
             if event.stopFrame >= 0 && Double(event.stopFrame) <= position { continue }
             let offset = (Double(event.frame) - position) / speed
-            if !event.looping && (loopsOnly || offset < -2400) { continue }
+            if !event.resumeOnSeek && (loopsOnly || offset < -2400) { continue }
             start(event, offset: offset)
         }
     }
@@ -94,7 +94,7 @@ nonisolated final class ChuniChartMixer: ChartOutputMixer, @unchecked Sendable {
             return
         }
         let stop = event.stopFrame < 0 ? Double.infinity : (Double(event.stopFrame) - position) / speed
-        voices.start(event, sample: sample, offset: offset, stop: stop)
+        voices.start(event, sample: sample, offset: offset, stop: stop, speed: speed)
     }
 
     func render(into out: inout [Float], frames: Int, playing: Bool) -> Int64 {

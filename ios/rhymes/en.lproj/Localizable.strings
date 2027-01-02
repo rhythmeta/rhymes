@@ -1067,3 +1067,5 @@
 "恢复默认" = "Reset to defaults";
 "这张卡没有可分离的原图图层。" = "The original artwork for this card has no separate layers.";
 "隐藏附加信息" = "Hide overlays";
+"隐藏场地" = "Stealth Field";
+"暂无背景音乐，仅播放谱面音效" = "No music track available. Only chart sound effects will play.";

@@ -6,6 +6,8 @@ import Shared
 /// encoding and the chart-speed rule; this struct exists so SwiftUI bindings can mutate one field
 /// at a time and so the rest of the preview code has a value-type snapshot to compare.
 nonisolated struct ChuniChartPreviewSettings: Equatable, Sendable {
+    var ongekiSpeed: Float = 10
+    var stealthField = false
     var speedRow: Int
     var rate: Float
     var rhythmSpeed: Float
@@ -115,12 +117,25 @@ nonisolated extension Comparable {
 @MainActor @Observable
 final class ChuniChartPreviewSettingsStore {
     static let shared = ChuniChartPreviewSettingsStore()
-    private static let storageKey = "chart.preview.settings.Chuni"
+    static let ongeki = ChuniChartPreviewSettingsStore(ongeki: true)
+    private let storageKey: String
+    private let isOngeki: Bool
 
     private(set) var settings: ChuniChartPreviewSettings
 
-    private init() {
-        settings = ChuniChartPreviewSettings.decode(UserDefaults.standard.string(forKey: Self.storageKey))
+    private init(ongeki: Bool = false) {
+        isOngeki = ongeki
+        storageKey = ongeki ? "chart.preview.settings.Ongeki" : "chart.preview.settings.Chuni"
+        let defaults = UserDefaults.standard
+        let encoded = defaults.string(forKey: storageKey)
+        var restored = ChuniChartPreviewSettings.decode(encoded)
+        if ongeki {
+            if encoded == nil { restored.judgePosition = 2 }
+            let speed = defaults.float(forKey: storageKey + ".speed")
+            if (1...20).contains(speed) { restored.ongekiSpeed = speed }
+            restored.stealthField = defaults.bool(forKey: storageKey + ".stealthField")
+        }
+        settings = restored
     }
 
     func update(_ transform: (inout ChuniChartPreviewSettings) -> Void) {
@@ -128,6 +143,11 @@ final class ChuniChartPreviewSettingsStore {
         transform(&next)
         guard next != settings else { return }
         settings = next
-        UserDefaults.standard.set(next.encoded, forKey: Self.storageKey)
+        let defaults = UserDefaults.standard
+        defaults.set(next.encoded, forKey: storageKey)
+        if isOngeki {
+            defaults.set(next.ongekiSpeed, forKey: storageKey + ".speed")
+            defaults.set(next.stealthField, forKey: storageKey + ".stealthField")
+        }
     }
 }

@@ -3,16 +3,16 @@ import UIKit
 import Shared
 
 /// Fullscreen chart playback, drawn in place over the page so the chart, transport state and audio
-/// session stay alive underneath. The layout is always a landscape rectangle: on a portrait screen
-/// it is rotated 90° (like maimaid's rotated player) and on a landscape screen it is upright, so
-/// the 16:9 stage fills the limiting dimension without ever being cropped.
+/// session stay alive underneath. Fit the portrait ONGEKI or landscape CHUNITHM
+/// stage to the screen without cropping, rotating the controls with the stage.
 ///
 /// The parent owns the audio/playback controller and the shared `boosted` state; this view only
 /// renders the stage, overlays, the revealed density timeline and the fullscreen gesture set.
 struct ChuniChartFullscreenView: View {
     let chart: PreviewChart
-    let art: ChuniChartArt
+    let art: PreviewStageArt
     let analysis: ChartAnalysis
+    let inputs: OngekiInputs?
     let settings: ChuniChartPreviewSettings
     let controller: PreviewPlayback
     let playerName: String
@@ -49,7 +49,7 @@ struct ChuniChartFullscreenView: View {
                 bottom: safe.bottom,
                 left: safe.leading,
                 right: safe.trailing,
-                reversed: reversed
+                reversed: reversed, portraitRatio: art.scene?.aspectRatio
             )
             let stageSize = layout.stageSize
             ZStack {
@@ -102,7 +102,7 @@ struct ChuniChartFullscreenView: View {
     // MARK: - Stage
 
     private func stage(size: CGSize) -> some View {
-        ChuniChartStageView(
+        PreviewStageView(
             chart: chart,
             art: art,
             settings: settings,
@@ -142,7 +142,7 @@ struct ChuniChartFullscreenView: View {
         HStack(alignment: .bottom, spacing: 8) {
             if timelineVisible {
                 ChuniChartDensityTimeline(
-                    data: analysis.density,
+                    data: analysis.density, inputs: inputs,
                     positionMs: controller.positionMs,
                     onScrubStart: { position in
                         reveal()
@@ -189,8 +189,7 @@ struct ChuniChartFullscreenView: View {
     }
 }
 
-/// Fullscreen geometry: a landscape logical frame (rotated in portrait) with safe-area-aware
-/// margins, and the largest 16:9 stage that fits inside it.
+/// The stage and its controls share a logical frame with safe-area-aware margins.
 nonisolated struct ChuniChartFullscreenLayout {
     static let margin: CGFloat = 12
     let width: CGFloat
@@ -200,7 +199,21 @@ nonisolated struct ChuniChartFullscreenLayout {
     let rotation: Double
     let bottomInset: CGFloat
 
-    init(size: CGSize, top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat, reversed: Bool) {
+    private let ratio: CGFloat
+
+    init(size: CGSize, top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat, reversed: Bool,
+         portraitRatio: CGFloat? = nil) {
+        ratio = portraitRatio ?? 16.0 / 9
+        if portraitRatio != nil {
+            let turn = size.width > size.height
+            width = min(size.width, size.height)
+            height = max(size.width, size.height)
+            rotation = turn ? (reversed ? 90 : -90) : 0
+            leading = Self.margin + (turn ? (reversed ? top : bottom) : left)
+            trailing = Self.margin + (turn ? (reversed ? bottom : top) : right)
+            bottomInset = turn ? (reversed ? left : right) : bottom
+            return
+        }
         let portrait = size.height > size.width
         width = max(size.width, size.height)
         height = min(size.width, size.height)
@@ -210,9 +223,9 @@ nonisolated struct ChuniChartFullscreenLayout {
         bottomInset = portrait ? 0 : bottom
     }
 
-    /// Largest 16:9 stage fitted inside the logical frame without cropping.
+    /// Largest stage fitted inside the logical frame without cropping.
     var stageSize: CGSize {
-        let stageWidth = min(width, height * 16.0 / 9.0)
-        return CGSize(width: stageWidth, height: stageWidth * 9.0 / 16.0)
+        let stageWidth = min(width, height * ratio)
+        return CGSize(width: stageWidth, height: stageWidth / ratio)
     }
 }

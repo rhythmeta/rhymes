@@ -26,7 +26,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         /// Last published configuration, kept even when no mixer exists yet (chart loaded before
         /// the track finished preparing, or a difficulty switch while the audio is still decoding).
-        var chart: PreviewChart?
+        var events: [ChuniChartMixEvent] = []
         var chartDurationMs: Double = 0
 
         /// Play/pause/seek requests made before the track was ready, honoured on the first ready
@@ -50,11 +50,11 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     /// complete file through the shared repository otherwise, decodes it into memory and starts the
     /// graph once a short lead is decoded. The SFX bank is loaded alongside the track.
     ///
-    /// The chart itself is published separately with `configure(chart:durationMs:)` (the engine
+    /// The chart itself is published separately with `configure(sounds:durationMs:)` (the engine
     /// calls it synchronously on the main actor before starting this asynchronous preparation), so
     /// only sendable values cross into the concurrent preparation. Returns false when the track
     /// cannot be played; the chart then runs silently.
-    func prepare(source: PreviewSource, audioPath: String) async -> Bool {
+    func prepare(source: PreviewSource, audioPath: String?) async -> Bool {
         // Same track already decoded (e.g. another difficulty of the same song): keep the PCM,
         // rebuild the SFX timeline for the new chart (already queued by `configure`), stop playback
         // voices and reset the position to 0, paused.
@@ -76,7 +76,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         // Validate the manifest's audio path before touching the cache or the network.
         do {
-            _ = try ChuniChartTrackCache.audioId(audioPath)
+            if let audioPath { _ = try ChuniChartTrackCache.audioId(audioPath) }
         } catch {
             setError(error.localizedDescription)
             return false
@@ -103,7 +103,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         // Decode the bundled FLAC cues into the persistent PCM cache alongside the song download /
         // decode; the result is joined only once the track has a usable preroll.
         let bankTask = Task.detached(priority: .userInitiated) {
-            ChuniChartSfxSampleBank.loadSync()
+            ChuniChartSfxSampleBank.loadSync(ongeki: source.game == .ongeki)
         }
 
         // Resolve a decodable file. A corrupt / truncated cached file is evicted and the track is
@@ -111,7 +111,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
         var track: ChartPcmTrack?
         var lastFailure = "Unable to load chart audio"
         var attempt = 0
-        while attempt < 2 {
+        while let audioPath, attempt < 2 {
             attempt += 1
             if Task.isCancelled || !isCurrent(generation) {
                 bankTask.cancel()
@@ -155,7 +155,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
             ChuniChartTrackCache.evict(audioPath: audioPath)
         }
 
-        guard let track else {
+        if track == nil, audioPath != nil {
             bankTask.cancel()
             if isCurrent(generation) {
                 setError(lastFailure)
@@ -164,9 +164,9 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
             return false
         }
 
-        let sampleRate = track.sampleRate
+        let sampleRate = track?.sampleRate ?? ChuniChartSfxSampleBank.assetRate
         guard sampleRate >= 8_000, sampleRate <= 192_000 else {
-            track.close()
+            track?.close()
             bankTask.cancel()
             if isCurrent(generation) {
                 setError("Unsupported chart audio sample rate: \(sampleRate)")
@@ -176,16 +176,16 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
 
         let bank = await bankTask.value
         if Task.isCancelled || !isCurrent(generation) {
-            track.close()
+            track?.close()
             return false
         }
         guard let graph = makeGraph(track: track, bank: bank, sampleRate: ChuniChartSfxSampleBank.assetRate) else {
-            track.close()
+            track?.close()
             if isCurrent(generation) { setError("Unable to start the audio graph for the chart track") }
             return false
         }
 
-        let trackDuration = track.durationMs
+        let trackDuration = track?.durationMs ?? stateLock.withLockUnchecked { $0.chartDurationMs }
         let committed = stateLock.withLockUnchecked { state -> Bool in
             guard state.generation == generation else { return false }
             state.graph = graph
@@ -220,9 +220,10 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     /// Publishes the chart whose SFX events are baked into the music PCM. Safe before the track is
     /// ready: the configuration is kept for the moment the graph appears, and re-published on every
     /// change (difficulty switch on the same audio, reload).
-    func configure(chart: PreviewChart, durationMs: Double) {
+    func configure(sounds: [ChartSound], durationMs: Double) {
+        let events = ChuniChartMixEvent.build(sounds: sounds)
         stateLock.withLockUnchecked { state in
-            state.chart = chart
+            state.events = events
             state.chartDurationMs = max(0, durationMs)
         }
         publishEvents()
@@ -236,7 +237,7 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
             state.isReady = false
             state.preparedKey = nil
             state.trackDurationMs = 0
-            state.chart = nil
+            state.events = []
             state.chartDurationMs = 0
             state.desiredPlaying = false
             state.pendingSeek = nil
@@ -365,11 +366,8 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     // MARK: - Configuration plumbing
 
     private func publishEvents() {
-        let configuration = stateLock.withLockUnchecked { state in
-            (state.graph, state.chart, state.chartDurationMs)
-        }
-        guard let graph = configuration.0, let chart = configuration.1, graph.sampleRate > 0 else { return }
-        let events = ChuniChartMixEvent.build(chart: chart)
+        let (ready, events) = stateLock.withLockUnchecked { ($0.isReady, $0.events) }
+        guard ready else { return }
         control.mutate { $0.commands.append(.setEvents(events)) }
     }
 
@@ -399,11 +397,11 @@ nonisolated final class ChuniChartAudioRenderer: @unchecked Sendable {
     // MARK: - Graph construction
 
     private func makeGraph(
-        track: ChartPcmTrack,
+        track: ChartPcmTrack?,
         bank: ChuniChartSfxSampleBank,
         sampleRate: Int
     ) -> ChartAudioGraph? {
-        let mixer = ChuniChartMixer(sampleRate: track.sampleRate, bank: bank, maxFramesPerBuffer: ChartAudioGraph.chunkFrames)
+        let mixer = ChuniChartMixer(sampleRate: track?.sampleRate ?? sampleRate, bank: bank, maxFramesPerBuffer: ChartAudioGraph.chunkFrames)
         return control.makeGraph(track: track, mixer: mixer, sampleRate: sampleRate)
     }
 }

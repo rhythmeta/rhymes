@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Shared
 
-/// Full-page chart preview: difficulty selector, 16:9 stage, transport, timelines and settings.
+/// Full-page chart preview: difficulty selector, stage, transport, timelines and settings.
 ///
 /// The page stays on a plain progress ring while the mapping is checked and the selected chart is
 /// fetched, parsed and its shared art decoded. Once ready, everything appears together; music may
@@ -41,13 +41,27 @@ struct ChuniChartPreviewView: View {
         .statusBarHidden(fullscreen)
         .persistentSystemOverlays(fullscreen ? .hidden : .automatic)
         .task { model.load() }
-        .task(id: store.state(.chunithm).catalog.map(ObjectIdentifier.init)) {
-            playerArt.trophy = store.state(.chunithm).catalog?.previewTrophy(profile: model.source.profile)
+        .task(id: store.state(model.source.game).catalog.map(ObjectIdentifier.init)) {
+            let profile = model.source.profile
+            let catalog = store.state(model.source.game).catalog
+            if model.isOngeki {
+                let items = catalog?.collectibles ?? []
+                let plateID = profile.previewAppearance?.namePlateId ?? 1
+                playerArt.trophy = items.first { $0.kind == "title" && $0.name == profile.title }
+                let plate = items.first { $0.kind == "ogPlate" && $0.id == plateID }
+                playerArt.plate = await ChuniPlayerArt.image(plate?.imageUrl)
+            } else {
+                playerArt.trophy = catalog?.previewTrophy(profile: profile)
+                playerArt.plate = await ChuniPlayerArt.image(profile.previewAppearance?.namePlateUrl)
+            }
         }
         .task {
-            playerArt.plate = await ChuniPlayerArt.image(model.source.profile.previewAppearance?.namePlateUrl)
-        }
-        .task {
+            if model.isOngeki {
+                if let name = model.source.profile.avatarFile, IosCloud.companion.isLocalAvatar(name: name) {
+                    playerArt.character = UIImage(contentsOfFile: AppStore.directory.appending(path: name).path(percentEncoded: false))?.cgImage
+                }
+                return
+            }
             playerArt.character = await ChuniPlayerArt.image(model.source.profile.previewAppearance?.characterUrl)
         }
         .onAppear {
@@ -144,7 +158,7 @@ struct ChuniChartPreviewView: View {
                                               speedScale: rhythmSpeedScale, enabled: !model.audioPending,
                                               active: !fullscreen)
 
-                        ChuniChartDensityLegend()
+                        ChuniChartDensityLegend(ongeki: model.isOngeki)
                             .padding(.vertical, 6)
 
                         if model.audioFailed {
@@ -153,9 +167,19 @@ struct ChuniChartPreviewView: View {
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                                 .accessibilityIdentifier("chart-preview-audio-failure")
+                            if model.isOngeki {
+                                Button("重试", systemImage: "arrow.clockwise", action: model.retryAudio)
+                                    .disabled(model.audioPending)
+                            }
                         }
 
-                        ChuniChartSettingsPanels(settings: model.settings) { next in
+                        if model.effectsOnly && !model.audioFailed {
+                            Text("暂无背景音乐，仅播放谱面音效")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        ChuniChartSettingsPanels(ongeki: model.isOngeki, settings: model.settings) { next in
                             model.updateSettings(next)
                         }
                         .padding(.top, 8)
@@ -172,20 +196,20 @@ struct ChuniChartPreviewView: View {
 
     private func inlineStage(
         chart: PreviewChart,
-        art: ChuniChartArt,
+        art: PreviewStageArt,
         controller: PreviewPlayback
     ) -> some View {
-        ChuniChartStageView(
+        PreviewStageView(
             chart: chart,
             art: art,
             settings: model.settings,
             controller: controller,
             playerName: model.playerName,
-            playerTitle: model.source.playerTitle, playerArt: playerArt,
+            playerTitle: model.isOngeki ? model.source.profile.title : model.source.playerTitle, playerArt: playerArt,
             playerRating: model.playerRating,
             active: stageVisible && !fullscreen
         )
-        .modifier(ChuniStageSize())
+        .modifier(ChuniStageSize(portraitRatio: art.scene?.aspectRatio))
         .background(Color.black)
         .overlay {
             ChuniChartPreviewStageOverlay(
@@ -228,10 +252,11 @@ struct ChuniChartPreviewView: View {
                 chart: chart,
                 art: art,
                 analysis: analysis,
+                inputs: model.rhythm?.inputs,
                 settings: model.settings,
                 controller: controller,
                 playerName: model.playerName,
-                playerTitle: model.source.playerTitle, playerArt: playerArt,
+                playerTitle: model.isOngeki ? model.source.profile.title : model.source.playerTitle, playerArt: playerArt,
                 playerRating: model.playerRating,
                 audioPending: model.audioPending,
                 downloadProgress: model.downloadProgress,
@@ -344,14 +369,19 @@ private struct ChuniChartPreviewFailureView: View {
 
 /// Android lays the inline stage out in whole 16 × 9 pixel units.
 private struct ChuniStageSize: ViewModifier {
+    let portraitRatio: CGFloat?
     @Environment(\.displayScale) private var scale
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let unit = min(120, floor(width * scale / 16)) / scale
-        content.frame(width: unit * 16, height: unit * 9)
-            .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        if let portraitRatio {
+            content.aspectRatio(portraitRatio, contentMode: .fit).frame(maxWidth: .infinity)
+        } else {
+            let unit = min(120, floor(width * scale / 16)) / scale
+            content.frame(width: unit * 16, height: unit * 9)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
     }
 }
 
@@ -367,7 +397,7 @@ private struct ChuniPreviewTimelines: View {
     var body: some View {
         PreviewTimeline(controller: controller, active: active) { position, _ in
             ChuniChartDensityTimeline(
-                data: rhythm.analysis.density,
+                data: rhythm.analysis.density, inputs: rhythm.inputs,
                 positionMs: position,
                 onScrubStart: { position in
                     controller.beginScrub()

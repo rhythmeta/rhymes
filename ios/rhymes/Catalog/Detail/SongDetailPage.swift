@@ -77,7 +77,7 @@ struct SongDetailPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $previewing) {
             if let sheet = sheets.first {
-                let source = PreviewSource(detail: song, type: sheet.type, store: store)
+                let source = PreviewSource(detail: song, type: sheet.type, store: store, initial: sheet.difficulty)
                 if game == .maimai {
                     MaiChartPreviewView(source: source)
                 } else {
@@ -86,7 +86,7 @@ struct SongDetailPage: View {
             }
         }
         .toolbar {
-            if game != .ongeki && !sheets.isEmpty {
+            if !sheets.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("chart.preview.title", systemImage: "play") { previewing = true }
                         .labelStyle(.iconOnly).tint(.primary)

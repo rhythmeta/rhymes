@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 
 /// One decoded cue sample at the bank's sample rate.
 ///
@@ -28,23 +29,26 @@ nonisolated final class ChuniChartSfxSampleBank: Sendable {
         self.samples = samples
     }
 
-    static func loadSync(bundle: Bundle = .main) -> ChuniChartSfxSampleBank {
+    static func loadSync(ongeki: Bool, bundle: Bundle = .main) -> ChuniChartSfxSampleBank {
         do {
-            let directory = try ChuniChartSfxCache.directory()
-            try ChuniChartSfxCache.ensure(directory: directory, bundle: bundle)
-            return try loadFromCacheDirectory(directory)
+            let directory = try ChuniChartSfxCache.directory(ongeki: ongeki)
+            let indices = ongeki ? Array(1...22) : ChuniChartSfxCache.cueIndices
+            try ChuniChartSfxCache.ensure(directory: directory, cueIndices: indices, ongeki: ongeki, bundle: bundle)
+            return try loadFromCacheDirectory(directory, indices: indices, ongeki: ongeki)
         } catch {
             return ChuniChartSfxSampleBank(samples: [:])
         }
     }
 
-    static func loadFromCacheDirectory(_ directory: URL) throws -> ChuniChartSfxSampleBank {
+    static func loadFromCacheDirectory(_ directory: URL, indices: [Int], ongeki: Bool) throws -> ChuniChartSfxSampleBank {
         let loops = [3: (139_429, 180_563), 5: (139_429, 180_563), 12: (178_265, 262_589)]
         var loaded: [Int: ChuniChartSfxSample] = [:]
-        for id in ChuniChartSfxCache.cueIndices {
+        for id in indices {
+            let start = ongeki ? Int(IosOngekiStage.companion.loopStart(id: Int32(id))) : loops[id]?.0 ?? 0
+            let end = ongeki ? Int(IosOngekiStage.companion.loopEnd(id: Int32(id))) : loops[id]?.1 ?? 0
             let pcm = try ChuniChartSfxCache.readPcm(directory: directory, index: id)
             loaded[id] = ChuniChartSfxSample(samples: pcm, channels: 2,
-                                        loopStartFrame: loops[id]?.0 ?? 0, loopEndFrame: loops[id]?.1 ?? 0)
+                                        loopStartFrame: start, loopEndFrame: min(end, pcm.count / 2))
         }
         return ChuniChartSfxSampleBank(samples: loaded)
     }

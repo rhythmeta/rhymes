@@ -840,7 +840,7 @@ final class ChuniChartMetalRenderer {
         return result
     }
 
-    private static func makeTexture(
+    nonisolated static func makeTexture(
         device: MTLDevice, width: Int, height: Int, bytes: UnsafeRawPointer, bytesPerRow: Int
     ) -> MTLTexture? {
         guard width > 0, height > 0 else { return nil }
@@ -857,7 +857,7 @@ final class ChuniChartMetalRenderer {
         return texture
     }
 
-    private static func makeSolidTexture(
+    nonisolated static func makeSolidTexture(
         device: MTLDevice, r: UInt8, g: UInt8, b: UInt8, a: UInt8
     ) -> MTLTexture? {
         let bytes: [UInt8] = [r, g, b, a]
@@ -867,7 +867,7 @@ final class ChuniChartMetalRenderer {
         }
     }
 
-    private static func makeTexture(device: MTLDevice, from image: CGImage) -> MTLTexture? {
+    nonisolated static func makeTexture(device: MTLDevice, from image: CGImage) -> MTLTexture? {
         let width = image.width
         let height = image.height
         guard width > 0, height > 0 else { return nil }

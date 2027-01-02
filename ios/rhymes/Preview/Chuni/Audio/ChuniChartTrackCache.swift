@@ -92,24 +92,24 @@ nonisolated enum ChuniChartTrackCache {
 
     // MARK: - Paths
 
-    /// `audio/2999.ogg` -> `2999`; also the LRU group key and the flat cache file stem. Rejects any
-    /// path that is not exactly `audio/<digits>.ogg` (the shared downloader validates it as well).
+    /// Both banks use numeric file names. Keep the on-disk LRU groups separate.
     static func audioId(_ audioPath: String) throws -> String {
-        let name = audioPath.hasPrefix(audioPrefix)
-            ? String(audioPath.dropFirst(audioPrefix.count))
+        let prefix = audioPath.hasPrefix("ongeki/") ? "ongeki/" : audioPrefix
+        let name = audioPath.hasPrefix(prefix)
+            ? String(audioPath.dropFirst(prefix.count))
             : audioPath
         let id = name.hasSuffix(oggExtension)
             ? String(name.dropLast(oggExtension.count))
             : name
         let digitsOnly = !id.isEmpty && id.unicodeScalars.allSatisfy { $0.value >= 48 && $0.value <= 57 }
-        guard digitsOnly, audioPath == audioPrefix + id + oggExtension else {
+        guard digitsOnly, audioPath == prefix + id + oggExtension else {
             throw ChuniChartTrackCacheError.invalidAudioPath(audioPath)
         }
         return id
     }
 
     /// `Application Support/chart-audio`, created on demand and excluded from iCloud backup.
-    static func cacheDirectory() throws -> URL {
+    static func cacheDirectory(audioPath: String) throws -> URL {
         let fm = FileManager.default
         let base = try fm.url(
             for: .applicationSupportDirectory,
@@ -117,7 +117,7 @@ nonisolated enum ChuniChartTrackCache {
             appropriateFor: nil,
             create: true
         )
-        let dir = base.appendingPathComponent(directoryName, isDirectory: true)
+        let dir = base.appendingPathComponent(audioPath.hasPrefix("ongeki/") ? "ongeki-audio" : directoryName, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var target = dir
         var values = URLResourceValues()
@@ -128,7 +128,7 @@ nonisolated enum ChuniChartTrackCache {
 
     /// Non-empty cached file for `audioPath`, without touching the network.
     static func cachedFile(audioPath: String) -> URL? {
-        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory() else { return nil }
+        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory(audioPath: audioPath) else { return nil }
         let file = dir.appendingPathComponent("\(id)\(oggExtension)", isDirectory: false)
         return file.hasValidCacheFile ? file : nil
     }
@@ -137,7 +137,7 @@ nonisolated enum ChuniChartTrackCache {
 
     /// Marks a cached song as recently used, cleans leftovers, and enforces the five-song cap.
     static func touch(audioPath: String) -> URL? {
-        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory() else { return nil }
+        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory(audioPath: audioPath) else { return nil }
         let file = dir.appendingPathComponent("\(id)\(oggExtension)", isDirectory: false)
         guard file.hasValidCacheFile else { return nil }
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
@@ -150,7 +150,7 @@ nonisolated enum ChuniChartTrackCache {
 
     /// Removes a corrupt / incomplete cached song together with any temporary siblings.
     static func evict(audioPath: String) {
-        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory() else { return }
+        guard let id = try? audioId(audioPath), let dir = try? cacheDirectory(audioPath: audioPath) else { return }
         let fm = FileManager.default
         withDirectoryLock {
             if let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isRegularFileKey]) {
@@ -242,7 +242,7 @@ nonisolated enum ChuniChartTrackCache {
     static func download(source: PreviewSource, audioPath: String, tracker: ChuniChartDownloadTracker) async throws -> URL {
         let id = try audioId(audioPath)
         let fileName = "\(id)\(oggExtension)"
-        let directory = try cacheDirectory()
+        let directory = try cacheDirectory(audioPath: audioPath)
         tracker.begin()
         try await source.repository.download(path: audioPath, directory: directory.path, name: fileName,
             total: { tracker.setTotal($0.int64Value) }, progress: { tracker.addBytes(Int64($0.int32Value)) })
